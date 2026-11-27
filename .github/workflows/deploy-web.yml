@@ -55,23 +55,24 @@ jobs:
           # Stop at the first failing command, so a failed pull never shows as a green deploy
           script_stop: true
           script: |
+            echo "== 1. go to the app folder"
             cd /opt/ecareplus
-            touch .env
-            if grep -q "^WEB_IMAGE=" .env; then
-              sed -i "s|^WEB_IMAGE=.*|WEB_IMAGE=$IMAGE:${{ github.sha }}|" .env
-            else
-              echo "WEB_IMAGE=$IMAGE:${{ github.sha }}" >> .env
-            fi
+            echo "== 2. record the new website version in .env"
+            sed -i '/^WEB_IMAGE=/d' .env
+            echo "WEB_IMAGE=$IMAGE:${{ github.sha }}" >> .env
+            echo "== 3. registry login"
             gcloud auth configure-docker ${{ vars.GCP_REGION }}-docker.pkg.dev --quiet
+            echo "== 4. download the website image"
             docker compose --profile web pull web
+            echo "== 5. start the website"
             docker compose --profile web up -d --no-deps web
-            # Pick up Caddyfile changes without restarting Caddy
+            echo "== 6. reload the front door"
             docker compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile
-            # Each release leaves the previous 1 GB image behind, and `prune -f` only removes untagged ones.
-            # Remove every image not used by a running container and older than 2 days (the current one is never touched).
+            echo "== 7. remove old unused images (older than 2 days; running ones are never touched)"
             docker image prune -af --filter "until=48h"
+            echo "== 8. wait, then check the website answers"
             sleep 20
             docker compose --profile web ps web
             docker compose --profile web logs --tail 15 web
-            # The website port is not published on the VM, so ask the website itself whether it answers
             docker compose --profile web exec -T web node -e "fetch('http://localhost:3000/').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+            echo "== done"
