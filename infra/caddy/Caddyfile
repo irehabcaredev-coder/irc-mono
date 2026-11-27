@@ -21,9 +21,12 @@ https://34.14.138.47 {
 	reverse_proxy api:8000
 }
 
-# Website test address. nip.io turns any name ending in the server's IP into that IP, so it works before DNS moves.
+# PRE-PROD website. nip.io turns any name ending in the server's IP into that IP, so it works without DNS changes.
 web-test.34.14.138.47.nip.io {
 	encode gzip
+	# Never let search engines list the test site
+	header X-Robots-Tag "noindex, nofollow"
+
 	reverse_proxy web:3000
 }
 
