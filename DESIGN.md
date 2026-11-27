@@ -1,6 +1,6 @@
 # iRehab Care — Unified Design System
 
-**Version:** 1.1
+**Version:** 1.2
 **Status:** Brand and UI foundation
 **Scope:** Marketing website, audiologist dashboard, patient portal, admin panel, and future mobile applications.
 
@@ -118,7 +118,7 @@ The same tokens apply everywhere.
 | Website background | `#F5F7FB` or white |
 | Dashboard background | `#F5F7FB` |
 | Cards and panels | White, `#E2E8F0` border |
-| Main navigation | White surface, `#17243A` text |
+| Main navigation | App screens: white surface, `#17243A` text. Marketing pages: no background, sitting on the page colour and scrolling away with the page |
 | Active navigation item | `#EAF0FF` background with `#285AE8` text/icon |
 | Primary buttons | `#285AE8` |
 | Secondary buttons | White with `#CBD5E1` border |
@@ -729,5 +729,6 @@ Ratios are computed from the hex values. Text needs 4.5:1. Large text (24px, or 
 
 ## Change log
 
+- **1.2** — Marketing header has no background (it sits on the page colour). Landing search is plain fields on the page, not a card inside a card.
 - **1.1** — Adopted the four contrast fixes: `color.text.muted` becomes `#5F6F86`; added `color.success-text` `#0F6B49`, `color.warning-text` `#8A5206` and `color.border-input` `#8391A6`. Added disabled tokens. New or expanded sections: quick reference, text-on-surface rules, font stacks with Indian-script fallbacks, mobile type scale, breakpoints, elevation and layers, motion, links, focus, doctor card, alerts, empty/loading/error states, content and tone, honesty rules, consent and privacy patterns, accessibility for video consultations, Tailwind class names and migration notes. Replaced the Google Fonts import with self-hosted `next/font`. Secondary buttons now use `#CBD5E1` for their border.
 - **1.0** — Initial foundation.
