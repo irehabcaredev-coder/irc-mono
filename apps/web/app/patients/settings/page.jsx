@@ -10,7 +10,10 @@ import { usePatientStore } from '@/store/usePatientStore'
 import CityPicker from '@/components/CityPicker'
 import PhoneInput from '@/components/PhoneInput'
 import { isValidE164, PHONE_ERROR } from '@/lib/phone'
-import { fetchPatientProfile, updateSharePreference } from '@/lib/patientApi'
+import { fetchPatientProfile, submitPatientPersonalInfo, updateSharePreference } from '@/lib/patientApi'
+import { mapGenderToAPI } from '@/lib/dataTransformers'
+
+const GENDER_FROM_API = { MALE: 'Male', FEMALE: 'Female', OTHER: 'Other', PREFER_NOT_TO_SAY: 'Prefer not to say' }
 
 export default function SettingsPage() {
   const router = useRouter()
@@ -23,6 +26,11 @@ export default function SettingsPage() {
   const [gender, setGender] = useState('')
   const [phone, setPhone] = useState('')
   const [city, setCity] = useState('')
+  // Kept so saving does not wipe what this form does not edit
+  const [cityState, setCityState] = useState('')
+  const [country, setCountry] = useState('IND')
+  const [issues, setIssues] = useState([])
+  const [saving, setSaving] = useState(false)
   const [ageError, setAgeError] = useState('')
   const [phoneError, setPhoneError] = useState('')
   const [successMessage, setSuccessMessage] = useState('')
@@ -45,11 +53,23 @@ export default function SettingsPage() {
     }
   }, [isAuthed, patientProfile, router])
 
-  // Load the saved sharing choice from the server (it is not part of the locally stored profile)
+  // After a Google sign-in the browser only knows id, name and email, so load the full profile from the server
   useEffect(() => {
     if (!isAuthed || !patientId) return
     fetchPatientProfile(patientId)
-      .then((res) => setShareWithDoctors(res?.data?.shareContactWithDoctors === true))
+      .then((res) => {
+        const p = res?.data
+        if (!p) return
+        setShareWithDoctors(p.shareContactWithDoctors === true)
+        setName(p.name || '')
+        setAge(p.age != null ? String(p.age) : '')
+        setGender(GENDER_FROM_API[p.gender] || '')
+        setPhone(p.phone || '')
+        setCity(p.city || '')
+        setCityState(p.state || '')
+        setCountry(p.country || 'IND')
+        setIssues(Array.isArray(p.issues) ? p.issues : [])
+      })
       .catch(() => {})
   }, [isAuthed, patientId])
 
@@ -89,12 +109,12 @@ export default function SettingsPage() {
     setPhoneError(value && !isValidE164(value) ? PHONE_ERROR : '')
   }
 
-  const handleSave = () => {
+  const handleSave = async () => {
     if (!name || !age || !gender || !phone || !city) {
       return
     }
-    if (parseInt(age) < 0 || parseInt(age) > 120) {
-      setAgeError(parseInt(age) < 0 ? 'Age cannot be negative' : 'Age must be 120 or less')
+    if (parseInt(age) < 18 || parseInt(age) > 120) {
+      setAgeError(parseInt(age) < 18 ? 'You must be 18 or older' : 'Age must be 120 or less')
       return
     }
     if (!isValidE164(phone)) {
@@ -102,18 +122,31 @@ export default function SettingsPage() {
       return
     }
 
-    updatePatientProfile({
-      name,
-      age: parseInt(age),
-      gender,
-      phone,
-      city,
-    })
-
-    setAgeError('')
-    setPhoneError('')
-    setSuccessMessage('Profile updated successfully')
-    setTimeout(() => setSuccessMessage(''), 3000)
+    setSaving(true)
+    try {
+      // Saved to the server (this used to change only this browser)
+      await submitPatientPersonalInfo(patientId, {
+        name,
+        phone,
+        gender: mapGenderToAPI(gender),
+        age: parseInt(age),
+        city,
+        state: cityState,
+        country,
+        issues,
+        shareContactWithDoctors: shareWithDoctors,
+      })
+      updatePatientProfile({ name, age: parseInt(age), gender, phone, city })
+      setAgeError('')
+      setPhoneError('')
+      setSuccessMessage('Profile updated successfully')
+      setTimeout(() => setSuccessMessage(''), 3000)
+    } catch (e) {
+      setSuccessMessage('')
+      alert(e.message || 'Could not save your profile. Please try again.')
+    } finally {
+      setSaving(false)
+    }
   }
 
   if (!isAuthed) {
@@ -209,17 +242,17 @@ export default function SettingsPage() {
                 <CityPicker
                   value={city}
                   usePatientToken
-                  onSelect={({ name }) => setCity(name)}
+                  onSelect={({ name, state, country: c }) => { setCity(name); if (state) setCityState(state); if (c) setCountry(c) }}
                   className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary-blue focus:border-transparent"
                 />
               </div>
 
               <button
                 onClick={handleSave}
-                disabled={!name || !age || !gender || !phone || !city || parseInt(age) < 0 || parseInt(age) > 120 || !isValidE164(phone)}
+                disabled={saving || !name || !age || !gender || !phone || !city || parseInt(age) < 18 || parseInt(age) > 120 || !isValidE164(phone)}
                 className="w-full px-4 py-2 bg-primary-blue text-white text-sm font-medium rounded-md hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
               >
-                Save Changes
+                {saving ? 'Saving...' : 'Save Changes'}
               </button>
             </div>
 
