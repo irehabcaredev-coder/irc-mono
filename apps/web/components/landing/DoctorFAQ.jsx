@@ -27,20 +27,20 @@ const FAQS = [
 
 export default function DoctorFAQ() {
   return (
-    <section className="py-16 px-4 sm:px-6 lg:px-8 bg-white">
-      <div className="max-w-3xl mx-auto">
-        <h2 className="text-xl sm:text-2xl lg:text-4xl font-bold text-gray-900 text-center mb-10">
+    <section className="border-t border-line bg-page px-4 py-14 sm:px-6 lg:px-8 lg:py-20" aria-labelledby="doctor-faq">
+      <div className="mx-auto max-w-[760px]">
+        <h2 id="doctor-faq" className="text-[24px] font-semibold leading-[1.3] text-ink">
           Frequently asked questions
         </h2>
 
-        <div className="divide-y divide-gray-200 border-y border-gray-200">
+        <div className="mt-8 divide-y divide-line-strong border-y border-line-strong">
           {FAQS.map((item) => (
-            <details key={item.q} className="group py-5">
-              <summary className="flex items-center justify-between gap-4 cursor-pointer list-none font-semibold text-gray-900 [&::-webkit-details-marker]:hidden">
+            <details key={item.q} className="group py-1">
+              <summary className="flex min-h-[56px] cursor-pointer list-none items-center justify-between gap-4 text-[16px] font-semibold text-ink [&::-webkit-details-marker]:hidden">
                 {item.q}
-                <ChevronDown className="w-5 h-5 shrink-0 text-gray-400 transition-transform group-open:rotate-180" />
+                <ChevronDown className="h-5 w-5 shrink-0 text-muted transition-transform group-open:rotate-180" aria-hidden="true" />
               </summary>
-              <p className="mt-3 text-gray-600 leading-relaxed">{item.a}</p>
+              <p className="pb-4 pr-9 text-[15px] leading-[1.6] text-body">{item.a}</p>
             </details>
           ))}
         </div>

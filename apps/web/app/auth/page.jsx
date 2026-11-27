@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Mail, Lock, ArrowRight } from 'lucide-react'
 import { useDoctorStore } from '@/store/useDoctorStore'
@@ -15,6 +15,11 @@ export default function AuthPage() {
   const doctorAuth = useDoctorStore((state) => state.doctorAuth)
 
   const [mode, setMode] = useState('login') // 'login' | 'register'
+
+  // The doctors' landing page links here with ?mode=register so "Join as a doctor" opens the sign-up form
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get('mode') === 'register') setMode('register')
+  }, [])
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [otpSent, setOtpSent] = useState(false)

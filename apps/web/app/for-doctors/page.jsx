@@ -2,35 +2,79 @@ import Link from 'next/link'
 import Header from '@/components/doctor/Header'
 import LandingFooter from '@/components/LandingFooter'
 import DoctorFAQ from '@/components/landing/DoctorFAQ'
-import Testimonials from '@/components/landing/Testimonials'
 import { BRAND_NAME } from '@/lib/brand'
 
 export const metadata = {
-  title: `For Doctors - ${BRAND_NAME}`,
+  title: `For doctors - ${BRAND_NAME}`,
   description: 'Grow your audiology or speech therapy practice with patients who are ready to book.',
 }
 
+// Each point describes something the platform does today. Do not add fees, earnings or patient numbers here
+// until they are true and final.
+const BENEFITS = [
+  {
+    title: 'Be found',
+    text: 'Patients search by concern, city and language. Your profile appears when they match.',
+  },
+  {
+    title: 'Hear about interest',
+    text: 'When a patient views your profile, you get an email. Patients can call or message you on WhatsApp if you choose to show your number.',
+  },
+  {
+    title: 'Consult online',
+    text: 'Schedule video consultations from your dashboard. Patients join from a link, with nothing to install.',
+  },
+]
+
 export default function ForDoctorsPage() {
   return (
-    <div className="min-h-screen bg-white font-sans text-gray-900">
+    <div className="min-h-screen bg-surface font-sans text-ink">
       <Header />
 
-      <section className="pt-32 pb-20 px-4 sm:px-6 lg:px-8 bg-gradient-to-b from-blue-50/50 to-white">
-        <div className="max-w-3xl mx-auto text-center space-y-8">
-          <h1 className="text-2xl sm:text-3xl md:text-4xl lg:text-5xl font-extrabold text-gray-900 tracking-tight leading-tight text-balance">
-            Grow your <span className="text-transparent bg-clip-text bg-gradient-to-r from-blue-600 to-cyan-500">hearing and speech practice</span> with patients ready to book
-          </h1>
-          <Link
-            href="/auth"
-            className="inline-flex items-center justify-center px-10 py-3.5 bg-gray-900 text-white rounded-full font-semibold hover:bg-gray-800 transition-colors shadow-lg shadow-gray-300/50"
-          >
-            Login
-          </Link>
-        </div>
-      </section>
+      <main>
+        <section className="border-b border-line bg-page px-4 pb-14 pt-28 sm:px-6 lg:px-8 lg:pb-20 lg:pt-36">
+          <div className="mx-auto max-w-[1160px]">
+            <h1 className="max-w-[22ch] text-[32px] font-bold leading-[1.12] text-ink sm:text-[40px] lg:text-[48px]">
+              Grow your <span className="text-primary">hearing and speech practice</span> with patients ready to book
+            </h1>
+            <p className="mt-5 max-w-[36rem] text-[16px] leading-[1.6] text-body lg:text-[18px]">
+              Create your profile, appear in searches by concern, city and language, and run consultations from one dashboard.
+            </p>
+            <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+              <Link
+                href="/auth?mode=register"
+                className="inline-flex min-h-[48px] items-center justify-center rounded-control bg-primary px-6 text-[14px] font-semibold text-white transition-colors hover:bg-primary-hover active:bg-primary-pressed"
+              >
+                Join as a doctor
+              </Link>
+              <Link
+                href="/auth"
+                className="inline-flex min-h-[48px] items-center justify-center rounded-control border border-line-strong bg-surface px-6 text-[14px] font-semibold text-ink transition-colors hover:bg-subtle"
+              >
+                Doctor login
+              </Link>
+            </div>
+          </div>
+        </section>
 
-      <DoctorFAQ />
-      <Testimonials />
+        <section className="bg-surface px-4 py-14 sm:px-6 lg:px-8 lg:py-20" aria-labelledby="what-you-get">
+          <div className="mx-auto max-w-[1160px]">
+            <h2 id="what-you-get" className="text-[24px] font-semibold leading-[1.3] text-ink">
+              What you get
+            </h2>
+            <ul className="mt-8 grid gap-8 md:grid-cols-3 md:gap-10">
+              {BENEFITS.map((item) => (
+                <li key={item.title} className="border-t border-line-strong pt-5">
+                  <h3 className="text-[18px] font-semibold leading-[1.35] text-ink">{item.title}</h3>
+                  <p className="mt-2 text-[15px] leading-[1.55] text-body">{item.text}</p>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </section>
+
+        <DoctorFAQ />
+      </main>
 
       <LandingFooter />
     </div>
