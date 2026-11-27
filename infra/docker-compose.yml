@@ -46,7 +46,9 @@ services:
     extra_hosts:
       - "host.docker.internal:host-gateway"
     volumes:
-      - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      # The whole folder, not the single file: a deploy replaces the file, and a container mounting just the file
+      # would keep reading the old copy even after `caddy reload`.
+      - ./caddy:/etc/caddy:ro
       - caddy_data:/data
       - caddy_config:/config
     depends_on: [api]
