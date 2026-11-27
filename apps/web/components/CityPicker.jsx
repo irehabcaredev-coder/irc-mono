@@ -26,6 +26,7 @@ export default function CityPicker({
   usePatientToken = false,
   allowAdd = true,
   onClear,
+  id,
 }) {
   const [query, setQuery] = useState(value || '')
   const [open, setOpen] = useState(false)
@@ -113,6 +114,7 @@ export default function CityPicker({
   return (
     <div ref={wrapRef} className="relative">
       <input
+        id={id}
         type="text"
         value={query}
         onChange={(e) => {
