@@ -35,4 +35,5 @@ COPY apps/web/next.config.js apps/web/next.config.js
 WORKDIR /repo/apps/web
 USER node
 EXPOSE 3000
-CMD ["pnpm", "start"]
+# Run next directly: `pnpm start` would try to download pnpm for the non-root user when the container starts
+CMD ["./node_modules/.bin/next", "start"]
