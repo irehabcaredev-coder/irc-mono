@@ -1,12 +1,12 @@
 name: deploy-web
-# Builds the website image and runs it on the VM next to the API (the Netlify replacement).
-# Before the switch it is only reachable at the test address in infra/caddy/Caddyfile, so deploying is safe.
-# Same secrets/vars as deploy-api. Optional vars (defaults in brackets):
-#   NEXT_PUBLIC_BASE_ENDPOINT [https://34.14.138.47.nip.io]  NEXT_PUBLIC_MAIN_URL [https://irehabcare.com]
-#   NEXT_PUBLIC_DOCTORS_URL [https://irehabcare.com]  NEXT_PUBLIC_GA_ID  NEXT_PUBLIC_CLARITY_ID
+# PRE-PROD website. Every push to the `pre-prod` branch builds the website and runs it on the VM at
+# https://web-test.34.14.138.47.nip.io (see infra/caddy/Caddyfile). Production (irehabcare.com) is not touched by this.
+# It talks to the production API and database, so test with care. Same secrets/vars as deploy-api.
+# Optional vars (defaults in brackets):
+#   PREPROD_API_URL [https://34.14.138.47.nip.io]  PREPROD_SITE_URL [https://web-test.34.14.138.47.nip.io]
 on:
   push:
-    branches: [web-on-vm, prod]
+    branches: [pre-prod]
     paths: ["apps/web/**", "pnpm-lock.yaml", "infra/**", ".github/workflows/deploy-web.yml"]
   workflow_dispatch:
 env:
@@ -26,11 +26,10 @@ jobs:
       - run: gcloud auth configure-docker ${{ vars.GCP_REGION }}-docker.pkg.dev --quiet
       - run: |
           docker build -f apps/web/Dockerfile \
-            --build-arg NEXT_PUBLIC_BASE_ENDPOINT="${{ vars.NEXT_PUBLIC_BASE_ENDPOINT || 'https://34.14.138.47.nip.io' }}" \
-            --build-arg NEXT_PUBLIC_MAIN_URL="${{ vars.NEXT_PUBLIC_MAIN_URL || 'https://irehabcare.com' }}" \
-            --build-arg NEXT_PUBLIC_DOCTORS_URL="${{ vars.NEXT_PUBLIC_DOCTORS_URL || 'https://irehabcare.com' }}" \
-            --build-arg NEXT_PUBLIC_GA_ID="${{ vars.NEXT_PUBLIC_GA_ID }}" \
-            --build-arg NEXT_PUBLIC_CLARITY_ID="${{ vars.NEXT_PUBLIC_CLARITY_ID }}" \
+            --build-arg NEXT_PUBLIC_APP_ENV="preprod" \
+            --build-arg NEXT_PUBLIC_BASE_ENDPOINT="${{ vars.PREPROD_API_URL || 'https://34.14.138.47.nip.io' }}" \
+            --build-arg NEXT_PUBLIC_MAIN_URL="${{ vars.PREPROD_SITE_URL || 'https://web-test.34.14.138.47.nip.io' }}" \
+            --build-arg NEXT_PUBLIC_DOCTORS_URL="${{ vars.PREPROD_SITE_URL || 'https://web-test.34.14.138.47.nip.io' }}" \
             -t $IMAGE:${{ github.sha }} -t $IMAGE:latest .
           docker push $IMAGE:${{ github.sha }}
           docker push $IMAGE:latest
