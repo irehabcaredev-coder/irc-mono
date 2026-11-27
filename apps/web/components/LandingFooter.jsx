@@ -1,41 +1,95 @@
 import Link from 'next/link'
 import BrandWordmark from '@/components/BrandWordmark'
+import { BRAND_NAME } from '@/lib/brand'
 import { CONTACT_EMAIL, CONTACT_PHONE, CONTACT_PHONE_HREF, CONTACT_ADDRESS_LINES } from '@/lib/contact'
 
 // Set NEXT_PUBLIC_DOCTORS_URL (e.g. https://doctors.irehabcare.com) once the doctor domain exists;
 // until then the doctor landing page is reachable at /for-doctors on this site.
 const DOCTORS_URL = process.env.NEXT_PUBLIC_DOCTORS_URL || '/for-doctors'
 
+// Footer text sits on the ink colour; every on-ink colour passes 4.5:1 there (see tailwind.config.js)
+const link = 'inline-flex min-h-[44px] items-center text-[14px] text-on-ink transition-colors hover:text-white'
+
 export default function LandingFooter() {
-    return (
-        <footer className="bg-gray-900 border-t border-gray-800 text-gray-400 py-16 px-4 sm:px-6 lg:px-8">
-            <div className="max-w-7xl mx-auto flex flex-col items-center text-center">
-                <BrandWordmark size="lg" variant="dark" className="mb-6 opacity-90 hover:opacity-100 transition-opacity" />
-                <p className="text-gray-500 max-w-xl mb-8 leading-relaxed">
-                    Empowering audiology and speech therapy care through modern digital solutions. Connecting the right patients with the right doctors for a seamless healthcare experience.
-                </p>
-                <div className="flex items-center justify-center gap-8 mb-12">
-                    <Link href="/patients" className="text-sm font-medium hover:text-white transition-colors">For Patients</Link>
-                    <span className="text-gray-700">•</span>
-                    <Link href={DOCTORS_URL} className="text-sm font-medium hover:text-white transition-colors">For Doctors</Link>
-                </div>
-                <address className="not-italic text-sm text-gray-500 mb-8 space-y-1">
-                    <div>
-                        <a href={`mailto:${CONTACT_EMAIL}`} className="hover:text-white transition-colors">{CONTACT_EMAIL}</a>
-                        <span className="mx-2 text-gray-700">•</span>
-                        <a href={CONTACT_PHONE_HREF} className="hover:text-white transition-colors">{CONTACT_PHONE}</a>
-                    </div>
-                    <div>{CONTACT_ADDRESS_LINES.join(', ')}</div>
-                </address>
-                <div className="border-t border-gray-800/60 w-full pt-8 text-sm text-gray-500 flex flex-col md:flex-row justify-between items-center gap-4">
-                    <div>© {new Date().getFullYear()} gocare. All rights reserved.</div>
-                    <div className="flex gap-6 max-sm:flex-col max-sm:gap-2 max-sm:items-center">
-                        <Link href="/privacy-policy" className="hover:text-white transition-colors">Privacy Policy</Link>
-                        <Link href="/terms-and-conditions" className="hover:text-white transition-colors">Terms & Conditions</Link>
-                        <Link href="/refund-policy" className="hover:text-white transition-colors">Refund Policy</Link>
-                    </div>
-                </div>
-            </div>
-        </footer>
-    )
+  return (
+    <footer className="bg-ink px-4 py-14 sm:px-6 lg:px-8 lg:py-16">
+      <div className="mx-auto max-w-[1160px]">
+        <div className="grid gap-10 md:grid-cols-[minmax(0,1.4fr)_repeat(3,minmax(0,1fr))]">
+          <div>
+            <BrandWordmark size="lg" variant="dark" />
+            <p className="mt-4 max-w-[26rem] text-[14px] leading-[1.6] text-on-ink-muted">
+              Helping people find audiologists and speech therapists, and helping those doctors reach the patients who need them.
+            </p>
+          </div>
+
+          <nav aria-label="For patients">
+            <h2 className="font-heading text-[14px] font-semibold text-white">For patients</h2>
+            <ul className="mt-3">
+              <li>
+                <Link href="/patients" className={link}>
+                  Find doctors
+                </Link>
+              </li>
+            </ul>
+          </nav>
+
+          <nav aria-label="For doctors">
+            <h2 className="font-heading text-[14px] font-semibold text-white">For doctors</h2>
+            <ul className="mt-3">
+              <li>
+                <Link href={DOCTORS_URL} className={link}>
+                  List your practice
+                </Link>
+              </li>
+              <li>
+                <Link href="/auth" className={link}>
+                  Doctor login
+                </Link>
+              </li>
+            </ul>
+          </nav>
+
+          <nav aria-label="Legal">
+            <h2 className="font-heading text-[14px] font-semibold text-white">Legal</h2>
+            <ul className="mt-3">
+              <li>
+                <Link href="/privacy-policy" className={link}>
+                  Privacy policy
+                </Link>
+              </li>
+              <li>
+                <Link href="/terms-and-conditions" className={link}>
+                  Terms and conditions
+                </Link>
+              </li>
+              <li>
+                <Link href="/refund-policy" className={link}>
+                  Refund policy
+                </Link>
+              </li>
+            </ul>
+          </nav>
+        </div>
+
+        <div className="mt-12 flex flex-col gap-6 border-t border-on-ink-line pt-8 text-[13px] text-on-ink-faint md:flex-row md:items-start md:justify-between">
+          <address className="not-italic leading-[1.7]">
+            <a href={`mailto:${CONTACT_EMAIL}`} className="text-on-ink-muted hover:text-white">
+              {CONTACT_EMAIL}
+            </a>
+            <span className="mx-2" aria-hidden="true">
+              ·
+            </span>
+            <a href={CONTACT_PHONE_HREF} className="text-on-ink-muted hover:text-white">
+              {CONTACT_PHONE}
+            </a>
+            <br />
+            {CONTACT_ADDRESS_LINES.join(', ')}
+          </address>
+          <p>
+            © {new Date().getFullYear()} {BRAND_NAME}. All rights reserved.
+          </p>
+        </div>
+      </div>
+    </footer>
+  )
 }
