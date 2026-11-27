@@ -3,6 +3,7 @@ import { Providers } from './providers'
 import { BRAND_NAME } from '@/lib/brand'
 import ErrorLoggerInit from '@/components/ErrorLoggerInit'
 import Analytics from '@/components/Analytics'
+import EnvBadge from '@/components/EnvBadge'
 
 export const metadata = {
   title: `${BRAND_NAME} - Audiology & Speech Care Network`,
@@ -16,6 +17,7 @@ export default function RootLayout({ children }) {
         <ErrorLoggerInit />
         <Providers>{children}</Providers>
         <Analytics />
+        <EnvBadge />
       </body>
     </html>
   )
