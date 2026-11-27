@@ -1,0 +1,51 @@
+'use client'
+
+import { Suspense, useEffect } from 'react'
+import Link from 'next/link'
+import { useRouter, useSearchParams } from 'next/navigation'
+import AuthModal from '@/components/patients/AuthModal'
+import BrandWordmark from '@/components/BrandWordmark'
+import { usePatientStore } from '@/store/usePatientStore'
+
+// Only ever send people to a page on this site
+const safeNext = (value) => (value && value.startsWith('/') && !value.startsWith('//') ? value : '/patients')
+
+function LoginScreen() {
+  const router = useRouter()
+  const searchParams = useSearchParams()
+  const isAuthed = usePatientStore((state) => state.isAuthed)
+  const setAuthMode = usePatientStore((state) => state.setAuthMode)
+  const next = safeNext(searchParams.get('next'))
+  const mode = searchParams.get('mode')
+
+  // Open on the right tab, whatever the store remembered from last time
+  useEffect(() => {
+    setAuthMode(mode === 'register' ? 'register' : 'login')
+  }, [mode, setAuthMode])
+
+  // Signed in (just now, or already): go to the next screen
+  useEffect(() => {
+    if (isAuthed) router.replace(next)
+  }, [isAuthed, next, router])
+
+  return (
+    <div className="min-h-screen bg-page px-4 pb-16 pt-6 sm:px-6">
+      <header className="mx-auto flex h-12 max-w-[1160px] items-center">
+        <Link href="/" className="rounded-control" aria-label="iRehabCare home">
+          <BrandWordmark size="lg" />
+        </Link>
+      </header>
+      <main className="mx-auto mt-8 flex justify-center sm:mt-12">
+        <AuthModal variant="page" />
+      </main>
+    </div>
+  )
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense fallback={null}>
+      <LoginScreen />
+    </Suspense>
+  )
+}
