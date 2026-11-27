@@ -21,3 +21,14 @@ https://34.14.138.47 {
 	reverse_proxy api:8000
 }
 
+# Website test address. nip.io turns any name ending in the server's IP into that IP, so it works before DNS moves.
+web-test.34.14.138.47.nip.io {
+	encode gzip
+	reverse_proxy web:3000
+}
+
+# The real website. Uncomment this only at switch time, after irehabcare.com's DNS points at this server:
+# irehabcare.com, www.irehabcare.com {
+# 	encode gzip
+# 	reverse_proxy web:3000
+# }
