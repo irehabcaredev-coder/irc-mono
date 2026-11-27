@@ -2,16 +2,42 @@
 
 import { useRouter } from 'next/navigation'
 import { useQuery } from '@tanstack/react-query'
-import { Award, MapPin, ArrowRight, Stethoscope } from 'lucide-react'
+import { ArrowRight, MapPin } from 'lucide-react'
 import { fetchAllDoctors } from '@/lib/doctorApi'
 import { transformApiDoctorToCard } from '@/lib/dataTransformers'
 import { usePatientStore } from '@/store/usePatientStore'
 
 const SPECIALTY_LABEL = {
-  BOTH: 'Audiologist & Speech Therapist',
-  AUDIOLOGIST: 'Audiologist',
-  SPEECH_THERAPIST: 'Speech Therapist',
+  both: 'Audiologist and speech therapist',
+  audiologist: 'Audiologist',
+  'speech therapist': 'Speech therapist',
+  speech_therapist: 'Speech therapist',
 }
+
+const specialtyLabel = (specialty = '') => SPECIALTY_LABEL[specialty.trim().toLowerCase()] || specialty
+
+const VISIBLE = 15 // five full rows of three
+
+// "Dr. Meera Nair" -> "MN". Titles are skipped so every avatar is made of the person's own initials.
+const initials = (name = '') =>
+  name
+    .replace(/^(dr|prof)\.?\s+/i, '')
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() || '')
+    .join('')
+
+// Join only the parts that exist and never repeat one ("Hyderabad, Hyderabad")
+const location = (doctor) => {
+  const parts = [doctor.locality, doctor.city].map((p) => (p || '').trim()).filter(Boolean)
+  return [...new Set(parts)].join(', ') || 'Available online'
+}
+
+const experience = (years) => (years ? `${years} ${years === 1 ? 'year' : 'years'}’ experience` : null)
+
+// A listing needs at least a real-looking name and a city to be worth showing on the front page
+const isPresentable = (doctor) => (doctor.name || '').trim().length >= 3 && (doctor.city || '').trim().length > 0
 
 export default function BestDoctors() {
   const router = useRouter()
@@ -22,18 +48,18 @@ export default function BestDoctors() {
   const { data, isLoading } = useQuery({
     queryKey: ['landingTopDoctors'],
     queryFn: async () => {
-      const response = await fetchAllDoctors({ page: 1, limit: 6, sortBy: 'experience_desc', verified: true })
+      const response = await fetchAllDoctors({ page: 1, limit: 30, sortBy: 'experience_desc', verified: true })
       const docs = Array.isArray(response) ? response : response?.data || []
-      return docs.map(transformApiDoctorToCard).filter(Boolean)
+      return docs.map(transformApiDoctorToCard).filter(Boolean).filter(isPresentable).slice(0, VISIBLE)
     },
   })
 
-  const topDoctors = data || []
+  const doctors = data || []
 
   const goToDoctor = (doctor) => {
     if (!isAuthed) {
-      openAuthModal('login', { type: 'PROFILE', doctorId: doctor.id })
-      router.push('/patients')
+      openAuthModal('login', { type: 'PROFILE', doctorId: doctor.id }) // remembered, and replayed after they sign in
+      router.push('/login')
       return
     }
     openProfileDrawer(doctor.id)
@@ -41,70 +67,62 @@ export default function BestDoctors() {
   }
 
   return (
-    <section className="py-20 px-4 sm:px-6 lg:px-8 bg-white">
-      <div className="max-w-7xl mx-auto">
-        <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2 mb-10">
-          <div>
-            <span className="text-blue-600 font-bold tracking-wider uppercase text-xs sm:text-sm mb-2 block flex items-center gap-2">
-              <span className="w-8 h-px bg-blue-600" />
-              Top Rated Doctors
-            </span>
-            <h2 className="text-xl sm:text-2xl lg:text-4xl font-bold text-gray-900">
-              Best doctors, picked by experience.
-            </h2>
-          </div>
+    <section className="bg-surface px-4 py-14 sm:px-6 lg:px-8 lg:py-20" aria-labelledby="our-doctors">
+      <div className="mx-auto max-w-[1160px]">
+        <div className="mb-8 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+          <h2 id="our-doctors" className="text-[24px] font-semibold leading-[1.3] text-ink">
+            Our doctors
+          </h2>
           <button
             onClick={() => router.push('/patients')}
-            className="hidden sm:inline-flex items-center gap-1.5 text-primary-blue font-semibold hover:underline shrink-0"
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-control px-2 text-[14px] font-semibold text-primary hover:text-primary-hover"
           >
-            View all doctors <ArrowRight className="w-4 h-4" />
+            View all doctors <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
 
         {isLoading ? (
-          <div className="flex gap-5 overflow-x-auto pb-2">
-            {[1, 2, 3, 4].map((i) => (
-              <div key={i} className="min-w-[260px] h-56 rounded-2xl bg-gray-100 animate-pulse shrink-0" />
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3" aria-busy="true" aria-label="Loading doctors">
+            {Array.from({ length: 6 }).map((_, i) => (
+              <div key={i} className="h-[152px] animate-pulse rounded-card border border-line bg-subtle" />
             ))}
           </div>
-        ) : topDoctors.length === 0 ? (
-          <p className="text-gray-500">No doctors available right now. Please check back soon.</p>
+        ) : doctors.length === 0 ? (
+          <p className="text-[15px] text-body">No doctors to show right now. Please check back soon.</p>
         ) : (
-          <div className="flex gap-5 overflow-x-auto pb-2 snap-x snap-mandatory scroll-smooth">
-            {topDoctors.map((doctor) => (
-              <button
-                key={doctor.id}
-                onClick={() => goToDoctor(doctor)}
-                className="min-w-[270px] max-w-[270px] snap-start text-left bg-white border border-gray-200 rounded-2xl p-5 shadow-sm hover:shadow-lg hover:-translate-y-1 transition-all shrink-0"
-              >
-                <div className="flex items-start justify-between mb-3">
-                  <div className="w-12 h-12 rounded-xl bg-blue-50 flex items-center justify-center text-primary-blue">
-                    <Stethoscope className="w-6 h-6" />
+          <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {doctors.map((doctor) => (
+              <li key={doctor.id}>
+                <button
+                  onClick={() => goToDoctor(doctor)}
+                  className="flex h-full w-full flex-col rounded-card border border-line bg-surface p-5 text-left transition-colors hover:border-line-strong hover:bg-subtle"
+                >
+                  <div className="flex items-center gap-3">
+                    <span
+                      className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-primary-light font-heading text-[16px] font-semibold text-primary"
+                      aria-hidden="true"
+                    >
+                      {initials(doctor.name)}
+                    </span>
+                    <span className="min-w-0">
+                      <span className="block truncate text-[18px] font-semibold leading-[1.35] text-ink">{doctor.name}</span>
+                      <span className="block text-[14px] leading-[1.4] text-body">
+                        {specialtyLabel(doctor.specialty)}
+                      </span>
+                    </span>
                   </div>
-                  <span className="flex items-center gap-1 px-2 py-1 text-xs font-semibold bg-amber-50 text-amber-700 rounded-full">
-                    <Award className="w-3.5 h-3.5" />
-                    {doctor.experienceYears}+ yrs
+                  <span className="mt-4 flex items-center gap-1.5 text-[14px] text-body">
+                    <MapPin className="h-4 w-4 shrink-0 text-muted" aria-hidden="true" />
+                    <span className="truncate">{location(doctor)}</span>
                   </span>
-                </div>
-                <h3 className="text-lg font-bold text-gray-900 mb-1 truncate">{doctor.name}</h3>
-                <p className="text-sm text-gray-600 mb-2">
-                  {SPECIALTY_LABEL[doctor.specialty] || doctor.specialty}
-                </p>
-                <p className="text-sm text-gray-500 flex items-center gap-1 truncate">
-                  <MapPin className="w-3.5 h-3.5 shrink-0" />
-                  {[doctor.locality, doctor.city].filter(Boolean).join(', ') || 'Available online'}
-                </p>
-              </button>
+                  {experience(doctor.experienceYears) && (
+                    <span className="mt-1 text-[14px] text-body tabular">{experience(doctor.experienceYears)}</span>
+                  )}
+                </button>
+              </li>
             ))}
-          </div>
+          </ul>
         )}
-
-        <button
-          onClick={() => router.push('/patients')}
-          className="sm:hidden mt-6 inline-flex items-center gap-1.5 text-primary-blue font-semibold hover:underline"
-        >
-          View all doctors <ArrowRight className="w-4 h-4" />
-        </button>
       </div>
     </section>
   )
