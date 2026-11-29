@@ -9,7 +9,12 @@ import BrandWordmark from '@/components/BrandWordmark'
 const navLink =
   'inline-flex min-h-[44px] items-center rounded-control px-3 text-sm font-semibold text-ink transition-colors hover:bg-black/5 hover:text-primary'
 
-export default function Header() {
+/**
+ * audience="patient" (default): Log in opens the patient login page.
+ * audience="doctor": Log in opens the doctor login, for pages written for doctors.
+ */
+// hideAccountLink: only the logo, no Dashboard or Log in (used while a doctor is still creating their account)
+export default function Header({ audience = 'patient', hideAccountLink = false }) {
   const router = useRouter()
   const doctorAuth = useDoctorStore((state) => state.doctorAuth)
   const patientAuthed = usePatientStore((state) => state.isAuthed)
@@ -27,16 +32,20 @@ export default function Header() {
           </Link>
 
           <nav className="flex items-center gap-1 sm:gap-2" aria-label="Main">
-            {doctorAuth.isAuthed ? (
+            {hideAccountLink ? null : doctorAuth.isAuthed ? (
               <Link
                 href="/dashboard"
                 className="inline-flex min-h-[44px] items-center rounded-control bg-primary px-4 text-sm font-semibold text-white transition-colors hover:bg-primary-hover active:bg-primary-pressed"
               >
                 Dashboard
               </Link>
-            ) : patientAuthed ? (
+            ) : patientAuthed && audience !== 'doctor' ? (
               <Link href="/patients" className={navLink}>
                 My account
+              </Link>
+            ) : audience === 'doctor' ? (
+              <Link href="/auth" className={navLink}>
+                Log in
               </Link>
             ) : (
               <button type="button" onClick={handleLogin} className={navLink}>

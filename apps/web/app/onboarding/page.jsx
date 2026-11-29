@@ -9,28 +9,30 @@ import {
   submitPersonalInfo,
   submitProfessionalInfo,
   submitAvailability,
-  submitPaymentInfo,
   verifyRciRegistration,
 } from '@/lib/doctorApi'
 import AgreementForm from '@/components/doctor/AgreementForm'
 import RciCardUpload from '@/components/doctor/RciCardUpload'
 import { RCI_REQUIRED } from '@/lib/featureFlags'
-import { fetchDoctorProfile } from '@/lib/doctorApi'
+import { fetchDoctorProfile, submitCountry, uploadCredential, fetchCredentialStatus } from '@/lib/doctorApi'
 
 import { ApiError } from '@/lib/apiClient'
 import {
   transformBasicDetailsToAPI,
   transformProfessionalDetailsToAPI,
   transformPracticeDetailsToAPI,
-  transformPaymentDetailsToAPI,
 } from '@/lib/dataTransformers'
 import Header from '@/components/doctor/Header'
+import SelectMenu from '@/components/ui/SelectMenu'
+import ConcernPicker from '@/components/doctor/ConcernPicker'
+import { COUNTRY_LIST, countryOf, suggestTimezone } from '@/lib/countryConfig'
+import { checkFile } from '@/lib/imageCompress'
+import { keepValidConcerns } from '@/lib/concerns'
 import CityPicker from '@/components/CityPicker'
 import PhoneInput from '@/components/PhoneInput'
 import { isValidE164, PHONE_ERROR } from '@/lib/phone'
 
 const genders = ['Male', 'Female', 'Other', 'Prefer not to say']
-const languages = ['English', 'Hindi', 'Bengali', 'Assamese', 'Tamil', 'Telugu', 'Marathi', 'Gujarati', 'Kannada', 'Malayalam', 'Punjabi', 'Urdu']
 const specialties = ['Audiologist', 'Speech Therapist', 'Both']
 const daysOfWeek = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 
@@ -47,12 +49,19 @@ function OnboardingContent() {
   const updateBasicDetails = useDoctorStore((state) => state.updateBasicDetails)
   const updateProfessionalDetails = useDoctorStore((state) => state.updateProfessionalDetails)
   const updatePracticeDetails = useDoctorStore((state) => state.updatePracticeDetails)
-  const updatePaymentDetails = useDoctorStore((state) => state.updatePaymentDetails)
 
   const searchParams = useSearchParams()
   const { token: tokenFromUrl, pending: oauthPending } = useOAuthToken(searchParams)
 
-  const [step, setStep] = useState(1)
+  const [step, setStep] = useState(1) // 0 is choosing a country; 1 to 4 are the rest
+  const [country, setCountry] = useState('IND')
+  const [countryChosen, setCountryChosen] = useState(null) // null = not yet known
+  const cfg = countryOf(country)
+  // United States: the ASHA certificate upload ('PENDING' | 'APPROVED' | 'REJECTED' | null) while the form is open
+  const [certUpload, setCertUpload] = useState(null)
+  const [certUploading, setCertUploading] = useState(false)
+  const [certError, setCertError] = useState('')
+  const [timezoneTouched, setTimezoneTouched] = useState(false)
   const [errors, setErrors] = useState({})
   const [submitLoading, setSubmitLoading] = useState(false)
   const [submitError, setSubmitError] = useState('')
@@ -97,6 +106,10 @@ function OnboardingContent() {
   // Step 3: Professional Details state
   const [professionalData, setProfessionalData] = useState(doctorProfile.professional || {
     specialty: '',
+    concerns: [],
+    certificationType: '',
+    certificationNumber: '',
+    stateLicenseNumber: '',
     yearsOfExperience: null,
     recentGraduation: null,
   })
@@ -106,6 +119,8 @@ function OnboardingContent() {
     address: '',
     city: '',
     state: '',
+    postalCode: '',
+    timezone: '',
     availableDays: [],
     timings: {
       from: '',
@@ -113,13 +128,8 @@ function OnboardingContent() {
     },
   })
 
-  // Step 4: Payment Info state
-  const [paymentData, setPaymentData] = useState({
-    consultationFee: '',
-    bankAccountNumber: '',
-    bankIfsc: '',
-    bankBeneficiaryName: '',
-  })
+  // Registration ends with the consultation fee, in the doctor's currency. Bank details are added later from the profile.
+  const [paymentData, setPaymentData] = useState({ consultationFee: '' })
 
   // Wait for Zustand to hydrate from localStorage
   useEffect(() => {
@@ -134,18 +144,27 @@ function OnboardingContent() {
         if (cancelled) return
         setRciVerified(Boolean(result?.data?.rciVerified))
         setAgreementAccepted(Boolean(result?.data?.agreementAccepted))
+        setCountry(result?.data?.country || 'IND')
+        setCountryChosen(Boolean(result?.data?.countrySelectedAt))
+        if (result?.data?.country === 'USA') fetchCredentialStatus().then((r) => !cancelled && setCertUpload(r?.data?.status || null)).catch(() => {})
       })
       .catch(() => {
         // Can't tell, so keep the gate closed; the server enforces it regardless
         if (cancelled) return
         setRciVerified(false)
         setAgreementAccepted(false)
+        setCountryChosen(true)
       })
     return () => { cancelled = true }
   }, [isHydrated, doctorAuth.isAuthed, doctorAuth.doctorId])
 
+  // A new doctor chooses their country before anything else
   useEffect(() => {
-    if (RCI_REQUIRED && rciVerified === false && step !== 1) setStep(1)
+    if (countryChosen === false && step !== 0) setStep(0)
+  }, [countryChosen, step])
+
+  useEffect(() => {
+    if (RCI_REQUIRED && rciVerified === false && step !== 1 && step !== 0) setStep(1)
     else if ((rciVerified || !RCI_REQUIRED) && agreementAccepted === false && step > 2) setStep(2)
   }, [rciVerified, agreementAccepted, step])
 
@@ -178,7 +197,7 @@ function OnboardingContent() {
       case 'AVAILABILITY_COMPLETE':
         return { step: 4, redirect: null }   // Move to availability
       case 'PAYMENT_INFO_COMPLETE':
-        return { step: 5, redirect: null }   // Move to payment info
+        return { step: 4, redirect: null }   // Practice is saved; the fee now sits on the Practice step, so finish there
       case 'COMPLETE':
         return { step: null, redirect: '/dashboard' }
       case 'EMAIL_VERIFIED':
@@ -304,9 +323,21 @@ function OnboardingContent() {
     }
 
     if (stepNum === 3) {
+      // United States: the ASHA certification, as a number or an uploaded certificate (at least one)
+      if (country === 'USA') {
+        const hasNumber = !!professionalData?.certificationNumber?.trim()
+        if (hasNumber && !/^[A-Za-z0-9-]{4,20}$/.test(professionalData.certificationNumber.trim())) {
+          newErrors.certificationNumber = 'Enter the number as shown on your ASHA certificate'
+        }
+        const hasUpload = certUpload && certUpload !== 'REJECTED'
+        if (!hasNumber && !hasUpload) newErrors.credential = 'Enter your certification number or upload your certificate'
+        if (hasNumber && professionalData?.specialty === 'Both' && !professionalData?.certificationType) newErrors.certificationType = 'Choose CCC-SLP or CCC-A'
+      }
       // Step 3: Professional Info
       if (!professionalData?.specialty?.trim()) {
         newErrors.specialty = 'Please select a specialty'
+      } else if (!(professionalData?.concerns?.length > 0)) {
+        newErrors.concerns = 'Choose at least one thing you treat'
       }
       if (
         professionalData?.yearsOfExperience === null ||
@@ -322,6 +353,10 @@ function OnboardingContent() {
     }
 
     if (stepNum === 4) {
+      if (cfg.postalRequired && !/^\d{5}(-\d{4})?$/.test((practiceData?.postalCode || '').trim())) newErrors.postalCode = 'Enter a ZIP code like 60601'
+      if (!practiceData?.timezone && cfg.timezones.length > 1) newErrors.timezone = 'Choose the time zone your hours are in'
+      const fee = Number(paymentData?.consultationFee)
+      if (!paymentData?.consultationFee || isNaN(fee) || fee <= 0) newErrors.consultationFee = 'Please enter a valid consultation fee'
       // Step 4: Availability
       if (!practiceData?.address?.trim() || practiceData.address.trim().length < 5) {
         newErrors.address = 'Address must be at least 5 characters'
@@ -347,28 +382,6 @@ function OnboardingContent() {
       }
     }
 
-    if (stepNum === 5) {
-      // Step 5: Payment Info
-      const fee = Number(paymentData?.consultationFee)
-      if (!paymentData?.consultationFee || isNaN(fee) || fee <= 0) {
-        newErrors.consultationFee = 'Please enter a valid consultation fee'
-      }
-      // Bank details are optional for now: all three together, or none
-      const accNum = paymentData?.bankAccountNumber?.trim() || ''
-      const hasBankDetails = Boolean(accNum || paymentData?.bankIfsc?.trim() || paymentData?.bankBeneficiaryName?.trim())
-      if (hasBankDetails && (accNum.length < 9 || accNum.length > 18)) {
-        newErrors.bankAccountNumber = 'Account number must be 9-18 characters'
-      }
-      const ifsc = (paymentData?.bankIfsc?.trim() || '').toUpperCase()
-      if (hasBankDetails && !/^[A-Z]{4}0[A-Z0-9]{6}$/.test(ifsc)) {
-        newErrors.bankIfsc = 'Invalid IFSC code (e.g. SBIN0001234)'
-      }
-      const beneficiary = paymentData?.bankBeneficiaryName?.trim() || ''
-      if (hasBankDetails && beneficiary.length < 2) {
-        newErrors.bankBeneficiaryName = 'Beneficiary name must be at least 2 characters'
-      }
-    }
-
     setErrors(newErrors)
     return Object.keys(newErrors).length === 0
   }
@@ -385,7 +398,13 @@ function OnboardingContent() {
     try {
       const doctorId = doctorAuth.doctorId
 
-      if (stepNum === 1) {
+      if (stepNum === 0) {
+        // Choose the country: the fields, credential and clock that follow depend on it
+        await submitCountry(country)
+        setCountryChosen(true)
+        setPracticeData((prev) => ({ ...prev, country, timezone: cfg.defaultTimezone }))
+        setStep(1)
+      } else if (stepNum === 1) {
         // Submit Personal Info
         const apiData = transformBasicDetailsToAPI(basicData)
         const result = await submitPersonalInfo(doctorId, { ...apiData, contactConsent })
@@ -407,40 +426,14 @@ function OnboardingContent() {
         }
       } else if (stepNum === 4) {
         // Submit Availability
-        const apiData = transformPracticeDetailsToAPI(practiceData)
-        const result = await submitAvailability(doctorId, apiData)
+        const apiData = transformPracticeDetailsToAPI({ ...practiceData, country, timezone: practiceData.timezone || cfg.defaultTimezone })
+        const result = await submitAvailability(doctorId, { ...apiData, consultationFee: Number(paymentData.consultationFee) })
 
         if (result.success && result.data) {
+          // Registration is complete. Force COMPLETE so the dashboard does not send the doctor back here.
           updatePracticeDetails(practiceData)
-          setOnboardingStep(result.data.onboardingStep)
-          setStep(5) // Move to payment info
-        }
-      } else if (stepNum === 5) {
-        // Submit Payment Info (final step)
-        const result = await submitPaymentInfo(doctorId, {
-          consultationFee: Number(paymentData.consultationFee),
-          ...(paymentData.bankAccountNumber?.trim() && {
-            bankAccountNumber: paymentData.bankAccountNumber.trim(),
-            bankIfsc: paymentData.bankIfsc.trim().toUpperCase(),
-            bankBeneficiaryName: paymentData.bankBeneficiaryName.trim(),
-          }),
-        })
-
-        if (result.success && result.data) {
-          // Force COMPLETE regardless of backend response to prevent
-          // dashboard from redirecting back to onboarding
           setOnboardingStep('COMPLETE')
-
-          // Mark as onboarded and save profile
-          const completeProfile = {
-            basic: basicData,
-            professional: professionalData,
-            practice: practiceData,
-            payment: paymentData,
-          }
-          setOnboarded(completeProfile)
-
-          // Redirect to dashboard
+          setOnboarded({ basic: basicData, professional: professionalData, practice: practiceData, payment: paymentData })
           router.push('/dashboard')
         }
       }
@@ -464,9 +457,30 @@ function OnboardingContent() {
   }
 
   const handleBack = () => {
-    if (step > 1) {
+    if (step > 0) {
       setStep(step - 1)
       setSubmitError('')
+    }
+  }
+
+  const handleCertFile = async (e) => {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+    setCertError('')
+    const problem = checkFile(file)
+    if (problem) return setCertError(problem.replace('30 MB', '5 MB'))
+    if (file.size > 5 * 1024 * 1024) return setCertError('This file is larger than 5 MB. Choose a smaller one.')
+    if (!/^(application\/pdf|image\/(jpeg|png))$/.test(file.type)) return setCertError('Upload a PDF, JPG or PNG file.')
+    setCertUploading(true)
+    try {
+      await uploadCredential(file)
+      setCertUpload('PENDING')
+      setErrors((prev) => ({ ...prev, credential: null }))
+    } catch (err) {
+      setCertError(err instanceof ApiError ? err.message : 'Could not upload the file. Please try again.')
+    } finally {
+      setCertUploading(false)
     }
   }
 
@@ -505,19 +519,19 @@ function OnboardingContent() {
 
   return (
     <div className="min-h-screen bg-paper">
-      <Header />
+      <Header hideAccountLink />
       <div className="pt-32 pb-20 px-4 sm:px-6 lg:px-8">
         <div className="max-w-2xl mx-auto">
           <div className="mb-8">
             <div className="text-center">
               <h1 className="text-3xl font-bold text-gray-900 mb-2">
+                {step === 0 && 'Where do you practise?'}
                 {step === 1 && 'Personal Information'}
                 {step === 2 && 'Provider Agreement'}
                 {step === 3 && 'Professional Details'}
                 {step === 4 && 'Practice Details'}
-                {step === 5 && 'Payment Information'}
               </h1>
-              <p className="text-gray-600">Step {step} of 5</p>
+              <p className="text-gray-600">Step {step + 1} of 5</p>
             </div>
           </div>
 
@@ -528,9 +542,28 @@ function OnboardingContent() {
               </div>
             )}
 
+            {/* Step 0: Country. Everything after this adapts to it. */}
+            {step === 0 && (
+              <fieldset className="space-y-4">
+                <legend className="mb-2 text-sm text-gray-600">Your country decides the details we ask for, the professional certification we need, and the time zone for your hours.</legend>
+                {COUNTRY_LIST.map((c) => (
+                  <label key={c.code} className={`flex cursor-pointer items-center gap-4 rounded-lg border p-4 transition-colors ${country === c.code ? 'border-primary bg-primary-light' : 'border-gray-300 hover:bg-gray-50'}`}>
+                    <input type="radio" name="country" value={c.code} checked={country === c.code} onChange={() => setCountry(c.code)} className="h-4 w-4" />
+                    <span className="text-3xl" aria-hidden="true">{c.flag}</span>
+                    <span>
+                      <span className="block text-base font-semibold text-gray-900">{c.name}</span>
+                      <span className="block text-sm text-gray-600">{c.blurb}</span>
+                    </span>
+                  </label>
+                ))}
+                <p className="text-xs text-gray-500">You cannot change this after registering. Contact support if you picked the wrong one.</p>
+              </fieldset>
+            )}
+
             {/* Step 1: Personal Information */}
             {step === 1 && (
               <div className="space-y-6">
+                {country === 'IND' && (
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-2">
                     RCI Registration Number{RCI_REQUIRED ? ' *' : ' (optional)'}
@@ -585,6 +618,8 @@ function OnboardingContent() {
                   )}
                 </div>
 
+                )}
+
                 <fieldset
                   disabled={RCI_REQUIRED && !rciVerified}
                   className={`space-y-6 min-w-0 border-0 p-0 m-0 transition-opacity ${!RCI_REQUIRED || rciVerified ? '' : 'opacity-50 pointer-events-none select-none'}`}
@@ -631,24 +666,19 @@ function OnboardingContent() {
                   </div>
 
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                    <label htmlFor="ob-gender" className="block text-sm font-medium text-gray-700 mb-2">
                       Gender *
                     </label>
-                    <select
+                    <SelectMenu
+                      id="ob-gender"
                       value={basicData?.gender || ''}
-                      onChange={(e) => {
-                        setBasicData((prev) => ({ ...prev, gender: e.target.value }))
+                      onChange={(v) => {
+                        setBasicData((prev) => ({ ...prev, gender: v }))
                         if (errors.gender) setErrors((prev) => ({ ...prev, gender: null }))
                       }}
-                      className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-blue focus:border-transparent"
-                    >
-                      <option value="">Select gender</option>
-                      {genders.map((g) => (
-                        <option key={g} value={g}>
-                          {g}
-                        </option>
-                      ))}
-                    </select>
+                      placeholder="Select gender"
+                      options={genders.map((g) => ({ value: g, label: g }))}
+                    />
                     {errors.gender && (
                       <p className="mt-1 text-sm text-accent-red">{errors.gender}</p>
                     )}
@@ -660,6 +690,7 @@ function OnboardingContent() {
                     Phone / WhatsApp Number *
                   </label>
                   <PhoneInput
+                    defaultIso={cfg.phoneIso}
                     value={basicData?.phone || ''}
                     onChange={(value) => {
                       setBasicData((prev) => ({ ...prev, phone: value }))
@@ -695,7 +726,7 @@ function OnboardingContent() {
                     Languages Spoken * (Select all that apply)
                   </label>
                   <div className="flex flex-wrap gap-2">
-                    {languages.map((lang) => (
+                    {cfg.languages.map((lang) => (
                       <button
                         key={lang}
                         type="button"
@@ -734,27 +765,33 @@ function OnboardingContent() {
             {step === 3 && (
               <div className="space-y-6">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                  <label htmlFor="ob-specialty" className="block text-sm font-medium text-gray-700 mb-2">
                     Specialty *
                   </label>
-                  <select
+                  <SelectMenu
+                    id="ob-specialty"
                     value={professionalData?.specialty || ''}
-                    onChange={(e) => {
-                      setProfessionalData((prev) => ({ ...prev, specialty: e.target.value }))
+                    onChange={(v) => {
+                      // Concerns that do not fit the new specialty are dropped
+                      setProfessionalData((prev) => ({ ...prev, specialty: v, concerns: keepValidConcerns(v, prev.concerns || []) }))
                       if (errors.specialty) setErrors((prev) => ({ ...prev, specialty: null }))
                     }}
-                    className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-blue focus:border-transparent"
-                  >
-                    <option value="">Select specialty</option>
-                    {specialties.map((spec) => (
-                      <option key={spec} value={spec}>
-                        {spec}
-                      </option>
-                    ))}
-                  </select>
+                    placeholder="Select specialty"
+                    options={specialties.map((spec) => ({ value: spec, label: spec }))}
+                  />
                   {errors.specialty && (
                     <p className="mt-1 text-sm text-accent-red">{errors.specialty}</p>
                   )}
+
+                  <ConcernPicker
+                    specialty={professionalData?.specialty}
+                    value={professionalData?.concerns || []}
+                    onChange={(concerns) => {
+                      setProfessionalData((prev) => ({ ...prev, concerns }))
+                      if (errors.concerns) setErrors((prev) => ({ ...prev, concerns: null }))
+                    }}
+                    error={errors.concerns}
+                  />
                 </div>
 
                 <div className="grid grid-cols-2 gap-4">
@@ -780,29 +817,101 @@ function OnboardingContent() {
                   </div>
 
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                    <label htmlFor="ob-graduation" className="block text-sm font-medium text-gray-700 mb-2">
                       Graduation Year *
                     </label>
-                    <select
-                      value={professionalData?.recentGraduation || ''}
-                      onChange={(e) => {
-                        setProfessionalData((prev) => ({ ...prev, recentGraduation: parseInt(e.target.value) || null }))
+                    <SelectMenu
+                      id="ob-graduation"
+                      value={professionalData?.recentGraduation ? String(professionalData.recentGraduation) : ''}
+                      onChange={(v) => {
+                        setProfessionalData((prev) => ({ ...prev, recentGraduation: parseInt(v) || null }))
                         if (errors.recentGraduation) setErrors((prev) => ({ ...prev, recentGraduation: null }))
                       }}
-                      className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-blue focus:border-transparent"
-                    >
-                      <option value="">Select year</option>
-                      {graduationYears.map((year) => (
-                        <option key={year} value={year}>
-                          {year}
-                        </option>
-                      ))}
-                    </select>
+                      placeholder="Select year"
+                      options={graduationYears.map((year) => ({ value: String(year), label: String(year) }))}
+                    />
                     {errors.recentGraduation && (
                       <p className="mt-1 text-sm text-accent-red">{errors.recentGraduation}</p>
                     )}
                   </div>
                 </div>
+
+                {country === 'USA' && (
+                  <fieldset className="space-y-4 rounded-lg border border-gray-200 p-4">
+                    <legend className="px-1 text-sm font-semibold text-gray-900">ASHA certification *</legend>
+                    <p className="text-sm text-gray-600">
+                      Enter your CCC-SLP or CCC-A certification number, or upload a copy of your certificate. One of the two is required; you can give both.
+                    </p>
+
+                    {professionalData?.specialty === 'Both' ? (
+                      <div>
+                        <label htmlFor="ob-certtype" className="block text-sm font-medium text-gray-700 mb-2">
+                          Which certification is the number for?
+                        </label>
+                        <SelectMenu
+                          id="ob-certtype"
+                          value={professionalData?.certificationType || ''}
+                          onChange={(v) => {
+                            setProfessionalData((prev) => ({ ...prev, certificationType: v }))
+                            if (errors.certificationType) setErrors((prev) => ({ ...prev, certificationType: null }))
+                          }}
+                          placeholder="Select"
+                          options={[{ value: 'CCC_SLP', label: 'CCC-SLP (speech-language pathology)' }, { value: 'CCC_A', label: 'CCC-A (audiology)' }]}
+                        />
+                        {errors.certificationType && <p className="mt-1 text-sm text-accent-red">{errors.certificationType}</p>}
+                      </div>
+                    ) : professionalData?.specialty ? (
+                      <p className="text-sm text-gray-700">
+                        This is your <strong>{professionalData.specialty === 'Audiologist' ? 'CCC-A' : 'CCC-SLP'}</strong> certification.
+                      </p>
+                    ) : null}
+
+                    <div>
+                      <label htmlFor="ob-certno" className="block text-sm font-medium text-gray-700 mb-2">
+                        Certification number
+                      </label>
+                      <input
+                        id="ob-certno"
+                        type="text"
+                        value={professionalData?.certificationNumber || ''}
+                        onChange={(e) => {
+                          setProfessionalData((prev) => ({ ...prev, certificationNumber: e.target.value }))
+                          if (errors.certificationNumber || errors.credential) setErrors((prev) => ({ ...prev, certificationNumber: null, credential: null }))
+                        }}
+                        className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-blue focus:border-transparent"
+                        placeholder="For example 12345678"
+                      />
+                      {errors.certificationNumber && <p className="mt-1 text-sm text-accent-red">{errors.certificationNumber}</p>}
+                    </div>
+
+                    <div>
+                      <p className="block text-sm font-medium text-gray-700 mb-2">Or upload your certificate</p>
+                      <input id="ob-certfile" type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" onChange={handleCertFile} className="sr-only" />
+                      <label htmlFor="ob-certfile" className={`inline-flex min-h-[44px] cursor-pointer items-center rounded-lg border border-gray-300 px-4 text-sm font-medium text-gray-700 hover:bg-gray-50 ${certUploading ? 'opacity-60' : ''}`}>
+                        {certUploading ? 'Uploading...' : certUpload && certUpload !== 'REJECTED' ? 'Replace the file' : 'Choose a PDF, JPG or PNG'}
+                      </label>
+                      <p className="mt-1 text-xs text-gray-500">Up to 5 MB. Only our review team can see it.</p>
+                      {certUpload === 'PENDING' && <p className="mt-2 text-sm text-green-700" role="status">Certificate uploaded. It will be reviewed.</p>}
+                      {certUpload === 'APPROVED' && <p className="mt-2 text-sm text-green-700" role="status">Certificate verified.</p>}
+                      {certUpload === 'REJECTED' && <p className="mt-2 text-sm text-accent-red">The last upload could not be verified. Upload a clearer copy.</p>}
+                      {certError && <p role="alert" className="mt-2 text-sm text-accent-red">{certError}</p>}
+                    </div>
+                    {errors.credential && <p role="alert" className="text-sm text-accent-red">{errors.credential}</p>}
+
+                    <div>
+                      <label htmlFor="ob-licence" className="block text-sm font-medium text-gray-700 mb-2">
+                        State licence number (optional)
+                      </label>
+                      <input
+                        id="ob-licence"
+                        type="text"
+                        value={professionalData?.stateLicenseNumber || ''}
+                        onChange={(e) => setProfessionalData((prev) => ({ ...prev, stateLicenseNumber: e.target.value }))}
+                        className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-blue focus:border-transparent"
+                      />
+                    </div>
+                  </fieldset>
+                )}
               </div>
             )}
 
@@ -836,9 +945,10 @@ function OnboardingContent() {
                     <CityPicker
                       value={practiceData?.city || ''}
                       state={practiceData?.state || ''}
-                      country={practiceData?.country || 'IND'}
-                      onSelect={({ name, state, country }) => {
-                        setPracticeData((prev) => ({ ...prev, city: name, state, country }))
+                      onlyCountry={country}
+                      onSelect={({ name, state }) => {
+                        // Picking a city also suggests the time zone for it, until the doctor chooses one themselves
+                        setPracticeData((prev) => ({ ...prev, city: name, state, country, ...(timezoneTouched ? {} : { timezone: suggestTimezone(country, state) }) }))
                         setErrors((prev) => ({ ...prev, city: null, state: null }))
                       }}
                       placeholder="Search city"
@@ -860,7 +970,7 @@ function OnboardingContent() {
                         if (errors.state) setErrors((prev) => ({ ...prev, state: null }))
                       }}
                       className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-blue focus:border-transparent"
-                      placeholder="Maharashtra"
+                      placeholder={country === 'USA' ? 'Illinois' : 'Maharashtra'}
                     />
                     {errors.state && (
                       <p className="mt-1 text-sm text-accent-red">{errors.state}</p>
@@ -932,103 +1042,72 @@ function OnboardingContent() {
                 {errors.timings && (
                   <p className="text-sm text-accent-red">{errors.timings}</p>
                 )}
-              </div>
-            )}
 
-            {/* Step 5: Payment Information */}
-            {step === 5 && (
-              <div className="space-y-6">
-                <div className="p-4 bg-blue-50 border border-blue-200 rounded-lg">
-                  <p className="text-sm text-blue-800">
-                    <strong>Final Step!</strong> Please enter your payment details to receive consultation payments. Your information is used to create a secure payment account.
-                  </p>
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Consultation Fee (₹) *
-                  </label>
-                  <div className="relative">
-                    <span className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-500 font-medium">₹</span>
+                {cfg.postalRequired && (
+                  <div>
+                    <label htmlFor="ob-zip" className="block text-sm font-medium text-gray-700 mb-2">
+                      ZIP code *
+                    </label>
                     <input
-                      type="number"
-                      min="1"
-                      value={paymentData.consultationFee}
+                      id="ob-zip"
+                      type="text"
+                      inputMode="numeric"
+                      value={practiceData?.postalCode || ''}
                       onChange={(e) => {
-                        setPaymentData((prev) => ({ ...prev, consultationFee: e.target.value }))
-                        if (errors.consultationFee) setErrors((prev) => ({ ...prev, consultationFee: null }))
+                        setPracticeData((prev) => ({ ...prev, postalCode: e.target.value }))
+                        if (errors.postalCode) setErrors((prev) => ({ ...prev, postalCode: null }))
                       }}
-                      className="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-blue focus:border-transparent"
-                      placeholder="500"
+                      className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-blue focus:border-transparent"
+                      placeholder="60601"
                     />
+                    {errors.postalCode && <p className="mt-1 text-sm text-accent-red">{errors.postalCode}</p>}
                   </div>
-                  <p className="mt-1 text-xs text-gray-500">Amount in INR that patients will pay per consultation</p>
-                  {errors.consultationFee && (
-                    <p className="mt-1 text-sm text-accent-red">{errors.consultationFee}</p>
+                )}
+
+                <div>
+                  <label htmlFor="ob-timezone" className="block text-sm font-medium text-gray-700 mb-2">
+                    Time zone of your hours{cfg.timezones.length > 1 ? ' *' : ''}
+                  </label>
+                  {cfg.timezones.length > 1 ? (
+                    <>
+                      <SelectMenu
+                        id="ob-timezone"
+                        value={practiceData?.timezone || ''}
+                        onChange={(v) => {
+                          setTimezoneTouched(true)
+                          setPracticeData((prev) => ({ ...prev, timezone: v }))
+                          if (errors.timezone) setErrors((prev) => ({ ...prev, timezone: null }))
+                        }}
+                        placeholder="Select a time zone"
+                        options={cfg.timezones.map((z) => ({ value: z.value, label: z.label }))}
+                      />
+                      <p className="mt-1 text-xs text-gray-500">Patients see your hours in this time zone, and in their own time too.</p>
+                      {errors.timezone && <p className="mt-1 text-sm text-accent-red">{errors.timezone}</p>}
+                    </>
+                  ) : (
+                    <p className="rounded-lg bg-gray-50 px-4 py-3 text-sm text-gray-700">{cfg.timezones[0].label}</p>
                   )}
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Bank Account Number (optional)
+                  <label htmlFor="ob-fee" className="block text-sm font-medium text-gray-700 mb-2">
+                    Consultation fee ({cfg.currency.symbol}) *
                   </label>
                   <input
-                    type="text"
-                    value={paymentData.bankAccountNumber}
+                    id="ob-fee"
+                    type="number"
+                    min="0"
+                    inputMode="decimal"
+                    value={paymentData.consultationFee}
                     onChange={(e) => {
-                      const value = e.target.value.replace(/\D/g, '').slice(0, 18)
-                      setPaymentData((prev) => ({ ...prev, bankAccountNumber: value }))
-                      if (errors.bankAccountNumber) setErrors((prev) => ({ ...prev, bankAccountNumber: null }))
+                      setPaymentData((prev) => ({ ...prev, consultationFee: e.target.value }))
+                      if (errors.consultationFee) setErrors((prev) => ({ ...prev, consultationFee: null }))
                     }}
                     className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-blue focus:border-transparent"
-                    placeholder="Enter your bank account number"
+                    placeholder={country === 'USA' ? '90' : '500'}
                   />
-                  <p className="mt-1 text-xs text-gray-500">9-18 digit bank account number</p>
-                  {errors.bankAccountNumber && (
-                    <p className="mt-1 text-sm text-accent-red">{errors.bankAccountNumber}</p>
-                  )}
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    IFSC Code (optional)
-                  </label>
-                  <input
-                    type="text"
-                    maxLength={11}
-                    value={paymentData.bankIfsc}
-                    onChange={(e) => {
-                      const value = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 11)
-                      setPaymentData((prev) => ({ ...prev, bankIfsc: value }))
-                      if (errors.bankIfsc) setErrors((prev) => ({ ...prev, bankIfsc: null }))
-                    }}
-                    className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-blue focus:border-transparent font-mono tracking-wider"
-                    placeholder="SBIN0001234"
-                  />
-                  <p className="mt-1 text-xs text-gray-500">11-character IFSC code (e.g. SBIN0001234)</p>
-                  {errors.bankIfsc && (
-                    <p className="mt-1 text-sm text-accent-red">{errors.bankIfsc}</p>
-                  )}
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Beneficiary Name (optional)
-                  </label>
-                  <input
-                    type="text"
-                    value={paymentData.bankBeneficiaryName}
-                    onChange={(e) => {
-                      setPaymentData((prev) => ({ ...prev, bankBeneficiaryName: e.target.value }))
-                      if (errors.bankBeneficiaryName) setErrors((prev) => ({ ...prev, bankBeneficiaryName: null }))
-                    }}
-                    className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-blue focus:border-transparent"
-                    placeholder="Name as per bank account"
-                  />
-                  <p className="mt-1 text-xs text-gray-500">Name of the account holder as per bank records</p>
-                  {errors.bankBeneficiaryName && (
-                    <p className="mt-1 text-sm text-accent-red">{errors.bankBeneficiaryName}</p>
-                  )}
+                  {errors.consultationFee && <p className="mt-1 text-sm text-accent-red">{errors.consultationFee}</p>}
+                  <p className="mt-1 text-xs text-gray-500">You can add your bank details later from your profile. They are only needed before you receive a payout.</p>
                 </div>
               </div>
             )}
@@ -1036,7 +1115,7 @@ function OnboardingContent() {
             <div className="mt-8 flex justify-between">
               <button
                 onClick={handleBack}
-                disabled={step === 1 || submitLoading}
+                disabled={step === 0 || submitLoading}
                 className="flex items-center px-6 py-3 border border-gray-300 rounded-lg font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
               >
                 <ArrowLeft className="w-5 h-5 mr-2" />
@@ -1049,9 +1128,11 @@ function OnboardingContent() {
               >
                 {submitLoading
                   ? 'Saving...'
-                  : step === 5
-                    ? 'Complete Setup'
-                    : 'Next'}
+                  : step === 4
+                    ? 'Complete registration'
+                    : step === 0
+                      ? 'Continue'
+                      : 'Next'}
                 {!submitLoading && <ArrowRight className="w-5 h-5 ml-2" />}
               </button>}
             </div>
