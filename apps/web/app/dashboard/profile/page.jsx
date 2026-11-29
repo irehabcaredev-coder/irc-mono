@@ -1,535 +1,464 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { BadgeCheck, ExternalLink, LogOut, MessageSquare } from 'lucide-react'
 import { useDoctorStore } from '@/store/useDoctorStore'
-import { fetchDoctorProfile, updateDoctorProfile } from '@/lib/doctorApi'
-import { ApiError } from '@/lib/apiClient'
-import { transformApiProfileToUI } from '@/lib/dataTransformers'
-import DashboardSidebar, { MobileMenuButton } from '@/components/doctor/DashboardSidebar'
-
-import { Edit2, Save, X } from 'lucide-react'
-import CityPicker from '@/components/CityPicker'
-import PhoneInput from '@/components/PhoneInput'
+import { fetchDoctorProfile, updateMyProfile, uploadCredential, fetchCredentialStatus } from '@/lib/doctorApi'
+import { countryOf, suggestTimezone, timezoneLabel } from '@/lib/countryConfig'
+import BankDetailsTab from '@/components/doctor/profile/BankDetailsTab'
+import { mapDaysFromAPI, mapDaysToAPI, mapGenderFromAPI, mapGenderToAPI, transformApiProfileToUI } from '@/lib/dataTransformers'
+import { DAYS, GENDERS, SPECIALTIES, normalizeSpecialty } from '@/lib/doctorOptions'
 import { isValidE164, PHONE_ERROR } from '@/lib/phone'
+import DashboardSidebar from '@/components/doctor/DashboardSidebar'
+import SectionCard, { ChipGroup, Fact, errCls, fieldCls, labelCls } from '@/components/doctor/profile/SectionCard'
+import ConcernsSection from '@/components/doctor/ConcernsSection'
+import ShareProfileSection from '@/components/doctor/ShareProfileSection'
+import DeleteAccountSection from '@/components/doctor/DeleteAccountSection'
+import FeedbackModal from '@/components/doctor/FeedbackModal'
+import SelectMenu from '@/components/ui/SelectMenu'
+import PhoneInput from '@/components/PhoneInput'
+import CityPicker from '@/components/CityPicker'
 
-const genders = ['Male', 'Female', 'Other', 'Prefer not to say']
-const languages = ['English', 'Hindi', 'Bengali', 'Assamese', 'Tamil', 'Telugu', 'Marathi', 'Gujarati', 'Kannada', 'Malayalam', 'Punjabi', 'Urdu']
-const specialties = ['Audiologist', 'Speech Therapist', 'Both']
-const daysOfWeek = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
-const currentYear = new Date().getFullYear()
-const graduationYears = Array.from({ length: currentYear - 1994 }, (_, i) => currentYear - i)
+const timingParts = (t) => {
+  const [from = '', to = ''] = String(t || '').split('-')
+  return { from, to }
+}
+const clock = (hhmm) => {
+  if (!hhmm) return ''
+  const [h, m] = hhmm.split(':').map(Number)
+  return new Date(2000, 0, 1, h, m).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })
+}
+const fail = (message) => {
+  throw new Error(message)
+}
 
 export default function ProfilePage() {
   const router = useRouter()
+  const queryClient = useQueryClient()
   const doctorAuth = useDoctorStore((state) => state.doctorAuth)
-  const doctorProfile = useDoctorStore((state) => state.doctorProfile)
-  const updateBasicDetails = useDoctorStore((state) => state.updateBasicDetails)
-  const updateProfessionalDetails = useDoctorStore((state) => state.updateProfessionalDetails)
-  const updatePracticeDetails = useDoctorStore((state) => state.updatePracticeDetails)
-
-  const [isEditing, setIsEditing] = useState(false)
-  const [sidebarOpen, setSidebarOpen] = useState(false)
-  const [isHydrated, setIsHydrated] = useState(false)
-  const [basicData, setBasicData] = useState(doctorProfile.basic || {
-    name: '',
-    age: null,
-    gender: '',
-    languages: [],
-    phone: '',
-  })
-  const [phoneError, setPhoneError] = useState('')
-  const [professionalData, setProfessionalData] = useState(doctorProfile.professional || {
-    specialty: '',
-    yearsOfExperience: null,
-    recentGraduation: null,
-  })
-  const [practiceData, setPracticeData] = useState(doctorProfile.practice || {
-    address: '',
-    city: '',
-    locality: '',
-    availableDays: [],
-    timings: {
-      from: '',
-      to: '',
-    },
-  })
-
+  const logout = useDoctorStore((state) => state.logout)
   const setOnboarded = useDoctorStore((state) => state.setOnboarded)
+  const [isHydrated, setIsHydrated] = useState(false)
+  const [feedbackOpen, setFeedbackOpen] = useState(false)
+  const [tab, setTab] = useState('profile') // 'profile' | 'bank'
+  const [certStatus, setCertStatus] = useState(null)
+  const [certError, setCertError] = useState('')
 
-  // Wait for Zustand to hydrate from localStorage
+  useEffect(() => setIsHydrated(true), [])
   useEffect(() => {
-    setIsHydrated(true)
-  }, [])
-
-  useEffect(() => {
-    // Only run auth checks after hydration
     if (!isHydrated) return
-
-    if (!doctorAuth.isAuthed) {
-      router.push('/auth')
-    } else if (doctorAuth.onboardingStep !== 'COMPLETE') {
-      router.push('/onboarding')
-    }
+    if (!doctorAuth.isAuthed) router.push('/auth')
   }, [doctorAuth, router, isHydrated])
 
-  // Fetch doctor profile from API
-  const { data: apiProfile, isLoading: profileLoading, refetch: refetchProfile } = useQuery({
+  const { data: profile, isLoading } = useQuery({
     queryKey: ['doctorProfile', doctorAuth.doctorId],
     queryFn: () => fetchDoctorProfile(doctorAuth.doctorId),
-    enabled: !!doctorAuth.doctorId && doctorAuth.isAuthed && doctorAuth.onboardingStep === 'COMPLETE',
+    select: (r) => r?.data,
+    enabled: !!doctorAuth.doctorId && doctorAuth.isAuthed,
   })
 
-  // Update store when API profile is fetched
+  // Other screens read the name and details from the saved copy in the browser; keep it in step with the server
   useEffect(() => {
-    if (apiProfile?.success && apiProfile?.data) {
-      const uiProfile = transformApiProfileToUI(apiProfile.data)
-      if (uiProfile) {
-        setOnboarded(uiProfile)
-      }
-    }
-  }, [apiProfile, setOnboarded])
+    if (profile?.country === 'USA') fetchCredentialStatus().then((r) => setCertStatus(r?.data?.status || null)).catch(() => {})
+  }, [profile?.country])
 
   useEffect(() => {
-    setBasicData(doctorProfile.basic || {
-      name: '',
-      age: null,
-      gender: '',
-      languages: [],
-      phone: '',
-    })
-    setProfessionalData(doctorProfile.professional || {
-      specialty: '',
-      yearsOfExperience: null,
-      recentGraduation: null,
-    })
-    setPracticeData(doctorProfile.practice || {
-      address: '',
-      city: '',
-      locality: '',
-      availableDays: [],
-      timings: {
-        from: '',
-        to: '',
-      },
-    })
-  }, [doctorProfile])
-
-  const handleSave = async () => {
-    if (basicData.phone && !isValidE164(basicData.phone)) {
-      setPhoneError(PHONE_ERROR)
-      return
+    if (profile) {
+      const ui = transformApiProfileToUI(profile)
+      if (ui) setOnboarded(ui)
     }
-    // TODO: Update doctor profile via API when endpoint is available
-    // For now, save to local store only
-    try {
-      // const doctorId = doctorAuth.doctorId
-      // await updateDoctorProfile(doctorId, {
-      //   basic: basicData,
-      //   professional: professionalData,
-      //   practice: practiceData,
-      // })
-      // After successful update, refetch profile
-      // await refetchProfile()
+  }, [profile, setOnboarded])
 
-      // Save to local store
-      updateBasicDetails(basicData)
-      updateProfessionalDetails(professionalData)
-      updatePracticeDetails(practiceData)
-      setIsEditing(false)
-    } catch (error) {
-      if (error instanceof ApiError && error.errorCode === 'NOT_IMPLEMENTED') {
-        // API not available, save to local store only
-        updateBasicDetails(basicData)
-        updateProfessionalDetails(professionalData)
-        updatePracticeDetails(practiceData)
-        setIsEditing(false)
-      } else {
-        console.error('Failed to update profile:', error)
-        alert('Failed to save profile. Please try again.')
-      }
-    }
+  const refresh = () => queryClient.invalidateQueries({ queryKey: ['doctorProfile', doctorAuth.doctorId] })
+  const patch = async (fields) => {
+    await updateMyProfile(fields)
+    await refresh()
   }
 
-  const handleCancel = () => {
-    setBasicData(doctorProfile.basic || {})
-    setProfessionalData(doctorProfile.professional || {})
-    setPracticeData(doctorProfile.practice || {})
-    setIsEditing(false)
-  }
+  if (!isHydrated || !doctorAuth.isAuthed) return null
 
-  const toggleLanguage = (lang) => {
-    const languages = basicData.languages?.includes(lang)
-      ? basicData.languages.filter((l) => l !== lang)
-      : [...(basicData.languages || []), lang]
-    setBasicData((prev) => ({ ...prev, languages }))
-  }
+  const verified = !!(profile?.rciRegistrationId || profile?.rciCardVerifiedAt || profile?.rciVerified)
+  const country = profile?.country || 'IND'
+  const cfg = countryOf(country)
+  const usa = country === 'USA'
+  const specialty = normalizeSpecialty(profile?.specialty) || profile?.specialty || ''
+  // Days in week order, whatever order they were saved in
+  const days = mapDaysFromAPI(profile?.availableDays || []).sort((a, b) => DAYS.indexOf(a) - DAYS.indexOf(b))
+  const { from, to } = timingParts(profile?.availableTiming)
+  const place = [profile?.locality, profile?.city].filter(Boolean).join(', ')
 
-  const toggleDay = (day) => {
-    const days = practiceData.availableDays?.includes(day)
-      ? practiceData.availableDays.filter((d) => d !== day)
-      : [...(practiceData.availableDays || []), day]
-    setPracticeData((prev) => ({ ...prev, availableDays: days }))
-  }
-
-  if (!isHydrated) {
-    return (
-      <div className="min-h-screen bg-paper flex items-center justify-center">
-        <div className="text-center">
-          <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-primary-blue mb-4"></div>
-          <p className="text-gray-600">Loading...</p>
-        </div>
-      </div>
-    )
-  }
-
-  if (!doctorAuth.isAuthed || doctorAuth.onboardingStep !== 'COMPLETE') {
-    return null
-  }
-
-  if (profileLoading) {
-    return (
-      <div className="min-h-screen bg-paper">
-        <MobileMenuButton onClick={() => setSidebarOpen(true)} isOpen={sidebarOpen} />
-        <DashboardSidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
-        <div className="lg:ml-64 min-h-screen">
-          <div className="p-4 sm:p-6 lg:p-8 pt-4 sm:pt-6 lg:pt-8">
-            <div className="text-center py-12">
-              <p className="text-gray-600">Loading profile...</p>
-            </div>
-          </div>
-        </div>
-      </div>
-    )
+  const handleLogout = () => {
+    logout()
+    router.push('/')
   }
 
   return (
-    <div className="min-h-screen bg-paper relative">
+    <div className="min-h-screen bg-page">
+      <DashboardSidebar />
+      <div className="min-h-screen lg:ml-64">
+        <div className="mx-auto max-w-[760px] px-4 pb-16 pt-4 sm:px-6 lg:px-8 lg:pt-8">
+          <h1 className="text-[24px] font-bold leading-[1.2] text-ink sm:text-[28px] lg:text-[32px]">Profile</h1>
 
-      <MobileMenuButton onClick={() => setSidebarOpen(true)} isOpen={sidebarOpen} />
-      <DashboardSidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
-      <div className="lg:ml-64 min-h-screen">
-        <div className="p-4 sm:p-6 lg:p-8 pt-4 sm:pt-6 lg:pt-8">
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-6 sm:mb-8 gap-4">
-            <div>
-              <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 mb-2">Profile</h1>
-              <p className="text-sm sm:text-base text-gray-600">Manage your professional profile information</p>
+          {isLoading || !profile ? (
+            <div className="mt-6 space-y-4" aria-busy="true" aria-label="Loading">
+              {[1, 2, 3].map((i) => (
+                <div key={i} className="h-40 animate-pulse rounded-card border border-line bg-subtle" />
+              ))}
             </div>
-            {!isEditing ? (
-              <button
-                onClick={() => setIsEditing(true)}
-                className="flex items-center justify-center px-4 py-2 bg-primary-blue text-white rounded-lg font-semibold hover:bg-[#155a7a] transition-colors w-full sm:w-auto"
-              >
-                <Edit2 className="w-5 h-5 mr-2" />
-                Edit Profile
-              </button>
-            ) : (
-              <div className="flex flex-col sm:flex-row space-y-2 sm:space-y-0 sm:space-x-3 w-full sm:w-auto">
-                <button
-                  onClick={handleCancel}
-                  className="flex items-center justify-center px-4 py-2 border border-gray-300 text-gray-700 rounded-lg font-semibold hover:bg-gray-50 transition-colors w-full sm:w-auto"
-                >
-                  <X className="w-5 h-5 mr-2" />
-                  Cancel
-                </button>
-                <button
-                  onClick={handleSave}
-                  className="flex items-center justify-center px-4 py-2 bg-primary-blue text-white rounded-lg font-semibold hover:bg-[#155a7a] transition-colors w-full sm:w-auto"
-                >
-                  <Save className="w-5 h-5 mr-2" />
-                  Save Changes
-                </button>
+          ) : (
+            <div className="mt-5 space-y-5 sm:space-y-6">
+              <div role="tablist" aria-label="Profile sections" className="flex gap-2">
+                {[['profile', 'Profile'], ['bank', 'Bank details']].map(([id, label]) => (
+                  <button
+                    key={id}
+                    type="button"
+                    role="tab"
+                    aria-selected={tab === id}
+                    onClick={() => setTab(id)}
+                    className={`min-h-[44px] rounded-control border px-4 text-[14px] font-semibold transition-colors ${tab === id ? 'border-primary bg-primary-light text-primary' : 'border-line-strong bg-surface text-ink hover:bg-subtle'}`}
+                  >
+                    {label}
+                  </button>
+                ))}
               </div>
-            )}
-          </div>
 
-          <div className="space-y-4 sm:space-y-6">
-            {/* Basic Details */}
-            <div className="bg-white rounded-xl border border-gray-200 shadow-sm p-4 sm:p-6 lg:p-8">
-              <h2 className="text-lg sm:text-xl font-bold text-gray-900 mb-4 sm:mb-6">Basic Details</h2>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">Name</label>
-                  {isEditing ? (
-                    <input
-                      type="text"
-                      value={basicData.name || ''}
-                      onChange={(e) => setBasicData((prev) => ({ ...prev, name: e.target.value }))}
-                      className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-blue focus:border-transparent"
-                    />
-                  ) : (
-                    <p className="text-gray-900">{basicData.name || 'Not set'}</p>
+              <section className="rounded-card border border-line bg-surface p-4 sm:p-6">
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className="text-[22px] font-bold leading-[1.25] text-ink">{profile.name || 'Your name'}</p>
+                  {verified ? (
+                    <span className="inline-flex items-center gap-1 rounded-sm bg-success-light px-2 py-0.5 text-[12px] font-semibold text-success-text">
+                      <BadgeCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                      Verified
+                    </span>
+                  ) : usa ? null : (
+                    <span className="rounded-sm bg-warning-light px-2 py-0.5 text-[12px] font-semibold text-warning-text">Verification pending</span>
                   )}
                 </div>
+                <p className="mt-1 text-[15px] text-body">{[specialty, place].filter(Boolean).join(' · ')}</p>
+                <Link href={`/doctor/${doctorAuth.doctorId}`} target="_blank" rel="noopener noreferrer" className="mt-3 inline-flex min-h-[44px] items-center gap-2 text-[14px] font-semibold text-primary hover:text-primary-hover">
+                  See how patients see your profile
+                  <ExternalLink className="h-4 w-4" aria-hidden="true" />
+                </Link>
+              </section>
 
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">Age</label>
-                  {isEditing ? (
-                    <input
-                      type="number"
-                      min="18"
-                      max="90"
-                      value={basicData.age || ''}
-                      onChange={(e) => setBasicData((prev) => ({ ...prev, age: parseInt(e.target.value) || null }))}
-                      className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-blue focus:border-transparent"
-                    />
-                  ) : (
-                    <p className="text-gray-900">{basicData.age || 'Not set'}</p>
-                  )}
-                </div>
+              {tab === 'bank' ? (
+                <BankDetailsTab />
+              ) : (
+                <>
 
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">Gender</label>
-                  {isEditing ? (
-                    <select
-                      value={basicData.gender || ''}
-                      onChange={(e) => setBasicData((prev) => ({ ...prev, gender: e.target.value }))}
-                      className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-blue focus:border-transparent"
-                    >
-                      <option value="">Select gender</option>
-                      {genders.map((g) => (
-                        <option key={g} value={g}>
-                          {g}
-                        </option>
-                      ))}
-                    </select>
-                  ) : (
-                    <p className="text-gray-900">{basicData.gender || 'Not set'}</p>
-                  )}
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">Phone Number</label>
-                  {isEditing ? (
-                    <>
-                      <PhoneInput
-                        value={basicData.phone || ''}
-                        onChange={(value) => {
-                          setBasicData((prev) => ({ ...prev, phone: value }))
-                          setPhoneError('')
-                        }}
-                        placeholder="Phone number"
-                      />
-                      {phoneError && <p className="mt-1 text-sm text-accent-red">{phoneError}</p>}
-                    </>
-                  ) : (
-                    <p className="text-gray-900">{basicData.phone || 'Not set'}</p>
-                  )}
-                </div>
-
-                <div className="md:col-span-2">
-                  <label className="block text-sm font-medium text-gray-700 mb-2">Languages Spoken</label>
-                  {isEditing ? (
-                    <div className="flex flex-wrap gap-2">
-                      {languages.map((lang) => (
-                        <button
-                          key={lang}
-                          type="button"
-                          onClick={() => toggleLanguage(lang)}
-                          className={`px-3 sm:px-4 py-1.5 sm:py-2 text-xs sm:text-sm rounded-lg font-medium transition-colors ${basicData.languages?.includes(lang)
-                              ? 'bg-primary-blue text-white'
-                              : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-                            }`}
-                        >
-                          {lang}
-                        </button>
-                      ))}
+              <SectionCard
+                id="personal"
+                title="About you"
+                hint="Your phone and WhatsApp numbers are shown on your public profile."
+                view={() => (
+                  <dl className="grid gap-4 sm:grid-cols-2">
+                    <Fact label="Name">{profile.name}</Fact>
+                    <Fact label="Age">{profile.age}</Fact>
+                    <Fact label="Gender">{mapGenderFromAPI(profile.gender || '')}</Fact>
+                    <Fact label="Languages">{(profile.languages || []).join(', ')}</Fact>
+                    <Fact label="Phone">{profile.contactNumber}</Fact>
+                    <Fact label="WhatsApp">{profile.whatsappNumber}</Fact>
+                  </dl>
+                )}
+                start={() => ({ name: profile.name || '', age: profile.age ?? '', gender: mapGenderFromAPI(profile.gender || ''), languages: profile.languages || [], contactNumber: profile.contactNumber || '', whatsappNumber: profile.whatsappNumber || '' })}
+                form={(d, set) => (
+                  <>
+                    <div>
+                      <label htmlFor="pf-name" className={labelCls}>
+                        Name
+                      </label>
+                      <input id="pf-name" value={d.name} onChange={(e) => set({ name: e.target.value })} disabled={verified} aria-describedby={verified ? 'pf-name-note' : undefined} className={fieldCls} />
+                      {verified && (
+                        <p id="pf-name-note" className="mt-1.5 text-[13px] text-muted">
+                          Your name is verified. Contact support if it needs to change.
+                        </p>
+                      )}
                     </div>
-                  ) : (
-                    <p className="text-sm sm:text-base text-gray-900">
-                      {basicData.languages?.length > 0 ? basicData.languages.join(', ') : 'Not set'}
-                    </p>
-                  )}
-                </div>
-              </div>
-            </div>
-
-            {/* Professional Details */}
-            <div className="bg-white rounded-xl border border-gray-200 shadow-sm p-4 sm:p-6 lg:p-8">
-              <h2 className="text-lg sm:text-xl font-bold text-gray-900 mb-4 sm:mb-6">Professional Details</h2>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">Specialty</label>
-                  {isEditing ? (
-                    <select
-                      value={professionalData.specialty || ''}
-                      onChange={(e) => setProfessionalData((prev) => ({ ...prev, specialty: e.target.value }))}
-                      className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-blue focus:border-transparent"
-                    >
-                      <option value="">Select specialty</option>
-                      {specialties.map((spec) => (
-                        <option key={spec} value={spec}>
-                          {spec}
-                        </option>
-                      ))}
-                    </select>
-                  ) : (
-                    <p className="text-gray-900">{professionalData.specialty || 'Not set'}</p>
-                  )}
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">Years of Experience</label>
-                  {isEditing ? (
-                    <input
-                      type="number"
-                      min="0"
-                      max="60"
-                      value={professionalData.yearsOfExperience || ''}
-                      onChange={(e) => setProfessionalData((prev) => ({ ...prev, yearsOfExperience: parseInt(e.target.value) || 0 }))}
-                      className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-blue focus:border-transparent"
-                    />
-                  ) : (
-                    <p className="text-gray-900">
-                      {professionalData.yearsOfExperience !== null && professionalData.yearsOfExperience !== undefined
-                        ? `${professionalData.yearsOfExperience} years`
-                        : 'Not set'}
-                    </p>
-                  )}
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">Graduation Year</label>
-                  {isEditing ? (
-                    <select
-                      value={professionalData.recentGraduation || ''}
-                      onChange={(e) => setProfessionalData((prev) => ({ ...prev, recentGraduation: parseInt(e.target.value) || null }))}
-                      className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-blue focus:border-transparent"
-                    >
-                      <option value="">Select year</option>
-                      {graduationYears.map((year) => (
-                        <option key={year} value={year}>
-                          {year}
-                        </option>
-                      ))}
-                    </select>
-                  ) : (
-                    <p className="text-gray-900">{professionalData.recentGraduation || 'Not set'}</p>
-                  )}
-                </div>
-              </div>
-            </div>
-
-            {/* Practice Details */}
-            <div className="bg-white rounded-xl border border-gray-200 shadow-sm p-4 sm:p-6 lg:p-8">
-              <h2 className="text-lg sm:text-xl font-bold text-gray-900 mb-4 sm:mb-6">Practice Details</h2>
-              <div className="space-y-4 sm:space-y-6">
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">Address</label>
-                  {isEditing ? (
-                    <textarea
-                      value={practiceData.address || ''}
-                      onChange={(e) => setPracticeData((prev) => ({ ...prev, address: e.target.value }))}
-                      rows={3}
-                      className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-blue focus:border-transparent"
-                    />
-                  ) : (
-                    <p className="text-gray-900">{practiceData.address || 'Not set'}</p>
-                  )}
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">City</label>
-                    {isEditing ? (
-                      <CityPicker
-                        value={practiceData.city || ''}
-                        state={practiceData.state || ''}
-                        country={practiceData.country || 'IND'}
-                        onSelect={({ name, state, country }) => setPracticeData((prev) => ({ ...prev, city: name, state, country }))}
-                      />
-                    ) : (
-                      <p className="text-gray-900">{practiceData.city || 'Not set'}</p>
-                    )}
-                  </div>
-
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">Locality</label>
-                    {isEditing ? (
-                      <input
-                        type="text"
-                        value={practiceData.locality || ''}
-                        onChange={(e) => setPracticeData((prev) => ({ ...prev, locality: e.target.value }))}
-                        className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-blue focus:border-transparent"
-                      />
-                    ) : (
-                      <p className="text-gray-900">{practiceData.locality || 'Not set'}</p>
-                    )}
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">Available Days</label>
-                  {isEditing ? (
-                    <div className="flex flex-wrap gap-2">
-                      {daysOfWeek.map((day) => (
-                        <button
-                          key={day}
-                          type="button"
-                          onClick={() => toggleDay(day)}
-                          className={`px-3 sm:px-4 py-1.5 sm:py-2 text-xs sm:text-sm rounded-lg font-medium transition-colors ${practiceData.availableDays?.includes(day)
-                              ? 'bg-primary-blue text-white'
-                              : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-                            }`}
-                        >
-                          {day}
-                        </button>
-                      ))}
+                    <div className="grid gap-5 sm:grid-cols-2">
+                      <div>
+                        <label htmlFor="pf-age" className={labelCls}>
+                          Age
+                        </label>
+                        <input id="pf-age" type="number" inputMode="numeric" value={d.age} onChange={(e) => set({ age: e.target.value })} className={fieldCls} />
+                      </div>
+                      <div>
+                        <label htmlFor="pf-gender" className={labelCls}>
+                          Gender
+                        </label>
+                        <SelectMenu id="pf-gender" value={d.gender} onChange={(v) => set({ gender: v })} placeholder="Select" options={GENDERS.map((g) => ({ value: g, label: g }))} />
+                      </div>
                     </div>
-                  ) : (
-                    <p className="text-sm sm:text-base text-gray-900">
-                      {practiceData.availableDays?.length > 0
-                        ? practiceData.availableDays.join(', ')
-                        : 'Not set'}
-                    </p>
-                  )}
-                </div>
+                    <ChipGroup legend="Languages you speak" options={cfg.languages} value={d.languages} onChange={(v) => set({ languages: v })} />
+                    <div>
+                      <label htmlFor="pf-phone" className={labelCls}>
+                        Phone
+                      </label>
+                      <PhoneInput id="pf-phone" value={d.contactNumber} onChange={(v) => set({ contactNumber: v })} />
+                    </div>
+                    <div>
+                      <label htmlFor="pf-wa" className={labelCls}>
+                        WhatsApp
+                      </label>
+                      <PhoneInput id="pf-wa" value={d.whatsappNumber} onChange={(v) => set({ whatsappNumber: v })} />
+                    </div>
+                  </>
+                )}
+                save={async (d) => {
+                  const age = parseInt(d.age, 10)
+                  if (!verified && d.name.trim().length < 2) fail('Enter your name')
+                  if (!(age >= 18 && age <= 100)) fail('Age must be between 18 and 100')
+                  if (!d.gender) fail('Choose a gender')
+                  if (d.languages.length === 0) fail('Choose at least one language')
+                  if (!isValidE164(d.contactNumber) || !isValidE164(d.whatsappNumber)) fail(PHONE_ERROR)
+                  await patch({ ...(verified ? {} : { name: d.name.trim() }), age, gender: mapGenderToAPI(d.gender), languages: d.languages, contactNumber: d.contactNumber, whatsappNumber: d.whatsappNumber })
+                }}
+              />
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">From</label>
-                    {isEditing ? (
-                      <input
-                        type="time"
-                        value={practiceData.timings?.from || ''}
-                        onChange={(e) =>
-                          setPracticeData((prev) => ({
-                            ...prev,
-                            timings: { ...prev.timings, from: e.target.value },
-                          }))
-                        }
-                        className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-blue focus:border-transparent"
-                      />
-                    ) : (
-                      <p className="text-gray-900">{practiceData.timings?.from || 'Not set'}</p>
+              <SectionCard
+                id="professional"
+                title="Professional"
+                view={() => (
+                  <dl className="grid gap-4 sm:grid-cols-2">
+                    <Fact label="Specialty">{specialty}</Fact>
+                    <Fact label="Experience">{profile.yearsOfExperience != null ? `${profile.yearsOfExperience} years` : ''}</Fact>
+                    <Fact label="Qualification">{profile.latestQualification}</Fact>
+                    {usa && (
+                      <>
+                        <Fact label="ASHA certification">
+                          {[profile.certificationType === 'CCC_A' ? 'CCC-A' : profile.certificationType === 'CCC_SLP' ? 'CCC-SLP' : null, profile.certificationNumber].filter(Boolean).join(' ')}
+                          {certStatus === 'APPROVED' || profile.rciVerified ? ' (verified)' : certStatus === 'PENDING' ? ' (certificate under review)' : ''}
+                        </Fact>
+                        <Fact label="State licence">{profile.stateLicenseNumber}</Fact>
+                      </>
                     )}
-                  </div>
+                  </dl>
+                )}
+                start={() => ({ specialty, years: profile.yearsOfExperience ?? '', qualification: profile.latestQualification || '', certType: profile.certificationType || '', certNumber: profile.certificationNumber || '', licence: profile.stateLicenseNumber || '' })}
+                form={(d, set) => (
+                  <>
+                    <div>
+                      <label htmlFor="pf-specialty" className={labelCls}>
+                        Specialty
+                      </label>
+                      <SelectMenu id="pf-specialty" value={d.specialty} onChange={(v) => set({ specialty: v })} placeholder="Select" options={SPECIALTIES.map((s) => ({ value: s, label: s }))} />
+                      <p className="mt-1.5 text-[13px] text-muted">Changing this can remove things you ticked under &ldquo;What you treat&rdquo; that no longer fit.</p>
+                    </div>
+                    {usa && (
+                      <div className="space-y-5 rounded-control border border-line p-4">
+                        <p className="text-[14px] font-semibold text-ink">ASHA certification</p>
+                        {d.specialty === 'Both' && (
+                          <div>
+                            <label htmlFor="pf-certtype" className={labelCls}>
+                              Which certification is the number for?
+                            </label>
+                            <SelectMenu id="pf-certtype" value={d.certType} onChange={(v) => set({ certType: v })} placeholder="Select" options={[{ value: 'CCC_SLP', label: 'CCC-SLP' }, { value: 'CCC_A', label: 'CCC-A' }]} />
+                          </div>
+                        )}
+                        <div>
+                          <label htmlFor="pf-certno" className={labelCls}>
+                            Certification number
+                          </label>
+                          <input id="pf-certno" value={d.certNumber} onChange={(e) => set({ certNumber: e.target.value })} className={fieldCls} />
+                        </div>
+                        <div>
+                          <p className={labelCls}>Certificate (PDF, JPG or PNG, up to 5 MB)</p>
+                          <input
+                            id="pf-certfile"
+                            type="file"
+                            accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
+                            className="sr-only"
+                            onChange={async (e) => {
+                              const file = e.target.files?.[0]
+                              e.target.value = ''
+                              if (!file) return
+                              setCertError('')
+                              if (file.size > 5 * 1024 * 1024) return setCertError('This file is larger than 5 MB.')
+                              try {
+                                await uploadCredential(file)
+                                setCertStatus('PENDING')
+                              } catch (err) {
+                                setCertError(err.message || 'Could not upload the file')
+                              }
+                            }}
+                          />
+                          <label htmlFor="pf-certfile" className="inline-flex min-h-[44px] cursor-pointer items-center rounded-control border border-line-strong px-4 text-[14px] font-semibold text-ink hover:bg-subtle">
+                            {certStatus ? 'Replace the certificate' : 'Upload a certificate'}
+                          </label>
+                          {certStatus === 'PENDING' && <p className="mt-1.5 text-[13px] text-muted">Uploaded. It will be reviewed.</p>}
+                          {certStatus === 'REJECTED' && <p className={errCls}>The last upload could not be verified. Upload a clearer copy.</p>}
+                          {certError && <p className={errCls}>{certError}</p>}
+                        </div>
+                        <div>
+                          <label htmlFor="pf-licence" className={labelCls}>
+                            State licence number (optional)
+                          </label>
+                          <input id="pf-licence" value={d.licence} onChange={(e) => set({ licence: e.target.value })} className={fieldCls} />
+                        </div>
+                      </div>
+                    )}
+                    <div className="grid gap-5 sm:grid-cols-2">
+                      <div>
+                        <label htmlFor="pf-years" className={labelCls}>
+                          Years of experience
+                        </label>
+                        <input id="pf-years" type="number" inputMode="numeric" value={d.years} onChange={(e) => set({ years: e.target.value })} className={fieldCls} />
+                      </div>
+                      <div>
+                        <label htmlFor="pf-qual" className={labelCls}>
+                          Qualification
+                        </label>
+                        <input id="pf-qual" value={d.qualification} onChange={(e) => set({ qualification: e.target.value })} placeholder="For example: BASLP (2014)" className={fieldCls} />
+                      </div>
+                    </div>
+                  </>
+                )}
+                save={async (d) => {
+                  const years = parseInt(d.years, 10)
+                  if (!d.specialty) fail('Choose a specialty')
+                  if (!(years >= 0 && years <= 50)) fail('Years of experience must be between 0 and 50')
+                  if (d.qualification.trim().length < 2) fail('Enter your qualification')
+                  const extra = {}
+                  if (usa) {
+                    const no = d.certNumber.trim()
+                    if (no && !/^[A-Za-z0-9-]{4,20}$/.test(no)) fail('Enter the number as shown on your ASHA certificate')
+                    const derived = d.specialty === 'Audiologist' ? 'CCC_A' : d.specialty === 'Speech Therapist' ? 'CCC_SLP' : d.certType
+                    if (no && !derived) fail('Choose CCC-SLP or CCC-A')
+                    if (no) {
+                      extra.certificationNumber = no
+                      extra.certificationType = derived
+                    }
+                    extra.stateLicenseNumber = d.licence.trim() || null
+                  }
+                  await patch({ specialty: d.specialty, yearsOfExperience: years, latestQualification: d.qualification.trim(), ...extra })
+                }}
+              />
 
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">To</label>
-                    {isEditing ? (
-                      <input
-                        type="time"
-                        value={practiceData.timings?.to || ''}
-                        onChange={(e) =>
-                          setPracticeData((prev) => ({
-                            ...prev,
-                            timings: { ...prev.timings, to: e.target.value },
-                          }))
-                        }
-                        className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-blue focus:border-transparent"
-                      />
-                    ) : (
-                      <p className="text-gray-900">{practiceData.timings?.to || 'Not set'}</p>
+              <ConcernsSection />
+
+              <SectionCard
+                id="practice"
+                title="Practice"
+                view={() => (
+                  <dl className="grid gap-4 sm:grid-cols-2">
+                    <Fact label="Address">{profile.address}</Fact>
+                    <Fact label="City">{[profile.locality, profile.city, profile.state].filter(Boolean).join(', ')}</Fact>
+                    <Fact label="Available days">{days.join(', ')}</Fact>
+                    <Fact label="Hours">{from && to ? `${clock(from)} – ${clock(to)}${profile.timezone ? ` · ${timezoneLabel(country, profile.timezone)}` : ''}` : ''}</Fact>
+                    {usa && <Fact label="ZIP code">{profile.postalCode}</Fact>}
+                    <Fact label="Consultation fee">{profile.consultationFee != null ? `${cfg.currency.symbol}${profile.consultationFee / 100}` : ''}</Fact>
+                  </dl>
+                )}
+                start={() => ({ address: profile.address || '', city: profile.city || '', state: profile.state || '', country: profile.country || 'IND', locality: profile.locality || '', days, from, to, postalCode: profile.postalCode || '', timezone: profile.timezone || cfg.defaultTimezone, tzTouched: false, fee: profile.consultationFee != null ? String(profile.consultationFee / 100) : '' })}
+                form={(d, set) => (
+                  <>
+                    <div>
+                      <label htmlFor="pf-address" className={labelCls}>
+                        Clinic address
+                      </label>
+                      <input id="pf-address" value={d.address} onChange={(e) => set({ address: e.target.value })} className={fieldCls} />
+                    </div>
+                    <div className="grid gap-5 sm:grid-cols-2">
+                      <div>
+                        <label htmlFor="pf-city" className={labelCls}>
+                          City
+                        </label>
+                        <CityPicker id="pf-city" value={d.city} state={d.state} onlyCountry={country} onSelect={({ name, state }) => set({ city: name, state: state || '', ...(d.tzTouched ? {} : { timezone: suggestTimezone(country, state) }) })} className={fieldCls} />
+                      </div>
+                      <div>
+                        <label htmlFor="pf-locality" className={labelCls}>
+                          Area (optional)
+                        </label>
+                        <input id="pf-locality" value={d.locality} onChange={(e) => set({ locality: e.target.value })} className={fieldCls} />
+                      </div>
+                    </div>
+                    {usa && (
+                      <div>
+                        <label htmlFor="pf-zip" className={labelCls}>
+                          ZIP code
+                        </label>
+                        <input id="pf-zip" inputMode="numeric" value={d.postalCode} onChange={(e) => set({ postalCode: e.target.value })} className={fieldCls} />
+                      </div>
                     )}
-                  </div>
+                    <ChipGroup legend="Days you see patients" options={DAYS} value={d.days} onChange={(v) => set({ days: v })} />
+                    <div className="grid gap-5 sm:grid-cols-2">
+                      <div>
+                        <label htmlFor="pf-from" className={labelCls}>
+                          From
+                        </label>
+                        <input id="pf-from" type="time" value={d.from} onChange={(e) => set({ from: e.target.value })} className={fieldCls} />
+                      </div>
+                      <div>
+                        <label htmlFor="pf-to" className={labelCls}>
+                          To
+                        </label>
+                        <input id="pf-to" type="time" value={d.to} onChange={(e) => set({ to: e.target.value })} className={fieldCls} />
+                      </div>
+                    </div>
+                    <div>
+                      <label htmlFor="pf-tz" className={labelCls}>
+                        Time zone of your hours
+                      </label>
+                      {cfg.timezones.length > 1 ? (
+                        <SelectMenu id="pf-tz" value={d.timezone} onChange={(v) => set({ timezone: v, tzTouched: true })} placeholder="Select" options={cfg.timezones.map((z) => ({ value: z.value, label: z.label }))} />
+                      ) : (
+                        <p className="rounded-control bg-subtle px-3 py-3 text-[15px] text-body">{cfg.timezones[0].label}</p>
+                      )}
+                      <p className="mt-1.5 text-[13px] text-muted">Patients see your hours in this time zone, and in their own time too.</p>
+                    </div>
+                    <div>
+                      <label htmlFor="pf-fee" className={labelCls}>
+                        Consultation fee ({cfg.currency.symbol})
+                      </label>
+                      <input id="pf-fee" type="number" min="0" inputMode="decimal" value={d.fee} onChange={(e) => set({ fee: e.target.value })} className={fieldCls} />
+                    </div>
+                  </>
+                )}
+                save={async (d) => {
+                  if (usa && !/^\d{5}(-\d{4})?$/.test(d.postalCode.trim())) fail('Enter a ZIP code like 60601')
+                  const fee = Number(d.fee)
+                  if (d.fee === '' || isNaN(fee) || fee < 0) fail('Enter your consultation fee')
+                  if (d.address.trim().length < 5) fail('Enter the clinic address')
+                  if (d.city.trim().length < 2) fail('Choose your city')
+                  if (d.days.length === 0) fail('Choose at least one day')
+                  if (!d.from || !d.to) fail('Enter your opening and closing times')
+                  if (d.from >= d.to) fail('The closing time must be after the opening time')
+                  await patch({ address: d.address.trim(), city: d.city.trim(), state: d.state || null, locality: d.locality.trim() || null, availableDays: mapDaysToAPI(d.days), availableTiming: `${d.from}-${d.to}`, timezone: d.timezone, consultationFee: fee, ...(usa ? { postalCode: d.postalCode.trim() } : {}) })
+                }}
+              />
+
+              <ShareProfileSection />
+
+              <section id="account" aria-labelledby="account-title" className="rounded-card border border-line bg-surface p-4 sm:p-6">
+                <h2 id="account-title" className="text-[18px] font-semibold text-ink">
+                  Account
+                </h2>
+                <dl className="mt-4 grid gap-4 sm:grid-cols-2">
+                  <Fact label="Email">{profile.email || doctorAuth.email}</Fact>
+                  <Fact label="Sign-in method">{doctorAuth.authProvider === 'google' ? 'Google' : 'Email and password'}</Fact>
+                </dl>
+                <div className="mt-5 flex flex-wrap gap-2">
+                  <button type="button" onClick={() => setFeedbackOpen(true)} className="inline-flex min-h-[44px] items-center gap-2 rounded-control border border-line-strong bg-surface px-4 text-[14px] font-semibold text-ink transition-colors hover:bg-subtle">
+                    <MessageSquare className="h-4 w-4" aria-hidden="true" />
+                    Send feedback
+                  </button>
+                  <button type="button" onClick={handleLogout} className="inline-flex min-h-[44px] items-center gap-2 rounded-control border border-line-strong bg-surface px-4 text-[14px] font-semibold text-ink transition-colors hover:bg-error-light hover:text-error">
+                    <LogOut className="h-4 w-4" aria-hidden="true" />
+                    Log out
+                  </button>
                 </div>
-              </div>
+              </section>
+
+              <DeleteAccountSection />
+                </>
+              )}
             </div>
-          </div>
+          )}
         </div>
       </div>
+      <FeedbackModal isOpen={feedbackOpen} onClose={() => setFeedbackOpen(false)} />
     </div>
   )
 }

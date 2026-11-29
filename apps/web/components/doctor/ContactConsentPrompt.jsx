@@ -40,27 +40,24 @@ export default function ContactConsentPrompt() {
   }
 
   return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/40 px-4">
-      <div className="w-full max-w-md rounded-lg bg-white p-6 shadow-xl">
-        <h2 className="text-lg font-semibold text-gray-900">Confirm your public contact details</h2>
-        <p className="mt-2 text-sm text-gray-600">
-          Your phone / WhatsApp number is shown on your public iRehabCare profile so patients can contact you.
-          Please confirm you agree. You can ask us to remove it at any time.
+    <div className="fixed inset-0 z-[60] flex items-end justify-center bg-ink/40 p-0 sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-labelledby="consent-title">
+      <div className="w-full max-w-md rounded-t-dialog bg-surface p-6 shadow-elev-3 sm:rounded-dialog sm:p-8">
+        <h2 id="consent-title" className="text-[22px] font-bold leading-[1.25] text-ink">
+          Confirm your public contact details
+        </h2>
+        <p className="mt-2 text-[15px] leading-[1.55] text-body">
+          Your phone and WhatsApp numbers are shown on your public iRehabCare profile so patients can contact you. Please confirm you agree. You can ask us to remove them at any time.
         </p>
-        {error && <p className="mt-3 text-sm text-red-600">{error}</p>}
-        <div className="mt-5 flex flex-col gap-2 sm:flex-row-reverse">
-          <button
-            onClick={accept}
-            disabled={saving}
-            className="flex-1 rounded-md bg-primary-blue px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
-          >
+        {error && (
+          <p role="alert" className="mt-3 text-[14px] text-error">
+            {error}
+          </p>
+        )}
+        <div className="mt-6 flex flex-col gap-2 sm:flex-row-reverse">
+          <button type="button" onClick={accept} disabled={saving} className="min-h-[48px] flex-1 rounded-control bg-primary px-4 text-[14px] font-semibold text-white transition-colors hover:bg-primary-hover active:bg-primary-pressed disabled:opacity-50">
             {saving ? 'Saving...' : 'I agree'}
           </button>
-          <button
-            onClick={() => setDismissed(true)}
-            disabled={saving}
-            className="flex-1 rounded-md border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50"
-          >
+          <button type="button" onClick={() => setDismissed(true)} disabled={saving} className="min-h-[48px] flex-1 rounded-control border border-line-strong bg-surface px-4 text-[14px] font-semibold text-ink transition-colors hover:bg-subtle disabled:opacity-50">
             Not now
           </button>
         </div>
