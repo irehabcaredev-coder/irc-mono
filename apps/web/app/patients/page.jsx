@@ -1,12 +1,22 @@
 'use client'
 
 import { useOAuthToken } from '@/hooks/useOAuthToken'
-import ShareContactPrompt from '@/components/patients/ShareContactPrompt'
 import { useQuery, useInfiniteQuery } from '@tanstack/react-query'
 import Header from '@/components/patients/Header'
 import Sidebar from '@/components/patients/Sidebar'
 import AuthModal from '@/components/patients/AuthModal'
 import DoctorProfile from '@/components/patients/DoctorProfile'
+import RequestAppointmentDialog from '@/components/patients/RequestAppointmentDialog'
+import SelectMenu from '@/components/ui/SelectMenu'
+import FilterDialog, { DOCTOR_TYPES, SORT_OPTIONS } from '@/components/patients/FilterDialog'
+import { CalendarDays, SlidersHorizontal, Sparkles, X } from 'lucide-react'
+import { usePatientActivity } from '@/hooks/usePatientActivity'
+import AppointmentCard from '@/components/patients/AppointmentCard'
+import ChangeRequestDialog from '@/components/patients/ChangeRequestDialog'
+import MessageThreadDialog from '@/components/MessageThreadDialog'
+
+const withTitle = (name = '') => (/^(dr|prof)\.?\s/i.test(name.trim()) ? name.trim() : `Dr. ${name.trim()}`)
+import CityPicker from '@/components/CityPicker'
 import DoctorCard from '@/components/patients/DoctorCard'
 import DashboardOverview from '@/components/patients/DashboardOverview'
 import ChatInterface from '@/components/patients/ChatInterface'
@@ -21,6 +31,19 @@ import { useEffect, useState, useRef, useCallback } from 'react'
 const languages = ['English', 'Hindi', 'Bengali', 'Assamese', 'Tamil', 'Telugu', 'Marathi', 'Gujarati', 'Kannada', 'Malayalam', 'Punjabi', 'Urdu']
 
 import { Suspense } from 'react'
+
+// Doctors are loaded a page at a time as the patient scrolls, until every doctor has been shown
+const PAGE_SIZE = 12
+
+const CONCERN_OPTIONS = [
+  { value: '', label: 'Any concern' },
+  { value: 'AUDIOLOGIST', label: 'Hearing loss or hearing test' },
+  { value: 'SPEECH_THERAPIST', label: 'Speech and communication' },
+  { value: 'CHILD_SPEECH', label: "Child's speech development" },
+  { value: 'ADULT_SPEECH', label: 'Adult speech difficulty' },
+]
+
+const LANGUAGE_OPTIONS = [{ value: '', label: 'Any language' }, ...languages.map((l) => ({ value: l, label: l }))]
 
 function PatientsContent() {
   const router = useRouter()
@@ -37,6 +60,18 @@ function PatientsContent() {
   const setSearchQuery = usePatientStore((state) => state.setSearchQuery)
   const setActiveTab = usePatientStore((state) => state.setActiveTab)
   const setSelectedLanguage = usePatientStore((state) => state.setSelectedLanguage)
+  const selectedConcern = usePatientStore((state) => state.selectedConcern)
+  const selectedCity = usePatientStore((state) => state.selectedCity)
+  const setSelectedConcern = usePatientStore((state) => state.setSelectedConcern)
+  const setSelectedCity = usePatientStore((state) => state.setSelectedCity)
+  const clearFilters = usePatientStore((state) => state.clearFilters)
+  const selectedDoctorType = usePatientStore((state) => state.selectedDoctorType)
+  const setSelectedDoctorType = usePatientStore((state) => state.setSelectedDoctorType)
+  const sortBy = usePatientStore((state) => state.sortBy)
+  const setSortBy = usePatientStore((state) => state.setSortBy)
+  const verifiedOnly = usePatientStore((state) => state.verifiedOnly)
+  const setVerifiedOnly = usePatientStore((state) => state.setVerifiedOnly)
+  const [filtersOpen, setFiltersOpen] = useState(false)
   const setAuthSuccess = usePatientStore((state) => state.setAuthSuccess)
   const isAuthed = usePatientStore((state) => state.isAuthed)
   const openAuthModal = usePatientStore((state) => state.openAuthModal)
@@ -48,43 +83,28 @@ function PatientsContent() {
     setIsHydrated(true)
   }, [])
 
-  // Pick up a search query and issue tab passed in from the landing page hero search
+  // Pick up the concern and city chosen in the home page search
   useEffect(() => {
     if (searchFromUrl || tabFromUrl) {
-      if (searchFromUrl) setSearchQuery(searchFromUrl)
-      if (tabFromUrl) setActiveTab(tabFromUrl)
+      if (searchFromUrl) setSelectedCity(searchFromUrl)
+      if (tabFromUrl) {
+        setSelectedConcern(tabFromUrl)
+        setActiveTab('FIND_SPECIALIST')
+      }
       router.replace('/patients')
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchFromUrl, tabFromUrl])
 
-  // JWT Parser
-  const parseJwt = (token) => {
-    try {
-      const base64Url = token.split('.')[1];
-      const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
-      const jsonPayload = decodeURIComponent(atob(base64).split('').map(function (c) {
-        return '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2);
-      }).join(''));
-      return JSON.parse(jsonPayload);
-    } catch (e) {
-      console.error("JWT Parse Error:", e);
-      return null;
-    }
-  };
-
-  // Google sign-in sends the visitor back here with a reason when it could not finish
-  const authError = searchParams.get('auth_error')
+  // A signed-in patient who opens or reloads the page lands on their dashboard,
+  // unless they arrived from the home page search or are finishing something they started signed out
+  const openedDashboard = useRef(false)
   useEffect(() => {
-    if (!isHydrated || !authError) return
-    if (authError === 'consent_required') {
-      alert('To create your account, please tick the Privacy Policy box and choose "Continue with Google" again.')
-      openAuthModal('register')
-    } else {
-      alert('Google sign-in could not be completed. Please try again.')
-    }
-    router.replace('/patients')
-  }, [isHydrated, authError, openAuthModal, router])
+    if (!isHydrated || !isAuthed || openedDashboard.current) return
+    openedDashboard.current = true
+    if (!searchFromUrl && !tabFromUrl && !usePatientStore.getState().pendingAction) setActiveTab('DASHBOARD')
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isHydrated, isAuthed])
 
   // Handle Auth
   useEffect(() => {
@@ -154,6 +174,29 @@ function PatientsContent() {
   const SPECIALTY_TABS = ['AUDIOLOGIST', 'SPEECH_THERAPIST', 'CHILD_SPEECH', 'ADULT_SPEECH', 'HEARING_TEST']
   const getSpecialtyFromTab = (tab) => (SPECIALTY_TABS.includes(tab) ? tab : undefined)
 
+  // Does the chosen city have any doctors for the other filters? If not, the list shows doctors from other cities
+  // instead of an empty page.
+  const specialtyForQuery = SPECIALTY_TABS.includes(selectedConcern) ? selectedConcern : getSpecialtyFromTab(activeTab)
+  const { data: cityMatches, isLoading: probing } = useQuery({
+    queryKey: ['cityProbe', selectedCity, specialtyForQuery, selectedDoctorType, verifiedOnly, selectedLanguage, searchQuery],
+    queryFn: async () => {
+      const response = await fetchAllDoctors({
+        page: 1,
+        limit: 1,
+        search: [selectedCity, searchQuery].filter(Boolean).join(' '),
+        specialty: specialtyForQuery,
+        doctorType: selectedDoctorType || undefined,
+        lang: selectedLanguage || undefined,
+        verifiedOnly: verifiedOnly || undefined,
+        usePatientToken: true,
+      })
+      return response?.meta?.total ?? response?.count ?? (Array.isArray(response?.data) ? response.data.length : 0)
+    },
+    enabled: !!selectedCity && activeTab !== 'APPOINTMENTS' && activeTab !== 'SAVED_DOCTORS',
+  })
+  const showingOtherCities = !!selectedCity && cityMatches === 0
+  const effectiveCity = showingOtherCities ? '' : selectedCity
+
   // Fetch all doctors from API with pagination AND filters
   const {
     data: infiniteData,
@@ -162,16 +205,19 @@ function PatientsContent() {
     hasNextPage,
     isFetchingNextPage
   } = useInfiniteQuery({
-    queryKey: ['allDoctorsInfinite', activeTab, searchQuery, selectedLanguage, savedDoctorIds],
+    queryKey: ['allDoctorsInfinite', activeTab, selectedConcern, effectiveCity, selectedDoctorType, sortBy, verifiedOnly, searchQuery, selectedLanguage, savedDoctorIds],
     queryFn: async ({ pageParam = 1 }) => {
-      const specialty = getSpecialtyFromTab(activeTab)
+      const specialty = SPECIALTY_TABS.includes(selectedConcern) ? selectedConcern : getSpecialtyFromTab(activeTab)
       const saved = activeTab === 'SAVED_DOCTORS' ? 'true' : undefined
 
       const response = await fetchAllDoctors({
         page: pageParam,
-        limit: 10,
-        search: searchQuery,
+        limit: PAGE_SIZE,
+        search: [effectiveCity, searchQuery].filter(Boolean).join(' '),
         specialty,
+        doctorType: selectedDoctorType || undefined,
+        sortBy: sortBy || undefined,
+        verifiedOnly: verifiedOnly || undefined,
         lang: selectedLanguage || undefined,
         saved,
         usePatientToken: true,
@@ -199,10 +245,12 @@ function PatientsContent() {
         return allPages.length + 1
       }
       // Fallback: if we got a full page, try next.
-      return lastPage.doctors.length === 10 ? allPages.length + 1 : undefined
+      return lastPage.doctors.length === PAGE_SIZE ? allPages.length + 1 : undefined
     },
-    enabled: activeTab !== 'APPOINTMENTS'
+    // With a city chosen, wait to learn whether that city has doctors before asking for the list
+    enabled: activeTab !== 'APPOINTMENTS' && (!selectedCity || !probing),
   })
+  const listLoading = isLoading || probing
 
   // Flatten the doctors from all pages (These are ALREADY filtered by backend)
   const allDoctorsRaw = infiniteData?.pages.flatMap(page => page.doctors) || []
@@ -223,127 +271,208 @@ function PatientsContent() {
 
     if (activeTab === 'APPOINTMENTS') {
       return (
-        <PatientAppointments
-          openAuthModal={openAuthModal}
-          isAuthed={isAuthed}
-        />
+        <div className="mx-auto max-w-[920px] px-4 pb-16 pt-8 sm:px-6 lg:px-8">
+          <h1 className="text-[28px] font-bold leading-[1.2] text-ink sm:text-[32px]">My appointments</h1>
+          <div className="mt-6">
+            <PatientAppointments openAuthModal={openAuthModal} isAuthed={isAuthed} />
+          </div>
+        </div>
       )
     }
 
     // Default: Doctor Search/List View
+    const total = infiniteData?.pages?.[0]?.total || 0
+    const hasFilters = !!(selectedConcern || selectedCity || selectedLanguage || selectedDoctorType || sortBy || verifiedOnly || searchQuery)
+    // The Filters button counts only what lives inside it
+    const extraFilterCount = [selectedLanguage, selectedDoctorType, sortBy, verifiedOnly, searchQuery].filter(Boolean).length
+    const labelOf = (options, value) => options.find((o) => o.value === value)?.label
+    const activeChips = [
+      selectedLanguage && { key: 'language', label: selectedLanguage, clear: () => setSelectedLanguage('') },
+      selectedDoctorType && { key: 'type', label: labelOf(DOCTOR_TYPES, selectedDoctorType), clear: () => setSelectedDoctorType('') },
+      verifiedOnly && { key: 'verified', label: 'Verified only', clear: () => setVerifiedOnly(false) },
+      sortBy && { key: 'sort', label: labelOf(SORT_OPTIONS, sortBy), clear: () => setSortBy('') },
+      searchQuery && { key: 'name', label: `Name: ${searchQuery}`, clear: () => setSearchQuery('') },
+    ].filter(Boolean)
+    const filterLabel = 'mb-1.5 block text-[13px] font-medium text-ink'
+    const filterInput =
+      'w-full min-h-[48px] rounded-control border border-line-input bg-surface px-3 text-[16px] text-ink hover:border-muted focus-visible:border-primary'
+
     return (
-      <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <div className="bg-white border border-gray-200 rounded-sm shadow-sm min-h-[calc(100vh-8rem)] p-6 sm:p-8">
-          {/* Hero Section */}
-          <div className="mb-8 pb-6 border-b border-gray-200">
-            <h1 className="text-2xl sm:text-3xl font-semibold text-gray-900 mb-2">
-              Find the right audiologist or speech therapist near you.
-            </h1>
-            <p className="text-gray-600">
-              Verified professionals for hearing, speech, and voice care.
-            </p>
+      <div className="mx-auto max-w-[920px] px-4 pb-16 pt-8 sm:px-6 lg:px-8">
+        <h1 className="text-[28px] font-bold leading-[1.2] text-ink sm:text-[32px]">Find a doctor</h1>
+
+        {/* The two things most people filter by sit in the row; everything else is behind the Filters button */}
+        <form
+          role="search"
+          aria-label="Find a doctor"
+          onSubmit={(e) => e.preventDefault()}
+          className="mt-6 grid gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end"
+        >
+          <div>
+            <label htmlFor="filter-concern" className={filterLabel}>
+              Concern
+            </label>
+            <SelectMenu id="filter-concern" value={selectedConcern} onChange={setSelectedConcern} options={CONCERN_OPTIONS} />
           </div>
-
-          {/* Search and Filters */}
-          <div className="mb-8 space-y-4">
-            {/* Search Input */}
-            <div>
-              <input
-                type="text"
-                placeholder="Search by city, locality, specialty, or doctor name"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary-blue focus:border-transparent"
-              />
-            </div>
-
-            {/* Language Filter */}
-            <div>
-              <select
-                value={selectedLanguage}
-                onChange={(e) => setSelectedLanguage(e.target.value)}
-                className="px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary-blue focus:border-transparent"
-              >
-                <option value="">All Languages</option>
-                {languages.map((lang) => (
-                  <option key={lang} value={lang}>
-                    {lang}
-                  </option>
-                ))}
-              </select>
-            </div>
+          <div>
+            <label htmlFor="filter-city" className={filterLabel}>
+              City
+            </label>
+            <CityPicker
+              id="filter-city"
+              value={selectedCity}
+              allowAdd={false}
+              onSelect={({ name }) => setSelectedCity(name)}
+              onClear={() => setSelectedCity('')}
+              placeholder="Any city"
+              className={filterInput}
+            />
           </div>
-
-          {/* Doctor List */}
-          <div className="mb-8">
-            {isLoading ? (
-              <div className="space-y-4">
-                {[1, 2, 3].map((i) => (
-                  <div
-                    key={i}
-                    className="bg-gray-100 border border-gray-200 rounded-md p-5 animate-pulse"
-                  >
-                    <div className="h-6 bg-gray-200 rounded w-1/3 mb-2"></div>
-                    <div className="h-4 bg-gray-200 rounded w-1/2 mb-4"></div>
-                    <div className="h-10 bg-gray-200 rounded"></div>
-                  </div>
-                ))}
-              </div>
-            ) : doctors.length > 0 ? (
-              <div className="space-y-4">
-                {doctors.map((doctor) => (
-                  <DoctorCard key={doctor.id} doctor={doctor} />
-                ))}
-
-                {/* Infinite Scroll Trigger */}
-                <InfiniteScrollTrigger
-                  hasNextPage={hasNextPage}
-                  fetchNextPage={fetchNextPage}
-                  isFetchingNextPage={isFetchingNextPage}
-                />
-              </div>
-            ) : (
-              <div className="text-center py-12">
-                <p className="text-gray-600">No doctors found matching your criteria.</p>
-                <InfiniteScrollTrigger
-                  hasNextPage={hasNextPage}
-                  fetchNextPage={fetchNextPage}
-                  isFetchingNextPage={isFetchingNextPage}
-                />
-              </div>
+          <button
+            type="button"
+            onClick={() => setFiltersOpen(true)}
+            className="relative flex min-h-[48px] items-center justify-center gap-2 rounded-control border border-line-strong bg-surface px-5 text-[14px] font-semibold text-ink transition-colors hover:bg-subtle"
+            aria-haspopup="dialog"
+          >
+            <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
+            Filters
+            {extraFilterCount > 0 && (
+              <span className="flex h-5 min-w-[20px] items-center justify-center rounded-full bg-primary px-1.5 text-[12px] font-semibold text-white tabular">
+                {extraFilterCount}
+              </span>
             )}
-          </div>
+          </button>
+        </form>
 
-          <div className="mb-8 pt-6 border-t border-gray-200">
-            <h2 className="text-xl font-semibold text-gray-900 mb-4">How it works</h2>
-            <ol className="space-y-3 list-decimal list-inside text-gray-700">
-              <li>Search doctors by name, clinic, or location</li>
-              <li>View profile and qualifications</li>
-              <li>Call or WhatsApp to consult</li>
-            </ol>
-          </div>
+        {/* What is switched on, each one removable */}
+        {activeChips.length > 0 && (
+          <ul className="mt-4 flex flex-wrap gap-2" aria-label="Active filters">
+            {activeChips.map((chip) => (
+              <li key={chip.key}>
+                <button
+                  type="button"
+                  onClick={chip.clear}
+                  className="inline-flex min-h-[36px] items-center gap-1.5 rounded-control bg-primary-light px-3 text-[13px] font-semibold text-primary transition-colors hover:brightness-95"
+                  aria-label={`Remove filter: ${chip.label}`}
+                >
+                  {chip.label}
+                  <X className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
 
-          {/* Footer Note */}
-          <div className="pt-6 border-t border-gray-200">
-            <p className="text-xs text-gray-500 text-center">
-              {BRAND_NAME} does not provide medical advice. Please consult a licensed professional.
-            </p>
-          </div>
+        {/* How many, and a way back */}
+        <div className="mt-6 flex min-h-[44px] items-center justify-between gap-4 border-b border-line pb-3">
+          <p className="text-[15px] text-body" aria-live="polite">
+            {listLoading ? 'Finding doctors...' : total > 0 ? `${total} ${total === 1 ? 'doctor' : 'doctors'}${showingOtherCities ? ' in other cities' : selectedCity ? ` in ${selectedCity}` : ''}` : ''}
+          </p>
+          {hasFilters && (
+            <button type="button" onClick={clearFilters} className="min-h-[44px] rounded-control px-2 text-[14px] font-semibold text-primary hover:text-primary-hover">
+              Clear filters
+            </button>
+          )}
         </div>
+
+        <FilterDialog
+          open={filtersOpen}
+          onClose={() => setFiltersOpen(false)}
+          languageOptions={LANGUAGE_OPTIONS}
+          resultCount={total}
+          values={{ language: selectedLanguage, doctorType: selectedDoctorType, sortBy, verifiedOnly, name: searchQuery }}
+          onChange={(change) => {
+            if ('language' in change) setSelectedLanguage(change.language)
+            if ('doctorType' in change) setSelectedDoctorType(change.doctorType)
+            if ('sortBy' in change) setSortBy(change.sortBy)
+            if ('verifiedOnly' in change) setVerifiedOnly(change.verifiedOnly)
+            if ('name' in change) setSearchQuery(change.name)
+          }}
+          onClear={clearFilters}
+        />
+
+        {showingOtherCities && !listLoading && total > 0 && (
+          <div role="status" className="mt-6 rounded-card border border-line bg-surface p-4 sm:p-5">
+            <p className="text-[15px] font-semibold text-ink">No doctors found in {selectedCity}</p>
+            <p className="mt-1 text-[14px] leading-[1.5] text-body">
+              Here are doctors in other cities who match your other filters.
+            </p>
+            <button
+              type="button"
+              onClick={() => setSelectedCity('')}
+              className="mt-2 min-h-[44px] rounded-control px-1 text-[14px] font-semibold text-primary hover:text-primary-hover"
+            >
+              Clear the city
+            </button>
+          </div>
+        )}
+
+        <div className="mt-6">
+          {listLoading ? (
+            <div className="space-y-4" aria-busy="true" aria-label="Loading doctors">
+              {[1, 2, 3].map((i) => (
+                <div key={i} className="h-[230px] animate-pulse rounded-card border border-line bg-subtle" />
+              ))}
+            </div>
+          ) : doctors.length > 0 ? (
+            <div className="space-y-4">
+              {doctors.map((doctor) => (
+                <DoctorCard key={doctor.id} doctor={doctor} />
+              ))}
+
+              {/* More load by themselves as you scroll; the button is for anyone who prefers to press it */}
+              <InfiniteScrollTrigger hasNextPage={hasNextPage} fetchNextPage={fetchNextPage} isFetchingNextPage={isFetchingNextPage} />
+              {hasNextPage ? (
+                <div className="text-center">
+                  <p className="text-[14px] text-muted tabular" aria-live="polite">
+                    Showing {doctors.length} of {total}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => fetchNextPage()}
+                    disabled={isFetchingNextPage}
+                    className="mt-3 min-h-[48px] rounded-control border border-line-strong bg-surface px-6 text-[14px] font-semibold text-ink transition-colors hover:bg-subtle disabled:opacity-60"
+                  >
+                    {isFetchingNextPage ? 'Loading...' : 'Show more doctors'}
+                  </button>
+                </div>
+              ) : null}
+            </div>
+          ) : (
+            <div className="rounded-card border border-line bg-surface px-6 py-12 text-center">
+              <h2 className="text-[18px] font-semibold text-ink">No doctors match these filters</h2>
+              <p className="mt-2 text-[15px] text-body">Try a different city or language, or clear the filters to see everyone.</p>
+              {hasFilters && (
+                <button
+                  type="button"
+                  onClick={clearFilters}
+                  className="mt-5 min-h-[44px] rounded-control border border-line-strong bg-surface px-5 text-[14px] font-semibold text-ink hover:bg-subtle"
+                >
+                  Clear filters
+                </button>
+              )}
+              <InfiniteScrollTrigger hasNextPage={hasNextPage} fetchNextPage={fetchNextPage} isFetchingNextPage={isFetchingNextPage} />
+            </div>
+          )}
+        </div>
+
+        <p className="mt-10 border-t border-line pt-6 text-center text-[13px] text-muted">
+          {BRAND_NAME} does not provide medical advice. Please consult a licensed professional.
+        </p>
       </div>
     )
   }
 
   return (
-    <div className="min-h-screen bg-paper">
+    <div className="min-h-screen bg-page">
       <Header />
-      <Sidebar />
+      {/* Signed-in patients get the side menu; a signed-out visitor just sees the list, full width */}
+      {isHydrated && isAuthed && <Sidebar />}
       <AuthModal />
-      <ShareContactPrompt />
       <DoctorProfile />
+      <RequestAppointmentDialog />
 
-      {/* Main Content Area */}
-      <main className="lg:pl-64 pt-16">
+      <main className={`pt-16 ${isHydrated && isAuthed ? 'pb-28 lg:pb-0 lg:pl-64' : ''}`}>
         {renderContent()}
       </main>
     </div>
@@ -361,6 +490,8 @@ export default function PatientsPage() {
 
 function PatientAppointments({ isAuthed, openAuthModal }) {
   const router = useRouter()
+  const setActiveTab = usePatientStore((state) => state.setActiveTab)
+  const { stage } = usePatientActivity()
   // Import dynamically inside component or use a hook to avoid circular dependency issues if any
   // But standard import is fine. We need to import API function.
 
@@ -380,123 +511,86 @@ function PatientAppointments({ isAuthed, openAuthModal }) {
 
   if (!isAuthed) {
     return (
-      <div className="flex flex-col items-center justify-center py-16 bg-white border border-gray-200 rounded-lg text-center">
-        <div className="bg-blue-50 p-4 rounded-full mb-4">
-          <svg className="w-8 h-8 text-primary-blue" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
-          </svg>
-        </div>
-        <h3 className="text-xl font-semibold text-gray-900 mb-2">Login to view appointments</h3>
-        <p className="text-gray-500 mb-6 max-w-sm">
-          Please login or register to manage your scheduled video consultations and follow-ups.
-        </p>
-        <button
-          onClick={() => openAuthModal('login')}
-          className="px-6 py-2 bg-primary-blue text-white font-medium rounded-full hover:bg-blue-700 transition-colors"
-        >
-          Login / Register
+      <section className="rounded-card border border-line bg-surface p-6 text-center sm:p-10">
+        <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-primary-light text-primary">
+          <CalendarDays className="h-6 w-6" aria-hidden="true" />
+        </span>
+        <h2 className="mt-4 text-[22px] font-bold leading-[1.25] text-ink">Log in to see your appointments</h2>
+        <p className="mx-auto mt-2 max-w-sm text-[15px] leading-[1.55] text-body">Your video consultations and follow-ups are kept in your account.</p>
+        <button type="button" onClick={() => openAuthModal('login')} className="mt-6 min-h-[48px] rounded-control bg-primary px-6 text-[14px] font-semibold text-white transition-colors hover:bg-primary-hover active:bg-primary-pressed">
+          Log in
         </button>
-      </div>
+      </section>
     )
   }
 
   if (isLoading) {
     return (
-      <div className="space-y-4">
-        {[1, 2].map(i => (
-          <div key={i} className="bg-white border border-gray-200 rounded-lg p-6 animate-pulse">
-            <div className="h-6 bg-gray-200 w-1/4 rounded mb-4"></div>
-            <div className="h-4 bg-gray-200 w-1/2 rounded mb-2"></div>
-          </div>
+      <div className="grid gap-4 sm:grid-cols-2" aria-busy="true" aria-label="Loading">
+        {[1, 2].map((i) => (
+          <div key={i} className="h-[190px] animate-pulse rounded-card border border-line bg-subtle" />
         ))}
       </div>
     )
   }
 
   const appointments = appointmentsData?.data || []
+  const [thread, setThread] = useState(null)
+  const [changeFor, setChangeFor] = useState(null)
+  // Still to come (or live) first, soonest at the top; then finished ones, newest first
+  const endOf = (a) => new Date(a.scheduledEnd || a.scheduledAt).getTime()
+  const upcomingList = appointments.filter((a) => a.status !== 'CANCELLED' && endOf(a) > Date.now()).sort((x, y) => new Date(x.scheduledAt) - new Date(y.scheduledAt))
+  const pastList = appointments.filter((a) => !upcomingList.includes(a)).sort((x, y) => new Date(y.scheduledAt) - new Date(x.scheduledAt))
 
   if (appointments.length === 0) {
+    // A new patient has no separate "Find doctors" place; their dashboard is the search
+    const findDoctors = () => setActiveTab(stage === 'ACTIVE' ? 'FIND_SPECIALIST' : 'DASHBOARD')
     return (
-      <div className="text-center py-16 bg-white border border-gray-200 rounded-lg">
-        <div className="bg-gray-50 p-4 rounded-full w-fit mx-auto mb-4">
-          <svg className="w-8 h-8 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-          </svg>
+      <section className="rounded-card border border-line bg-surface p-6 text-center sm:p-10">
+        <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-primary-light text-primary">
+          <CalendarDays className="h-6 w-6" aria-hidden="true" />
+        </span>
+        <h2 className="mt-4 text-[22px] font-bold leading-[1.25] text-ink">No appointments yet</h2>
+        <p className="mx-auto mt-2 max-w-sm text-[15px] leading-[1.55] text-body">
+          Find a doctor and request an appointment. When the doctor confirms a time, it shows up here.
+        </p>
+        <div className="mt-6 flex flex-col justify-center gap-2 sm:flex-row">
+          <button type="button" onClick={findDoctors} className="min-h-[48px] rounded-control bg-primary px-6 text-[14px] font-semibold text-white transition-colors hover:bg-primary-hover active:bg-primary-pressed">
+            Find a doctor
+          </button>
+          <button type="button" onClick={() => setActiveTab('CHAT_AI')} className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-control border border-line-strong bg-surface px-6 text-[14px] font-semibold text-ink transition-colors hover:bg-subtle">
+            <Sparkles className="h-4 w-4" aria-hidden="true" />
+            Ask AI
+          </button>
         </div>
-        <h3 className="text-lg font-medium text-gray-900">No appointments scheduled</h3>
-        <p className="text-gray-500 mt-2">Find a doctor to book your first consultation.</p>
-      </div>
+      </section>
     )
   }
 
   return (
-    <div className="space-y-6">
-      <div className="grid gap-4 sm:grid-cols-2">
-        {appointments.map((apt) => {
-          const now = new Date()
-          const endTime = apt.scheduledEnd ? new Date(apt.scheduledEnd) : new Date(apt.scheduledAt)
-          const isJoinable = endTime > now
-          const isOngoing = new Date(apt.scheduledAt) <= now && endTime > now
-          const isUpcoming = new Date(apt.scheduledAt) > now
-          const doctorName = apt.doctor?.name || 'Doctor'
-          const date = new Date(apt.scheduledAt).toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })
-          const time = new Date(apt.scheduledAt).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })
-
-          return (
-            <div key={apt.id} className="bg-white border border-gray-200 rounded-xl p-6 shadow-sm hover:shadow-md transition-shadow">
-              <div className="flex justify-between items-start mb-4">
-                <div>
-                  <h4 className="font-semibold text-gray-900">{apt.meetingName || 'Consultation'}</h4>
-                  <p className="text-sm text-gray-600 mt-1">with Dr. {doctorName}</p>
-                </div>
-                {isOngoing ? (
-                  <span className="px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-700 animate-pulse">
-                    Live Now
-                  </span>
-                ) : (
-                  <span className={`px-2.5 py-0.5 rounded-full text-xs font-medium ${isUpcoming ? 'bg-blue-100 text-blue-700' : 'bg-gray-100 text-gray-600'}`}>
-                    {isUpcoming ? 'Upcoming' : 'Completed'}
-                  </span>
-                )}
-              </div>
-
-              <div className="flex items-center text-sm text-gray-500 mb-6 space-x-4">
-                <div className="flex items-center">
-                  <svg className="w-4 h-4 mr-1.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
-                  </svg>
-                  {date}
-                </div>
-                <div className="flex items-center">
-                  <svg className="w-4 h-4 mr-1.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-                  </svg>
-                  {time}
-                </div>
-              </div>
-
-              {isJoinable ? (
-                <button
-                  onClick={() => router.push(`/meeting/${apt.id}`)}
-                  className={`w-full flex items-center justify-center px-4 py-2.5 rounded-lg font-medium transition-colors ${isOngoing
-                    ? 'bg-green-500 hover:bg-green-600 text-white'
-                    : 'bg-primary-blue hover:bg-blue-700 text-white'
-                  }`}
-                >
-                  <svg className="w-4 h-4 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
-                  </svg>
-                  {isOngoing ? 'Join Now' : 'Join Video Call'}
-                </button>
-              ) : (
-                <button disabled className="w-full px-4 py-2.5 bg-gray-100 text-gray-400 rounded-lg font-medium cursor-not-allowed">
-                  Meeting Ended
-                </button>
-              )}
+    <div className="space-y-10">
+      {[['Upcoming', upcomingList], ['Past', pastList]].map(([title, list]) =>
+        list.length === 0 ? null : (
+          <section key={title} aria-labelledby={`apts-${title}`}>
+            <h2 id={`apts-${title}`} className="text-[20px] font-semibold text-ink">
+              {title}
+            </h2>
+            <div className="mt-3 grid gap-4 sm:grid-cols-2">
+              {list.map((apt) => (
+                <AppointmentCard
+                  key={apt.id}
+                  appointment={apt}
+                  onJoin={(id) => router.push(`/meeting/${id}`)}
+                  onNote={(a, tab) => setThread({ id: a.doctorId, name: withTitle(a.doctor?.name || 'your doctor'), tab })}
+                  onChange={setChangeFor}
+                />
+              ))}
             </div>
-          )
-        })}
-      </div>
+          </section>
+        ),
+      )}
+      {thread && <MessageThreadDialog otherId={thread.id} otherName={thread.name} initialTab={thread.tab} asPatient onClose={() => setThread(null)} />}
+      {changeFor && <ChangeRequestDialog appointment={changeFor} doctorName={withTitle(changeFor.doctor?.name || 'your doctor')} onClose={() => setChangeFor(null)} />}
     </div>
   )
 }
@@ -514,7 +608,7 @@ function InfiniteScrollTrigger({ hasNextPage, fetchNextPage, isFetchingNextPage 
           fetchNextPage()
         }
       },
-      { threshold: 0.1, rootMargin: '100px' }
+      { threshold: 0, rootMargin: '300px' }
     )
 
     observer.observe(sentinel)
@@ -526,13 +620,6 @@ function InfiniteScrollTrigger({ hasNextPage, fetchNextPage, isFetchingNextPage 
 
   if (!hasNextPage) return null
 
-  return (
-    <div ref={sentinelRef} className="py-8 text-center w-full">
-      {isFetchingNextPage ? (
-        <div className="inline-block animate-spin rounded-full h-6 w-6 border-b-2 border-primary-blue"></div>
-      ) : (
-        <div className="h-4" /> // Spacer for triggering
-      )}
-    </div>
-  )
+  // Invisible: when it scrolls near the screen, the next page loads. The visible controls are in the list footer.
+  return <div ref={sentinelRef} className="h-px w-full" aria-hidden="true" />
 }

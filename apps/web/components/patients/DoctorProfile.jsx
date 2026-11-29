@@ -2,14 +2,18 @@
 
 import { useEffect, useRef } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { X, Phone, MessageCircle } from 'lucide-react'
+import { BadgeCheck, Clock, Globe, GraduationCap, MapPin, MessageCircle, Phone, X } from 'lucide-react'
+import { useRouter } from 'next/navigation'
 import { usePatientStore } from '@/store/usePatientStore'
 import { fetchDoctorProfile } from '@/lib/doctorApi'
 import { transformApiDoctorToCard } from '@/lib/dataTransformers'
 import { whatsappUrl } from '@/lib/phone'
+import { describeAvailability } from '@/lib/availability'
+import { experienceText, initials, locationLine, qualificationText, specialtyLabel } from '@/lib/doctorDisplay'
 
 export default function DoctorProfile() {
-  const { profileDrawerOpen, selectedDoctorId, closeProfileDrawer, isAuthed, openAuthModal, addViewedDoctor } =
+  const router = useRouter()
+  const { profileDrawerOpen, selectedDoctorId, closeProfileDrawer, isAuthed, setPendingAction, openRequestDialog, addViewedDoctor, requestedDoctorIds } =
     usePatientStore()
 
   const { data: apiDoctor, isLoading } = useQuery({
@@ -33,16 +37,29 @@ export default function DoctorProfile() {
 
   if (!profileDrawerOpen || !selectedDoctorId) return null
 
+  const shell = (children) => (
+    <div className="fixed inset-0 z-[60] flex items-end justify-center bg-ink/40 p-0 sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label="Doctor profile">
+      <div className="relative max-h-[92vh] w-full max-w-xl overflow-y-auto rounded-t-dialog bg-surface p-6 shadow-elev-3 sm:rounded-dialog sm:p-8">
+        <button
+          type="button"
+          onClick={closeProfileDrawer}
+          className="absolute right-2 top-2 flex h-11 w-11 items-center justify-center rounded-control text-muted hover:bg-subtle hover:text-ink"
+          aria-label="Close"
+        >
+          <X className="h-5 w-5" aria-hidden="true" />
+        </button>
+        {children}
+      </div>
+    </div>
+  )
+
   if (isLoading) {
-    return (
-      <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/20 p-4">
-        <div className="bg-white border border-gray-200 rounded-sm shadow-lg w-full max-w-2xl p-6">
-          <div className="animate-pulse">
-            <div className="h-6 bg-gray-200 rounded w-1/3 mb-4"></div>
-            <div className="h-4 bg-gray-200 rounded w-1/2 mb-2"></div>
-            <div className="h-4 bg-gray-200 rounded w-1/3"></div>
-          </div>
-        </div>
+    return shell(
+      <div className="animate-pulse" aria-busy="true" aria-label="Loading profile">
+        <div className="h-14 w-14 rounded-full bg-subtle" />
+        <div className="mt-4 h-6 w-1/2 rounded bg-subtle" />
+        <div className="mt-2 h-4 w-1/3 rounded bg-subtle" />
+        <div className="mt-6 h-4 w-2/3 rounded bg-subtle" />
       </div>
     )
   }
@@ -52,111 +69,117 @@ export default function DoctorProfile() {
   const doctor = transformApiDoctorToCard(apiDoctor.data)
   if (!doctor) return null
 
+  // Signed-out visitors go to the login page; what they were doing is remembered and finished after they sign in
+  const requireLogin = (action) => {
+    setPendingAction(action)
+    closeProfileDrawer()
+    router.push('/login')
+  }
+
   const handleCall = () => {
-    if (!isAuthed) {
-      openAuthModal('login', { type: 'CALL', doctorId: doctor.id })
-      return
-    }
+    if (!isAuthed) return requireLogin({ type: 'CALL', doctorId: doctor.id })
     window.location.href = `tel:${doctor.phone}`
   }
 
   const handleWhatsApp = () => {
-    if (!isAuthed) {
-      openAuthModal('login', { type: 'WHATSAPP', doctorId: doctor.id })
-      return
-    }
+    if (!isAuthed) return requireLogin({ type: 'WHATSAPP', doctorId: doctor.id })
     window.open(whatsappUrl(doctor.whatsapp), '_blank')
   }
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/20 p-4">
-      <div className="bg-white border border-gray-200 rounded-sm shadow-lg w-full max-w-2xl max-h-[90vh] overflow-y-auto">
-        {/* Header */}
-        <div className="flex items-center justify-between p-4 border-b border-gray-200 sticky top-0 bg-white">
-          <h2 className="text-xl font-semibold text-gray-900">Doctor Profile</h2>
-          <button
-            onClick={closeProfileDrawer}
-            className="text-gray-400 hover:text-gray-600"
-          >
-            <X className="w-5 h-5" />
-          </button>
-        </div>
+  const handleRequest = () => {
+    if (!isAuthed) return requireLogin({ type: 'REQUEST', doctorId: doctor.id })
+    closeProfileDrawer()
+    openRequestDialog(doctor.id)
+  }
 
-        {/* Content */}
-        <div className="p-6 space-y-6">
-          {/* Basic Info */}
-          <div>
-            <h3 className="text-2xl font-semibold text-gray-900 mb-2">{doctor.name}</h3>
-            <p className="text-sm text-gray-600 mb-1">
-              {doctor.specialty === 'BOTH'
-                ? 'Audiologist & Speech Therapist'
-                : doctor.specialty === 'AUDIOLOGIST'
-                ? 'Audiologist'
-                : 'Speech Therapist'}
-              , {doctor.qualification}
-            </p>
-            <p className="text-sm font-medium text-gray-700">{doctor.clinic}</p>
-            <p className="text-sm text-gray-600">
-              {doctor.locality}, {doctor.city}
-            </p>
-          </div>
+  const qualification = qualificationText(doctor.qualification)
+  const experience = experienceText(doctor.experienceYears)
+  const location = locationLine(doctor)
+  const availability = describeAvailability({ days: doctor.availableDays, timing: doctor.availableTiming, country: doctor.country, timeZone: doctor.timezone })
+  const isRequested = requestedDoctorIds.includes(doctor.id)
 
-          {/* Experience */}
-          <div>
-            <h4 className="text-sm font-semibold text-gray-900 mb-2">Experience</h4>
-            <p className="text-sm text-gray-700">{doctor.experienceYears}+ years</p>
-          </div>
-
-          {/* Languages */}
-          <div>
-            <h4 className="text-sm font-semibold text-gray-900 mb-2">Languages</h4>
-            <div className="flex flex-wrap gap-2">
-              {doctor.languages.map((lang) => (
-                <span
-                  key={lang}
-                  className="px-2 py-1 text-xs bg-gray-50 text-gray-700 rounded"
-                >
-                  {lang}
-                </span>
-              ))}
-            </div>
-          </div>
-
-          {/* Consult Modes */}
-          <div>
-            <h4 className="text-sm font-semibold text-gray-900 mb-2">Consultation Modes</h4>
-            <div className="flex flex-wrap gap-2">
-              {doctor.consultModes.map((mode) => (
-                <span
-                  key={mode}
-                  className="px-2 py-1 text-xs bg-gray-100 text-gray-600 rounded"
-                >
-                  {mode === 'CLINIC' ? 'Clinic' : mode === 'HOME_VISIT' ? 'Home Visit' : 'Online'}
-                </span>
-              ))}
-            </div>
-          </div>
-
-          {/* Actions */}
-          <div className="flex flex-wrap gap-3 pt-4 border-t border-gray-200">
-            <button
-              onClick={handleCall}
-              className="flex-1 flex items-center justify-center gap-2 px-4 py-2 bg-primary-blue text-white text-sm font-medium rounded-md hover:bg-blue-700 transition-colors"
-            >
-              <Phone className="w-4 h-4" />
-              Call
-            </button>
-            <button
-              onClick={handleWhatsApp}
-              className="flex-1 flex items-center justify-center gap-2 px-4 py-2 border border-green-600 text-green-600 text-sm font-medium rounded-md hover:bg-green-50 transition-colors"
-            >
-              <MessageCircle className="w-4 h-4" />
-              WhatsApp
-            </button>
-          </div>
+  const row = (Icon, label, content) =>
+    content ? (
+      <div className="flex gap-3">
+        <Icon className="mt-0.5 h-5 w-5 shrink-0 text-muted" aria-hidden="true" />
+        <div>
+          <dt className="text-[13px] font-medium text-muted">{label}</dt>
+          <dd className="mt-0.5 text-[15px] leading-[1.5] text-ink">{content}</dd>
         </div>
       </div>
-    </div>
+    ) : null
+
+  return shell(
+    <>
+      <div className="flex items-center gap-4 pr-10">
+        <span
+          className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-primary-light font-heading text-[18px] font-semibold text-primary"
+          aria-hidden="true"
+        >
+          {initials(doctor.name)}
+        </span>
+        <div className="min-w-0">
+          <h2 className="flex flex-wrap items-center gap-x-2 text-[22px] font-bold leading-[1.25] text-ink">
+            {doctor.name}
+            {doctor.verified && (
+              <span className="inline-flex items-center gap-1 rounded-sm bg-success-light px-2 py-0.5 text-[12px] font-semibold text-success-text">
+                <BadgeCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                Verified
+              </span>
+            )}
+          </h2>
+          <p className="text-[15px] text-body">{specialtyLabel(doctor.specialty)}</p>
+        </div>
+      </div>
+
+      <dl className="mt-6 space-y-4">
+        {row(GraduationCap, 'Qualification and experience', [qualification, experience].filter(Boolean).join(' · '))}
+        {row(MapPin, 'Practice', location)}
+        {row(
+          Clock,
+          'Availability',
+          availability && (
+            <>
+              {availability.today === true && <span className="font-semibold text-success-text">Available today · </span>}
+              {availability.days}
+              {availability.hours && (
+                <span className="tabular">
+                  , {availability.hours}
+                  {availability.zone ? ` ${availability.zone}` : ''}
+                </span>
+              )}
+              {availability.local && <span className="block text-muted tabular">{availability.local} in your time</span>}
+            </>
+          ),
+        )}
+        {row(Globe, 'Languages', doctor.languages.join(', '))}
+      </dl>
+
+      <div className="mt-8 flex flex-col gap-2 sm:flex-row">
+        <button
+          type="button"
+          onClick={handleRequest}
+          className="min-h-[48px] flex-1 rounded-control bg-primary px-4 text-[14px] font-semibold text-white transition-colors hover:bg-primary-hover active:bg-primary-pressed"
+        >
+          {isRequested ? 'Request sent' : 'Request appointment'}
+        </button>
+        <button
+          type="button"
+          onClick={handleCall}
+          className="flex min-h-[48px] items-center justify-center gap-2 rounded-control border border-line-strong bg-surface px-4 text-[14px] font-semibold text-ink transition-colors hover:border-primary hover:bg-primary-light"
+        >
+          <Phone className="h-4 w-4 text-primary" aria-hidden="true" />
+          Call
+        </button>
+        <button
+          type="button"
+          onClick={handleWhatsApp}
+          className="flex min-h-[48px] items-center justify-center gap-2 rounded-control border border-line-strong bg-surface px-4 text-[14px] font-semibold text-ink transition-colors hover:border-success hover:bg-success-light"
+        >
+          <MessageCircle className="h-4 w-4 text-success" aria-hidden="true" />
+          WhatsApp
+        </button>
+      </div>
+    </>,
   )
 }
-

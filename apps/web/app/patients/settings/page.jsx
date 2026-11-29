@@ -8,11 +8,13 @@ import AuthModal from '@/components/patients/AuthModal'
 import DoctorProfile from '@/components/patients/DoctorProfile'
 import { usePatientStore } from '@/store/usePatientStore'
 import CityPicker from '@/components/CityPicker'
+import SelectMenu from '@/components/ui/SelectMenu'
 import PhoneInput from '@/components/PhoneInput'
 import { isValidE164, PHONE_ERROR } from '@/lib/phone'
 import { fetchPatientProfile, submitPatientPersonalInfo, updateSharePreference } from '@/lib/patientApi'
 import { mapGenderToAPI } from '@/lib/dataTransformers'
 
+const GENDER_OPTIONS = ['Male', 'Female', 'Other', 'Prefer not to say'].map((g) => ({ value: g, label: g }))
 const GENDER_FROM_API = { MALE: 'Male', FEMALE: 'Female', OTHER: 'Other', PREFER_NOT_TO_SAY: 'Prefer not to say' }
 
 export default function SettingsPage() {
@@ -34,11 +36,17 @@ export default function SettingsPage() {
   const [ageError, setAgeError] = useState('')
   const [phoneError, setPhoneError] = useState('')
   const [successMessage, setSuccessMessage] = useState('')
+  const [saveError, setSaveError] = useState('')
   const [shareWithDoctors, setShareWithDoctors] = useState(false)
   const [shareSaving, setShareSaving] = useState(false)
   const patientId = patientProfile?.patientId
 
+  // The saved login is read after the first paint, so do not send anyone away before it has been read
+  const [hydrated, setHydrated] = useState(false)
+  useEffect(() => setHydrated(true), [])
+
   useEffect(() => {
+    if (!hydrated) return
     if (!isAuthed) {
       router.push('/patients')
       return
@@ -51,7 +59,7 @@ export default function SettingsPage() {
       setPhone(patientProfile.phone || '')
       setCity(patientProfile.city || '')
     }
-  }, [isAuthed, patientProfile, router])
+  }, [hydrated, isAuthed, patientProfile, router])
 
   // After a Google sign-in the browser only knows id, name and email, so load the full profile from the server
   useEffect(() => {
@@ -74,6 +82,7 @@ export default function SettingsPage() {
   }, [isAuthed, patientId])
 
   const handleShareChange = async (checked) => {
+    setSaveError('')
     setShareSaving(true)
     try {
       await updateSharePreference(checked)
@@ -82,7 +91,7 @@ export default function SettingsPage() {
       setTimeout(() => setSuccessMessage(''), 3000)
     } catch (e) {
       setSuccessMessage('')
-      alert(e.message || 'Could not save your choice. Please try again.')
+      setSaveError(e.message || 'Could not save your choice. Please try again.')
     } finally {
       setShareSaving(false)
     }
@@ -122,6 +131,7 @@ export default function SettingsPage() {
       return
     }
 
+    setSaveError('')
     setSaving(true)
     try {
       // Saved to the server (this used to change only this browser)
@@ -143,7 +153,7 @@ export default function SettingsPage() {
       setTimeout(() => setSuccessMessage(''), 3000)
     } catch (e) {
       setSuccessMessage('')
-      alert(e.message || 'Could not save your profile. Please try again.')
+      setSaveError(e.message || 'Could not save your profile. Please try again.')
     } finally {
       setSaving(false)
     }
@@ -153,129 +163,110 @@ export default function SettingsPage() {
     return null
   }
 
+  const inputCls = 'w-full min-h-[48px] rounded-control border border-line-input bg-surface px-3 text-[16px] text-ink hover:border-muted'
+  const labelCls = 'mb-1.5 block text-[13px] font-medium text-ink'
+  const errorCls = 'mt-1.5 text-[13px] text-error'
+  const canSave = !(saving || !name || !age || !gender || !phone || !city || parseInt(age) < 18 || parseInt(age) > 120 || !isValidE164(phone))
+
   return (
-    <div className="min-h-screen bg-paper">
+    <div className="min-h-screen bg-page">
       <Header />
       <Sidebar />
       <AuthModal />
       <DoctorProfile />
 
-      {/* Main Content Area */}
-      <main className="lg:pl-56 pt-[120px] lg:pt-16">
-        <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-          <div className="bg-white border border-gray-200 rounded-sm shadow-sm min-h-[calc(100vh-8rem)] p-6 sm:p-8">
-            <h1 className="text-2xl font-semibold text-gray-900 mb-6">Profile Settings</h1>
+      <main className="pb-28 pt-16 lg:pb-0 lg:pl-64">
+        <div className="mx-auto max-w-[920px] px-4 pb-16 pt-8 sm:px-6 lg:px-8">
+          <h1 className="text-[28px] font-bold leading-[1.2] text-ink sm:text-[32px]">Your profile</h1>
 
-            {successMessage && (
-              <div className="mb-4 p-3 bg-green-50 border border-green-200 text-green-800 text-sm rounded-md">
-                {successMessage}
-              </div>
-            )}
+          {successMessage && (
+            <p role="status" className="mt-5 rounded-control bg-success-light p-3 text-[14px] text-success-text">
+              {successMessage}
+            </p>
+          )}
+          {saveError && (
+            <p role="alert" className="mt-5 rounded-control bg-error-light p-3 text-[14px] text-error">
+              {saveError}
+            </p>
+          )}
 
-            <div className="space-y-4 max-w-md">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Full Name
-                </label>
-                <input
-                  type="text"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  placeholder="Enter your full name"
-                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary-blue focus:border-transparent"
-                />
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Age
-                </label>
-                <input
-                  type="number"
-                  value={age}
-                  onChange={(e) => handleAgeChange(e.target.value)}
-                  placeholder="Enter your age"
-                  min="0"
-                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary-blue focus:border-transparent"
-                />
-                {ageError && (
-                  <p className="text-xs text-accent-red mt-1">{ageError}</p>
-                )}
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Gender
-                </label>
-                <select
-                  value={gender}
-                  onChange={(e) => setGender(e.target.value)}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary-blue focus:border-transparent"
-                >
-                  <option value="">Select gender</option>
-                  <option value="Male">Male</option>
-                  <option value="Female">Female</option>
-                  <option value="Other">Other</option>
-                  <option value="Prefer not to say">Prefer not to say</option>
-                </select>
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Phone Number
-                </label>
-                <PhoneInput
-                  value={phone}
-                  onChange={handlePhoneChange}
-                  placeholder="Phone number"
-                  inputClassName="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary-blue focus:border-transparent"
-                />
-                {phoneError && (
-                  <p className="text-xs text-accent-red mt-1">{phoneError}</p>
-                )}
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  City
-                </label>
-                <CityPicker
-                  value={city}
-                  usePatientToken
-                  onSelect={({ name, state, country: c }) => { setCity(name); if (state) setCityState(state); if (c) setCountry(c) }}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary-blue focus:border-transparent"
-                />
-              </div>
-
-              <button
-                onClick={handleSave}
-                disabled={saving || !name || !age || !gender || !phone || !city || parseInt(age) < 18 || parseInt(age) > 120 || !isValidE164(phone)}
-                className="w-full px-4 py-2 bg-primary-blue text-white text-sm font-medium rounded-md hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-              >
-                {saving ? 'Saving...' : 'Save Changes'}
-              </button>
-            </div>
-
-            <div className="mt-10 max-w-md border-t border-gray-200 pt-6">
-              <h2 className="text-lg font-semibold text-gray-900 mb-2">Privacy</h2>
-              <label className="flex items-start gap-3 text-sm text-gray-700">
-                <input
-                  type="checkbox"
-                  checked={shareWithDoctors}
-                  disabled={shareSaving}
-                  onChange={(e) => handleShareChange(e.target.checked)}
-                  className="mt-1"
-                />
-                <span>
-                  Let doctors whose profile I view see my name, phone number and health concerns so they can contact me.
-                  If this is off, doctors only see that a patient viewed their profile.
-                </span>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault()
+              if (canSave) handleSave()
+            }}
+            noValidate
+            className="mt-6 max-w-md space-y-5 rounded-card border border-line bg-surface p-5 sm:p-6"
+          >
+            <div>
+              <label htmlFor="p-name" className={labelCls}>
+                Full name
               </label>
+              <input id="p-name" type="text" autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} className={inputCls} />
             </div>
-          </div>
+
+            <div>
+              <label htmlFor="p-age" className={labelCls}>
+                Age
+              </label>
+              <input id="p-age" type="number" inputMode="numeric" value={age} onChange={(e) => handleAgeChange(e.target.value)} min="0" aria-describedby={ageError ? 'p-age-error' : undefined} className={inputCls} />
+              {ageError && (
+                <p id="p-age-error" className={errorCls}>
+                  {ageError}
+                </p>
+              )}
+            </div>
+
+            <div>
+              <label htmlFor="p-gender" className={labelCls}>
+                Gender
+              </label>
+              <SelectMenu id="p-gender" value={gender} onChange={setGender} placeholder="Select" options={GENDER_OPTIONS} />
+            </div>
+
+            <div>
+              <label htmlFor="p-phone" className={labelCls}>
+                Phone number
+              </label>
+              <PhoneInput value={phone} onChange={handlePhoneChange} placeholder="Phone number" inputClassName={inputCls} />
+              {phoneError && <p className={errorCls}>{phoneError}</p>}
+            </div>
+
+            <div>
+              <label htmlFor="p-city" className={labelCls}>
+                City
+              </label>
+              <CityPicker
+                id="p-city"
+                value={city}
+                usePatientToken
+                onSelect={({ name, state, country: c }) => {
+                  setCity(name)
+                  if (state) setCityState(state)
+                  if (c) setCountry(c)
+                }}
+                className={inputCls}
+              />
+            </div>
+
+            <button type="submit" disabled={!canSave} className="min-h-[48px] w-full rounded-control bg-primary px-4 text-[14px] font-semibold text-white transition-colors hover:bg-primary-hover active:bg-primary-pressed disabled:cursor-not-allowed disabled:bg-disabled-bg disabled:text-disabled-text">
+              {saving ? 'Saving...' : 'Save changes'}
+            </button>
+          </form>
+
+          <section aria-labelledby="privacy-title" className="mt-8 max-w-md rounded-card border border-line bg-surface p-5 sm:p-6">
+            <h2 id="privacy-title" className="text-[20px] font-semibold text-ink">
+              Privacy
+            </h2>
+            <label className="mt-3 flex min-h-[44px] items-start gap-3 text-[14px] leading-[1.5] text-body">
+              <input type="checkbox" checked={shareWithDoctors} disabled={shareSaving} onChange={(e) => handleShareChange(e.target.checked)} className="mt-1 h-4 w-4 shrink-0" />
+              <span>
+                Let doctors whose profile I view see my name, phone number and health concerns so they can contact me. If this is off, doctors only see that a patient viewed their profile. Asking a doctor for an appointment always shares your name and phone with that doctor.
+              </span>
+            </label>
+          </section>
         </div>
       </main>
     </div>
   )
 }
-

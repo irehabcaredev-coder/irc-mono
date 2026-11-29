@@ -1,42 +1,53 @@
 'use client'
 
-import { useState, useEffect, useRef } from 'react'
-import { usePatientStore } from '@/store/usePatientStore'
-import { deletePatientAccount } from '@/lib/patientApi'
+import { useEffect, useRef, useState } from 'react'
 import { useRouter, usePathname } from 'next/navigation'
-import { LayoutDashboard, Calendar, MessageSquare, Settings, ChevronUp } from 'lucide-react'
+import { Bookmark, Calendar, ChevronUp, CircleUser, LayoutDashboard, Search, Sparkles } from 'lucide-react'
+import { usePatientStore } from '@/store/usePatientStore'
+import { usePatientActivity } from '@/hooks/usePatientActivity'
+import { deletePatientAccount } from '@/lib/patientApi'
 
-const tabs = [
-  { id: 'APPOINTMENTS', label: 'My Appointments' },
-  { id: 'FIND_SPECIALIST', label: 'Find Doctors' },
-  { id: 'HEARING_TEST', label: 'Hearing Test' },
+// Signed-in patients only. A signed-out visitor sees no menu at all: the page is just the list of doctors.
+// `when` decides whether a place is worth showing yet. A new patient (no appointment so far) sees the short menu:
+// the dashboard is their doctor search, so "Find doctors" and "Saved doctors" appear once they have had an appointment.
+const TABS = [
+  { id: 'DASHBOARD', label: 'Dashboard', short: 'Home', icon: LayoutDashboard },
+  { id: 'FIND_SPECIALIST', label: 'Find doctors', short: 'Doctors', icon: Search, when: (a) => a.stage === 'ACTIVE' },
+  { id: 'APPOINTMENTS', label: 'My appointments', short: 'Visits', icon: Calendar },
+  { id: 'SAVED_DOCTORS', label: 'Saved doctors', short: 'Saved', icon: Bookmark, when: (a) => a.stage === 'ACTIVE', phoneInAccount: true },
+  { id: 'CHAT_AI', label: 'Ask AI', short: 'Ask AI', icon: Sparkles },
 ]
 
 export default function Sidebar() {
   const activeTab = usePatientStore((state) => state.activeTab)
   const setActiveTab = usePatientStore((state) => state.setActiveTab)
-  const isAuthed = usePatientStore((state) => state.isAuthed)
   const logout = usePatientStore((state) => state.logout)
-  const isSidebarOpen = usePatientStore((state) => state.isSidebarOpen)
-  const closeSidebar = usePatientStore((state) => state.closeSidebar)
-  const [isSettingsOpen, setIsSettingsOpen] = useState(false)
+  const activity = usePatientActivity()
+  const [isCircleUserOpen, setIsCircleUserOpen] = useState(false)
   const settingsRef = useRef(null)
+  const phoneAccountRef = useRef(null)
   const router = useRouter()
   const pathname = usePathname()
 
-  // Close dropdown on outside click
+  // Close the account menu on an outside click
   useEffect(() => {
+    if (!isCircleUserOpen) return
     const handleClickOutside = (event) => {
-      if (settingsRef.current && !settingsRef.current.contains(event.target)) {
-        setIsSettingsOpen(false)
-      }
+      const inside = [settingsRef.current, phoneAccountRef.current].some((el) => el && el.contains(event.target))
+      if (!inside) setIsCircleUserOpen(false)
     }
+    document.addEventListener('mousedown', handleClickOutside)
+    document.addEventListener('touchstart', handleClickOutside)
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside)
+      document.removeEventListener('touchstart', handleClickOutside)
+    }
+  }, [isCircleUserOpen])
 
-    if (isSettingsOpen) {
-      document.addEventListener('mousedown', handleClickOutside)
-      return () => document.removeEventListener('mousedown', handleClickOutside)
-    }
-  }, [isSettingsOpen])
+  const isActive = (id) => {
+    if (id === 'SAVED_DOCTORS') return pathname === '/patients/saved'
+    return pathname === '/patients' && activeTab === id
+  }
 
   const handleTabClick = (tabId) => {
     if (tabId === 'SAVED_DOCTORS') {
@@ -44,18 +55,16 @@ export default function Sidebar() {
       return
     }
     setActiveTab(tabId)
-    if (pathname !== '/patients') {
-      router.push('/patients')
-    }
+    if (pathname !== '/patients') router.push('/patients')
   }
 
   const handleUpdateProfile = () => {
-    setIsSettingsOpen(false)
+    setIsCircleUserOpen(false)
     router.push('/patients/settings')
   }
 
   const handleDeleteAccount = async () => {
-    setIsSettingsOpen(false)
+    setIsCircleUserOpen(false)
     if (!confirm('Delete your account? Your personal details, chats and saved doctors are erased now and this cannot be undone. Payment records are kept without your personal details for 7 years, as the law requires.')) return
     try {
       await deletePatientAccount()
@@ -65,156 +74,145 @@ export default function Sidebar() {
     }
   }
 
-  const displayedTabs = isAuthed
-    ? [
-      { id: 'DASHBOARD', label: 'Dashboard', icon: LayoutDashboard },
-      { id: 'FIND_SPECIALIST', label: 'Find Doctors', icon: Calendar },
-      { id: 'CHAT_AI', label: 'Chat with AI', icon: MessageSquare },
-    ]
-    : tabs
+  // The current place always shows, even before it has content, so the menu never loses track of where you are
+  const visibleTabs = TABS.filter((tab) => !tab.when || isActive(tab.id) || (!activity.loading && tab.when(activity)))
+  const phoneTabs = visibleTabs.filter((tab) => !tab.phoneInAccount)
+
+  const navItem = (tab, onAfter) => {
+    const active = isActive(tab.id)
+    const Icon = tab.icon
+    return (
+      <li key={tab.id}>
+        <button
+          type="button"
+          onClick={() => {
+            handleTabClick(tab.id)
+            onAfter?.()
+          }}
+          aria-current={active ? 'page' : undefined}
+          className={`flex min-h-[44px] w-full items-center gap-3 rounded-control px-3 text-left text-[14px] font-semibold transition-colors ${
+            active ? 'bg-primary-light text-primary' : 'text-ink hover:bg-subtle'
+          }`}
+        >
+          <Icon className="h-5 w-5 shrink-0" aria-hidden="true" />
+          {tab.label}
+        </button>
+      </li>
+    )
+  }
+
+  const accountMenu = (placement) => (
+    <div ref={placement === 'desktop' ? settingsRef : undefined} className="relative">
+      <button
+        type="button"
+        onClick={() => setIsCircleUserOpen((open) => !open)}
+        aria-expanded={isCircleUserOpen}
+        className="flex min-h-[44px] w-full items-center justify-between rounded-control px-3 text-[14px] font-semibold text-ink transition-colors hover:bg-subtle"
+      >
+        <span className="flex items-center gap-3">
+          <CircleUser className="h-5 w-5" aria-hidden="true" />
+          Profile
+        </span>
+        <ChevronUp className={`h-4 w-4 text-muted transition-transform ${isCircleUserOpen ? '' : 'rotate-180'}`} aria-hidden="true" />
+      </button>
+      {isCircleUserOpen && (
+        <div className="absolute bottom-full left-0 right-0 z-50 mb-2 overflow-hidden rounded-control border border-line bg-surface py-1 shadow-elev-2">
+          <button type="button" onClick={handleUpdateProfile} className="flex min-h-[44px] w-full items-center px-3 text-left text-[14px] text-ink hover:bg-subtle">
+            Update account info
+          </button>
+          <button type="button" onClick={handleDeleteAccount} className="flex min-h-[44px] w-full items-center px-3 text-left text-[14px] text-error hover:bg-error-light">
+            Delete account
+          </button>
+        </div>
+      )}
+    </div>
+  )
 
   return (
     <>
-      {/* Desktop Sidebar */}
-      <aside className="hidden lg:flex flex-col fixed left-0 top-16 bottom-0 w-64 bg-white border-r border-gray-200 z-30">
-        <nav className="flex-1 p-4 space-y-1 overflow-y-auto">
-          {displayedTabs.map((tab) => {
-            const isActive = activeTab === tab.id
-            // For unauthed tabs which don't have icons defined in the original array
-            // we can render them simply. For authed, we use the new structure.
-            const Icon = tab.icon
-
-            return (
-              <button
-                key={tab.id}
-                onClick={() => handleTabClick(tab.id)}
-                className={`w-full flex items-center gap-3 px-4 py-3 text-sm font-medium rounded-md transition-colors relative ${isActive
-                  ? 'bg-blue-50 text-primary-blue border-l-4 border-accent-red pl-3'
-                  : 'text-gray-700 hover:bg-gray-50 hover:text-gray-900'
-                  }`}
-              >
-                {isActive && (
-                  <span className="absolute left-0 top-0 bottom-0 w-1 bg-accent-red rounded-r-md"></span>
-                )}
-                {Icon && <Icon className="w-5 h-5" />}
-                {tab.label}
-              </button>
-            )
-          })}
-
-        </nav>
-
-        {/* Settings Dropdown for Authenticated Users */}
-        {isAuthed && (
-          <div className="p-4 border-t border-gray-200" ref={settingsRef}>
-            <div className="relative">
-              <button
-                onClick={() => setIsSettingsOpen(!isSettingsOpen)}
-                className="w-full flex items-center justify-between px-4 py-3 text-sm font-medium text-gray-700 rounded-md hover:bg-gray-50 transition-colors"
-              >
-                <div className="flex items-center gap-3">
-                  <Settings className="w-5 h-5" />
-                  <span>Settings</span>
-                </div>
-                <ChevronUp className={`w-4 h-4 transition-transform ${isSettingsOpen ? 'rotate-180' : ''}`} />
-              </button>
-
-              {isSettingsOpen && (
-                <div className="absolute bottom-full left-0 right-0 mb-2 bg-white border border-gray-200 rounded-md shadow-lg overflow-hidden">
-                  <button
-                    onClick={handleUpdateProfile}
-                    className="w-full text-left px-4 py-3 text-sm text-gray-700 hover:bg-gray-50 transition-colors border-b border-gray-100"
-                  >
-                    Update Account Info
-                  </button>
-                  <button
-                    onClick={handleDeleteAccount}
-                    className="w-full text-left px-4 py-3 text-sm text-red-600 hover:bg-red-50 transition-colors"
-                  >
-                    Delete Account
-                  </button>
-                </div>
-              )}
-            </div>
-          </div>
-        )}
+      {/* Desktop */}
+      <aside className="fixed bottom-0 left-0 top-16 z-20 hidden w-64 flex-col border-r border-line bg-surface lg:flex" aria-label="Patient menu">
+        <ul className="flex-1 space-y-1 overflow-y-auto p-4">{visibleTabs.map((tab) => navItem(tab))}</ul>
+        <div className="border-t border-line p-4">{accountMenu('desktop')}</div>
       </aside>
 
-      {/* Mobile Sidebar Drawer */}
-      <div className={`lg:hidden fixed inset-0 z-50 ${isSidebarOpen ? 'pointer-events-auto' : 'pointer-events-none'}`}>
-        {/* Backdrop */}
-        <div
-          className={`absolute inset-0 bg-black/20 transition-opacity duration-300 ${isSidebarOpen ? 'opacity-100' : 'opacity-0'}`}
-          onClick={closeSidebar}
-        />
+      {/* Phone: a floating bar at the bottom of the screen, like the apps people already use */}
+      <nav
+        aria-label="Patient menu"
+        className="fixed inset-x-3 z-30 lg:hidden"
+        style={{ bottom: 'max(12px, env(safe-area-inset-bottom))' }}
+      >
+        <div ref={phoneAccountRef} className="relative">
+          {isCircleUserOpen && (
+            <div className="absolute bottom-full right-0 mb-2 w-64 overflow-hidden rounded-card border border-line bg-surface py-1 shadow-elev-2">
+              {TABS.filter((tab) => tab.phoneInAccount).map((tab) => {
+                const Icon = tab.icon
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => {
+                      setIsCircleUserOpen(false)
+                      handleTabClick(tab.id)
+                    }}
+                    className="flex min-h-[44px] w-full items-center gap-3 px-3 text-left text-[14px] text-ink hover:bg-subtle"
+                  >
+                    <Icon className="h-5 w-5 text-muted" aria-hidden="true" />
+                    {tab.label}
+                  </button>
+                )
+              })}
+              <button type="button" onClick={handleUpdateProfile} className="flex min-h-[44px] w-full items-center gap-3 px-3 text-left text-[14px] text-ink hover:bg-subtle">
+                <CircleUser className="h-5 w-5 text-muted" aria-hidden="true" />
+                Update account info
+              </button>
+              <button type="button" onClick={handleDeleteAccount} className="flex min-h-[44px] w-full items-center px-3 pl-11 text-left text-[14px] text-error hover:bg-error-light">
+                Delete account
+              </button>
+            </div>
+          )}
 
-        {/* Drawer Panel */}
-        <aside className={`absolute top-16 bottom-0 left-0 w-64 bg-white border-r border-gray-200 transition-transform duration-300 ease-in-out ${isSidebarOpen ? 'translate-x-0' : '-translate-x-full'}`}>
-          <nav className="flex-1 p-4 space-y-1 overflow-y-auto h-full flex flex-col">
-            {displayedTabs.map((tab) => {
-              const isActive = activeTab === tab.id
+          <ul className="flex items-stretch justify-around gap-1 rounded-dialog border border-line bg-surface/80 p-1.5 shadow-elev-2 backdrop-blur-md">
+            {phoneTabs.map((tab) => {
+              const active = isActive(tab.id)
               const Icon = tab.icon
-
               return (
-                <button
-                  key={tab.id}
-                  onClick={() => {
-                    handleTabClick(tab.id)
-                    closeSidebar()
-                  }}
-                  className={`w-full flex items-center gap-3 px-4 py-3 text-sm font-medium rounded-md transition-colors relative ${isActive
-                    ? 'bg-blue-50 text-primary-blue border-l-4 border-accent-red pl-3'
-                    : 'text-gray-700 hover:bg-gray-50 hover:text-gray-900'
+                <li key={tab.id} className="flex-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsCircleUserOpen(false)
+                      handleTabClick(tab.id)
+                    }}
+                    aria-current={active ? 'page' : undefined}
+                    aria-label={tab.label}
+                    className={`flex min-h-[56px] w-full flex-col items-center justify-center gap-0.5 rounded-card text-[11px] font-semibold transition-colors ${
+                      active ? 'bg-primary-light text-primary' : 'text-body'
                     }`}
-                >
-                  {isActive && (
-                    <span className="absolute left-0 top-0 bottom-0 w-1 bg-accent-red rounded-r-md"></span>
-                  )}
-                  {Icon && <Icon className="w-5 h-5" />}
-                  {tab.label}
-                </button>
+                  >
+                    <Icon className="h-6 w-6" aria-hidden="true" />
+                    {tab.short}
+                  </button>
+                </li>
               )
             })}
-
-            {/* Spacer */}
-            <div className="flex-1"></div>
-
-            {/* Mobile Settings (Inline for drawer) */}
-            {isAuthed && (
-              <div className="pt-4 border-t border-gray-200 mt-auto">
-                <button
-                  onClick={() => setIsSettingsOpen(!isSettingsOpen)}
-                  className="w-full flex items-center justify-between px-4 py-3 text-sm font-medium text-gray-700 rounded-md hover:bg-gray-50 transition-colors"
-                >
-                  <div className="flex items-center gap-3">
-                    <Settings className="w-5 h-5" />
-                    <span>Settings</span>
-                  </div>
-                  <ChevronUp className={`w-4 h-4 transition-transform ${isSettingsOpen ? 'rotate-180' : ''}`} />
-                </button>
-
-                {isSettingsOpen && (
-                  <div className="mt-2 ml-4 space-y-1 border-l-2 border-gray-100 pl-4">
-                    <button
-                      onClick={handleUpdateProfile}
-                      className="w-full text-left px-4 py-2 text-sm text-gray-600 hover:text-gray-900 transition-colors"
-                    >
-                      Update Account Info
-                    </button>
-                    <button
-                      onClick={handleDeleteAccount}
-                      className="w-full text-left px-4 py-2 text-sm text-red-600 hover:text-red-700 transition-colors"
-                    >
-                      Delete Account
-                    </button>
-                  </div>
-                )}
-              </div>
-            )}
-          </nav>
-        </aside>
-      </div>
+            <li className="flex-1">
+              <button
+                type="button"
+                onClick={() => setIsCircleUserOpen((open) => !open)}
+                aria-expanded={isCircleUserOpen}
+                aria-label="Profile"
+                className={`flex min-h-[56px] w-full flex-col items-center justify-center gap-0.5 rounded-card text-[11px] font-semibold transition-colors ${
+                  isCircleUserOpen || pathname === '/patients/settings' ? 'bg-primary-light text-primary' : 'text-body'
+                }`}
+              >
+                <CircleUser className="h-6 w-6" aria-hidden="true" />
+                Profile
+              </button>
+            </li>
+          </ul>
+        </div>
+      </nav>
     </>
   )
 }
-

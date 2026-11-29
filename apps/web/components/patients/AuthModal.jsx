@@ -1,5 +1,6 @@
 'use client'
 
+import SelectMenu from '@/components/ui/SelectMenu'
 import { useState, useEffect } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { X } from 'lucide-react'
@@ -13,6 +14,7 @@ import CityPicker from '@/components/CityPicker'
 import PhoneInput from '@/components/PhoneInput'
 import { isValidE164, whatsappUrl, PHONE_ERROR } from '@/lib/phone'
 
+const GENDER_OPTIONS = ['Male', 'Female', 'Other', 'Prefer not to say'].map((g) => ({ value: g, label: g }))
 const issuesOptions = ['Speech & Communication', 'Hearing', 'Child-related', 'Adult / Age-related', 'Not sure']
 
 export default function AuthModal({ variant = 'modal' }) {
@@ -214,9 +216,12 @@ export default function AuthModal({ variant = 'modal' }) {
         // Update store with patient data
         const profile = { name, email: patientEmail, patientId, onboardingStep }
         setAuthSuccess(patientEmail, profile)
-        setActiveTab('DASHBOARD')
+        // If they were in the middle of something (asking a doctor for an appointment, saving a doctor), take them
+        // back to the doctor list and finish it. Otherwise open their dashboard.
+        setActiveTab(pendingAction ? 'FIND_SPECIALIST' : 'DASHBOARD')
         setEmail('')
         setPassword('')
+        replayPendingAction()
       }
     } catch (error) {
       if (error instanceof ApiError) {
@@ -233,7 +238,7 @@ export default function AuthModal({ variant = 'modal' }) {
     }
   }
 
-  const replayPendingAction = async () => {
+  const replayPendingAction = async (attempt = 0) => {
     if (!pendingAction) {
       clearPendingAction()
       return
@@ -241,8 +246,9 @@ export default function AuthModal({ variant = 'modal' }) {
 
     // If we need doctor data (for CALL or WHATSAPP), wait for it
     if ((pendingAction.type === 'CALL' || pendingAction.type === 'WHATSAPP') && !doctorData?.data) {
-      // Wait a bit and try again
-      setTimeout(replayPendingAction, 200)
+      // Wait a bit and try again, but not forever: the page may have moved on and this copy would never see the data
+      if (attempt < 25) setTimeout(() => replayPendingAction(attempt + 1), 200)
+      else clearPendingAction()
       return
     }
 
@@ -263,6 +269,9 @@ export default function AuthModal({ variant = 'modal' }) {
       } else if (pendingAction.type === 'SAVE') {
         const { toggleSavedDoctor } = usePatientStore.getState()
         toggleSavedDoctor(pendingAction.doctorId)
+      } else if (pendingAction.type === 'REQUEST') {
+        const { openRequestDialog } = usePatientStore.getState()
+        openRequestDialog(pendingAction.doctorId)
       }
       clearPendingAction()
     }, 100)
@@ -516,51 +525,35 @@ export default function AuthModal({ variant = 'modal' }) {
   }
 
   const renderForgotPassword = () => (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between mb-2">
-        <h3 className="text-lg font-medium text-gray-900">Reset Password</h3>
-        <button
-          onClick={() => {
-            setForgotPasswordStep(0)
-            setAuthMode('login')
-            setResetError('')
-            setResetSuccess('')
-          }}
-          className="text-sm text-gray-500 hover:text-gray-700"
-        >
-          Back to Login
-        </button>
-      </div>
-
+    <div className="space-y-5">
       {resetSuccess && (
-        <div className="p-2 bg-green-50 text-green-700 text-sm rounded border border-green-200">
+        <p role="status" className="rounded-control bg-success-light p-3 text-[14px] text-success-text">
           {resetSuccess}
-        </div>
+        </p>
       )}
 
       {forgotPasswordStep === 0 && (
         <>
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-              Email Address
+            <label htmlFor="reset-email" className={labelCls}>
+              Email
             </label>
             <input
+              id="reset-email"
               type="email"
+              inputMode="email"
+              autoComplete="email"
               value={resetEmail}
               onChange={(e) => {
                 setResetEmail(e.target.value)
                 setResetError('')
               }}
-              placeholder="Enter your registered email"
-              className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary-blue focus:border-transparent"
+              className={inputCls(false)}
             />
+            <p className="mt-1.5 text-[13px] text-muted">We will email you a code to reset your password.</p>
           </div>
-          <button
-            onClick={handleForgotPassword}
-            disabled={!resetEmail || isLoading}
-            className="w-full px-4 py-2 bg-primary-blue text-white text-sm font-medium rounded-md hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-          >
-            {isLoading ? 'Sending OTP...' : 'Send OTP'}
+          <button type="button" onClick={handleForgotPassword} disabled={!resetEmail || isLoading} className={primaryBtn}>
+            {isLoading ? 'Sending...' : 'Send code'}
           </button>
         </>
       )}
@@ -568,28 +561,25 @@ export default function AuthModal({ variant = 'modal' }) {
       {forgotPasswordStep === 1 && (
         <>
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-              Enter OTP
+            <label htmlFor="reset-otp" className={labelCls}>
+              Enter the 6-digit code
             </label>
             <input
+              id="reset-otp"
               type="text"
+              inputMode="numeric"
+              autoComplete="one-time-code"
               value={resetOtp}
               onChange={(e) => {
-                const value = e.target.value.replace(/\D/g, '').slice(0, 6)
-                setResetOtp(value)
+                setResetOtp(e.target.value.replace(/\D/g, '').slice(0, 6))
                 setResetError('')
               }}
-              placeholder="000000"
               maxLength={6}
-              className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary-blue focus:border-transparent text-center text-lg tracking-widest"
+              className={`${inputCls(false)} text-center text-[24px] tracking-[0.4em] tabular`}
             />
           </div>
-          <button
-            onClick={handleVerifyResetOtp}
-            disabled={resetOtp.length !== 6 || isLoading}
-            className="w-full px-4 py-2 bg-primary-blue text-white text-sm font-medium rounded-md hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-          >
-            {isLoading ? 'Verifying...' : 'Verify OTP'}
+          <button type="button" onClick={handleVerifyResetOtp} disabled={resetOtp.length !== 6 || isLoading} className={primaryBtn}>
+            {isLoading ? 'Checking...' : 'Continue'}
           </button>
         </>
       )}
@@ -597,36 +587,51 @@ export default function AuthModal({ variant = 'modal' }) {
       {forgotPasswordStep === 2 && (
         <>
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-              New Password
+            <label htmlFor="reset-password" className={labelCls}>
+              New password
             </label>
             <input
+              id="reset-password"
               type="password"
+              autoComplete="new-password"
               value={newPassword}
               onChange={(e) => {
                 setNewPassword(e.target.value)
                 setResetError('')
               }}
-              placeholder="Enter new password"
-              className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary-blue focus:border-transparent"
+              aria-describedby="reset-password-hint"
+              className={inputCls(false)}
             />
-            <p className="text-xs text-gray-500 mt-1">
-              Must be at least 8 characters with uppercase, lowercase, and number
+            <p id="reset-password-hint" className="mt-1.5 text-[13px] text-muted">
+              At least 8 characters, with an uppercase letter, a lowercase letter and a number.
             </p>
           </div>
-          <button
-            onClick={handleResetPassword}
-            disabled={!newPassword || isLoading}
-            className="w-full px-4 py-2 bg-primary-blue text-white text-sm font-medium rounded-md hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-          >
-            {isLoading ? 'Resetting...' : 'Reset Password'}
+          <button type="button" onClick={handleResetPassword} disabled={!newPassword || isLoading} className={primaryBtn}>
+            {isLoading ? 'Saving...' : 'Reset password'}
           </button>
         </>
       )}
 
       {resetError && (
-        <p className="text-xs text-accent-red mt-1">{resetError}</p>
+        <p role="alert" className="text-[14px] text-error">
+          {resetError}
+        </p>
       )}
+
+      <p className="text-center text-[14px]">
+        <button
+          type="button"
+          onClick={() => {
+            setForgotPasswordStep(0)
+            setAuthMode('login')
+            setResetError('')
+            setResetSuccess('')
+          }}
+          className={linkBtn}
+        >
+          Back to log in
+        </button>
+      </p>
     </div>
   )
 
@@ -859,17 +864,19 @@ export default function AuthModal({ variant = 'modal' }) {
             )}
 
               {authStep === 2 && (
-                <div className="space-y-4">
+                <div className="space-y-5">
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">
-                      Enter OTP
+                    <label htmlFor="signup-otp" className={labelCls}>
+                      Enter the 6-digit code
                     </label>
                     <input
+                      id="signup-otp"
                       type="text"
+                      inputMode="numeric"
+                      autoComplete="one-time-code"
                       value={otp}
                       onChange={(e) => {
-                        const value = e.target.value.replace(/\D/g, '').slice(0, 6)
-                        setOtp(value)
+                        setOtp(e.target.value.replace(/\D/g, '').slice(0, 6))
                         setOtpError('')
                       }}
                       onPaste={(e) => {
@@ -877,116 +884,107 @@ export default function AuthModal({ variant = 'modal' }) {
                         setOtp(pasted)
                         setOtpError('')
                       }}
-                      placeholder="000000"
                       maxLength={6}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary-blue focus:border-transparent text-center text-lg tracking-widest"
+                      aria-describedby="signup-otp-hint"
+                      className={`${inputCls(!!otpError)} text-center text-[24px] tracking-[0.4em] tabular`}
                     />
+                    <p id="signup-otp-hint" className="mt-1.5 text-[13px] text-muted">
+                      We sent a code to {email}.
+                    </p>
                     {otpError && (
-                      <p className="text-xs text-accent-red mt-1">{otpError}</p>
+                      <p role="alert" className="mt-1.5 text-[13px] text-error">
+                        {otpError}
+                      </p>
                     )}
                   </div>
-                  <div className="flex items-center justify-between text-xs">
-                    <button
-                      onClick={handleChangeEmail}
-                      className="text-primary-blue hover:underline"
-                    >
-                      Change email
+                  {mockOtp && (
+                    <p className="rounded-control bg-warning-light px-3 py-2 text-[13px] text-warning-text">
+                      <strong>Test mode:</strong> use code {mockOtp}
+                    </p>
+                  )}
+                  <button type="button" onClick={handleVerifyOTP} disabled={otp.length !== 6 || isLoading} className={primaryBtn}>
+                    {isLoading ? 'Verifying...' : 'Verify and continue'}
+                  </button>
+                  <div className="flex items-center justify-between text-[14px]">
+                    <button type="button" onClick={handleChangeEmail} className={`min-h-[44px] ${linkBtn}`}>
+                      Use a different email
                     </button>
                     <button
+                      type="button"
                       onClick={handleResendOTP}
                       disabled={resendTimer > 0}
-                      className="text-primary-blue hover:underline disabled:text-gray-400 disabled:cursor-not-allowed"
+                      className={`min-h-[44px] ${linkBtn} disabled:cursor-not-allowed disabled:text-muted`}
                     >
-                      {resendTimer > 0 ? `Resend OTP (${resendTimer}s)` : 'Resend OTP'}
+                      {resendTimer > 0 ? `Send again in ${resendTimer}s` : 'Send the code again'}
                     </button>
                   </div>
-                  {mockOtp && (
-                    <div className="p-2 bg-yellow-50 border border-yellow-200 rounded text-xs text-yellow-800">
-                      <strong>Dev Mode:</strong> Use OTP: {mockOtp}
-                    </div>
-                  )}
-                  <button
-                    onClick={handleVerifyOTP}
-                    disabled={otp.length !== 6 || isLoading}
-                    className="w-full px-4 py-2 bg-primary-blue text-white text-sm font-medium rounded-md hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-                  >
-                    {isLoading ? 'Verifying...' : 'Verify'}
-                  </button>
                 </div>
               )}
 
               {authStep === 3 && (
-                <div className="space-y-4">
+                <div className="space-y-5">
+                  <p className="-mt-2 text-[15px] leading-[1.55] text-body">This helps us suggest the right doctors. Only the doctor you ask for an appointment sees your name and phone.</p>
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">
-                      Full Name
+                    <label htmlFor="pf-name" className={labelCls}>
+                      Full name
                     </label>
                     <input
+                      id="pf-name"
                       type="text"
+                      autoComplete="name"
                       value={name}
                       onChange={(e) => {
                         setName(e.target.value)
                         setNameError('')
                       }}
-                      placeholder="Enter your full name"
-                      className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-primary-blue focus:border-transparent ${nameError ? 'border-red-300' : 'border-gray-300'
-                        }`}
+                      aria-describedby={nameError ? 'pf-name-error' : undefined}
+                      className={inputCls(!!nameError)}
                     />
                     {nameError && (
-                      <p className="text-xs text-accent-red mt-1">{nameError}</p>
+                      <p id="pf-name-error" className="mt-1.5 text-[13px] text-error">
+                        {nameError}
+                      </p>
                     )}
                   </div>
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                    <label htmlFor="pf-age" className={labelCls}>
                       Age
                     </label>
                     <input
+                      id="pf-age"
                       type="number"
+                      inputMode="numeric"
                       value={age}
                       onChange={(e) => handleAgeChange(e.target.value)}
-                      placeholder="Enter your age"
                       min="0"
-                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary-blue focus:border-transparent"
+                      aria-describedby={ageError ? 'pf-age-error' : undefined}
+                      className={inputCls(!!ageError)}
                     />
                     {ageError && (
-                      <p className="text-xs text-accent-red mt-1">{ageError}</p>
+                      <p id="pf-age-error" className="mt-1.5 text-[13px] text-error">
+                        {ageError}
+                      </p>
                     )}
                   </div>
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                    <label htmlFor="pf-gender" className={labelCls}>
                       Gender
                     </label>
-                    <select
-                      value={gender}
-                      onChange={(e) => setGender(e.target.value)}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary-blue focus:border-transparent"
-                    >
-                      <option value="">Select gender</option>
-                      <option value="Male">Male</option>
-                      <option value="Female">Female</option>
-                      <option value="Other">Other</option>
-                      <option value="Prefer not to say">Prefer not to say</option>
-                    </select>
+                    <SelectMenu id="pf-gender" value={gender} onChange={setGender} placeholder="Select" options={GENDER_OPTIONS} />
                   </div>
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">
-                      Phone Number
+                    <label htmlFor="pf-phone" className={labelCls}>
+                      Phone number
                     </label>
-                    <PhoneInput
-                      value={phone}
-                      onChange={handlePhoneChange}
-                      placeholder="Phone number"
-                      inputClassName="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary-blue focus:border-transparent"
-                    />
-                    {phoneError && (
-                      <p className="text-xs text-accent-red mt-1">{phoneError}</p>
-                    )}
+                    <PhoneInput value={phone} onChange={handlePhoneChange} placeholder="Phone number" inputClassName={inputCls(!!phoneError)} />
+                    {phoneError && <p className="mt-1.5 text-[13px] text-error">{phoneError}</p>}
                   </div>
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                    <label htmlFor="pf-city" className={labelCls}>
                       City
                     </label>
                     <CityPicker
+                      id="pf-city"
                       value={city}
                       state={state}
                       country={country}
@@ -996,44 +994,28 @@ export default function AuthModal({ variant = 'modal' }) {
                         setState(cityState)
                         setCountry(cityCountry)
                       }}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary-blue focus:border-transparent"
+                      className={inputCls(false)}
                     />
                   </div>
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">
-                      What issues are you facing?
+                    <label htmlFor="pf-issues" className={labelCls}>
+                      What do you need help with?
                     </label>
-                    <select
-                      value={issues}
-                      onChange={(e) => setIssues(e.target.value)}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary-blue focus:border-transparent"
-                    >
-                      <option value="">Select an option</option>
-                      {issuesOptions.map((option) => (
-                        <option key={option} value={option}>
-                          {option}
-                        </option>
-                      ))}
-                    </select>
+                    <SelectMenu id="pf-issues" value={issues} onChange={setIssues} placeholder="Select" options={issuesOptions.map((o) => ({ value: o, label: o }))} />
                   </div>
-                  <label className="flex items-start gap-2 text-xs text-gray-600">
-                    <input
-                      type="checkbox"
-                      checked={shareWithDoctors}
-                      onChange={(e) => setShareWithDoctors(e.target.checked)}
-                      className="mt-0.5"
-                    />
+                  <label className="flex min-h-[44px] items-start gap-3 text-[14px] leading-[1.5] text-body">
+                    <input type="checkbox" checked={shareWithDoctors} onChange={(e) => setShareWithDoctors(e.target.checked)} className="mt-1 h-4 w-4 shrink-0" />
                     <span>
-                      <strong>Optional.</strong> Let doctors whose profile I view see my name, phone number and the issue I selected, so they can contact me.
-                      If unticked, doctors see only that a patient viewed their profile. You can change this any time in Settings.
+                      <strong className="text-ink">Optional.</strong> Let doctors whose profile I view see my name, phone number and what I need help with, so they can contact me. If this is off, doctors see only that a patient viewed their profile. You can change this any time in your profile.
                     </span>
                   </label>
                   <button
+                    type="button"
                     onClick={handleCompleteRegistration}
                     disabled={!name || !age || !gender || !phone || !city || isLoading || parseInt(age) < 0 || parseInt(age) > 120 || !isValidE164(phone)}
-                    className="w-full px-4 py-2 bg-primary-blue text-white text-sm font-medium rounded-md hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                    className={primaryBtn}
                   >
-                    {isLoading ? 'Completing...' : 'Complete'}
+                    {isLoading ? 'Saving...' : 'Finish'}
                   </button>
                 </div>
               )}
