@@ -75,4 +75,4 @@ temp/
 # __tests__/
 # *.test.ts
 # *.spec.ts
-
+.uploads/

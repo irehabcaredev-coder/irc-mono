@@ -4,6 +4,9 @@ name: deploy-web
 # It talks to the production API and database, so test with care. Same secrets/vars as deploy-api.
 # Optional vars (defaults in brackets):
 #   PREPROD_API_URL [https://34.14.138.47.nip.io]  PREPROD_SITE_URL [https://web-test.34.14.138.47.nip.io]
+#   BOOKING_URL [empty]  where doctors book a call with the team
+#   CLARITY_ID [empty]  Microsoft Clarity project id;  GA_ID [empty]  Google Analytics id. Empty = that tracker is off.
+#   Trackers load only after a visitor accepts the cookie notice, and only on public pages.
 on:
   push:
     branches: [pre-prod]
@@ -27,6 +30,9 @@ jobs:
       - run: |
           docker build -f apps/web/Dockerfile \
             --build-arg NEXT_PUBLIC_APP_ENV="preprod" \
+            --build-arg NEXT_PUBLIC_BOOKING_URL="${{ vars.BOOKING_URL }}" \
+            --build-arg NEXT_PUBLIC_CLARITY_ID="${{ vars.CLARITY_ID }}" \
+            --build-arg NEXT_PUBLIC_GA_ID="${{ vars.GA_ID }}" \
             --build-arg NEXT_PUBLIC_BASE_ENDPOINT="${{ vars.PREPROD_API_URL || 'https://34.14.138.47.nip.io' }}" \
             --build-arg NEXT_PUBLIC_MAIN_URL="${{ vars.PREPROD_SITE_URL || 'https://web-test.34.14.138.47.nip.io' }}" \
             --build-arg NEXT_PUBLIC_DOCTORS_URL="${{ vars.PREPROD_SITE_URL || 'https://web-test.34.14.138.47.nip.io' }}" \

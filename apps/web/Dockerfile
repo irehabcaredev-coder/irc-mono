@@ -13,6 +13,9 @@ ENV NEXT_PUBLIC_DOCTORS_URL=$NEXT_PUBLIC_DOCTORS_URL
 # "preprod" shows a PRE-PROD badge on the site; empty on production
 ARG NEXT_PUBLIC_APP_ENV=
 ENV NEXT_PUBLIC_APP_ENV=$NEXT_PUBLIC_APP_ENV
+# Where doctors book a call with the team; empty = the button opens an email instead
+ARG NEXT_PUBLIC_BOOKING_URL=
+ENV NEXT_PUBLIC_BOOKING_URL=$NEXT_PUBLIC_BOOKING_URL
 # Analytics stay off while these are empty
 ARG NEXT_PUBLIC_GA_ID=
 ARG NEXT_PUBLIC_CLARITY_ID=
