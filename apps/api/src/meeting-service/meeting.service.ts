@@ -33,7 +33,7 @@ const findAppointment = async (meetingId: string) => {
     if (!/^[0-9a-f-]{36}$/i.test(meetingId)) throw new AppError('Meeting not found', NOT_FOUND);
     const appointment = await prisma.appointment.findUnique({
         where: { id: meetingId },
-        include: { doctor: { select: { name: true } }, patient: { select: { name: true } } },
+        include: { doctor: { select: { id: true, name: true } }, patient: { select: { id: true, name: true, age: true, gender: true, city: true, issues: true } } },
     });
     if (!appointment) throw new AppError('Meeting not found', NOT_FOUND);
     return appointment;
@@ -86,7 +86,22 @@ const buildIceServers = (identity: string): IceServer[] => {
 export const getMeetingDetails = async (meetingId: string, user: MeetingUser) => {
     const a = await findAppointment(meetingId);
     assertParticipant(a, user);
-    return { id: a.id, meetingName: a.meetingName, scheduledAt: a.scheduledAt, scheduledEnd: a.scheduledEnd, status: a.status };
+    const base = {
+        id: a.id,
+        meetingName: a.meetingName,
+        scheduledAt: a.scheduledAt,
+        scheduledEnd: a.scheduledEnd,
+        status: a.status,
+        doctor: { id: a.doctor.id, name: a.doctor.name },
+        patient: { id: a.patient.id, name: a.patient.name },
+    };
+    if (user?.type !== 'doctor') return base;
+    // The doctor also gets context about the patient and the notes they have started
+    return {
+        ...base,
+        patientInfo: { age: a.patient.age, gender: a.patient.gender, city: a.patient.city, issues: a.patient.issues },
+        notes: { summary: a.summary, prescription: a.prescription, medicines: a.medicines, written: !!a.summaryUpdatedAt },
+    };
 };
 
 export const createMeetingToken = async (meetingId: string, user: MeetingUser) => {

@@ -16,6 +16,9 @@ import patientRoutes from './patient-service/patient.routes';
 import cityRoutes from './city-service/city.routes';
 import countryRoutes from './country-service/country.routes';
 import leadRoutes from './lead-service/lead.routes';
+import messageRoutes from './message-service/message.routes';
+import fileRoutes from './file-service/file.routes';
+import { seedProviderAgreement } from './agreements/agreement.service';
 import './google-auth-service/google.auth';
 import globalErrorHandler from './middlewares/globalErrorHandler';
 import { AppError } from './utils/AppError';
@@ -81,6 +84,8 @@ app.use('/patients', patientRoutes);
 app.use('/cities', cityRoutes);
 app.use('/countries', countryRoutes);
 app.use('/leads', leadRoutes);
+app.use('/messages', messageRoutes);
+app.use('/files', fileRoutes);
 app.use('/appointments', appointmentRoutes);
 app.use('/payments', paymentRoutes);
 app.use('/meetings', meetingRoutes);
@@ -104,4 +109,9 @@ setupSignalingServer(server);
 
 server.listen(PORT, () => {
     console.log(`Server is running on port ${PORT}`);
+    // Make sure the provider agreement is in the database, so doctors can always read and accept it.
+    // Safe to repeat. If the bundled text was edited under an existing version it is refused and logged; the server keeps running.
+    seedProviderAgreement()
+        .then((r) => console.log(r.created ? 'Provider agreement added' : 'Provider agreement up to date'))
+        .catch((e) => console.error('Provider agreement not loaded:', e.message));
 });

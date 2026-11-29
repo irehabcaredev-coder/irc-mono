@@ -2,7 +2,7 @@ import crypto from 'crypto';
 import prisma from '../config/prisma';
 import { AppError } from '../utils/AppError';
 import { BAD_REQUEST, CONFLICT, NOT_FOUND } from '../utils/httpStatusCodes';
-import { AGREEMENT_ATTESTATIONS, AGREEMENT_KEY, AGREEMENT_SECTIONS, AGREEMENT_TITLE, AGREEMENT_VERSION } from './provider-v1.0';
+import { AGREEMENT_ATTESTATIONS, AGREEMENT_KEY, AGREEMENT_SECTIONS, AGREEMENT_TITLE, AGREEMENT_VERSION } from './provider-v1.1';
 
 /** The agreement as one markdown document, which is what is stored, hashed and shown. */
 export const renderAgreement = (sections = AGREEMENT_SECTIONS): string =>
