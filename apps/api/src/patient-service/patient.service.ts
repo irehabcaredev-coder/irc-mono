@@ -1,6 +1,7 @@
 
 import { PrismaClient, Patient, PatientOnboardingStep, Gender } from '@prisma/client';
 import prisma from '../config/prisma';
+import * as fileService from '../file-service/file.service';
 import { presentDoctor } from '../doctor-service/doctorPrivacy';
 import bcrypt from 'bcrypt';
 import { AppError } from '../utils/AppError';
@@ -251,6 +252,8 @@ export const deletePatientAccount = async (patientId: string) => {
     });
     if (upcoming > 0) throw new AppError('You have upcoming appointments. Cancel them before deleting your account.', CONFLICT);
 
+    await fileService.deleteFilesFor({ patientId });
+
     await prisma.$transaction([
         prisma.lead.deleteMany({ where: { patientId } }),
         prisma.aiChat.deleteMany({ where: { userType: 'patient', userId: patientId } }),
@@ -279,4 +282,25 @@ export const deletePatientAccount = async (patientId: string) => {
             },
         }),
     ]);
+};
+
+/** The doctors this patient asked for an appointment, newest first, so the dashboard can show who they are waiting to hear from. */
+export const getMyRequests = async (patientId: string) => {
+    const leads = await prisma.lead.findMany({
+        where: { patientId, requestedAt: { not: null }, doctor: { deletedAt: null } },
+        orderBy: { requestedAt: 'desc' },
+        take: 20,
+        select: {
+            id: true,
+            requestedAt: true,
+            requestNote: true,
+            doctor: {
+                select: {
+                    id: true, name: true, specialty: true, city: true, locality: true, country: true,
+                    contactNumber: true, whatsappNumber: true, rciRegistrationId: true, rciCardVerifiedAt: true,
+                },
+            },
+        },
+    });
+    return leads.map((l) => ({ id: l.id, requestedAt: l.requestedAt, note: l.requestNote, doctor: presentDoctor(l.doctor) }));
 };

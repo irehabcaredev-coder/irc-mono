@@ -1,10 +1,11 @@
 
 import prisma from '../config/prisma';
 import { AppError } from '../utils/AppError';
-import { BAD_REQUEST, FORBIDDEN, NOT_FOUND, INTERNAL_SERVER_ERROR } from '../utils/httpStatusCodes';
+import { BAD_REQUEST, CONFLICT, FORBIDDEN, NOT_FOUND, INTERNAL_SERVER_ERROR } from '../utils/httpStatusCodes';
 import * as emailService from '../email-service/email.service';
 import { AppointmentStatus } from '@prisma/client';
 import { presentDoctor } from '../doctor-service/doctorPrivacy';
+import { withDoctorTitle } from '../utils/names';
 
 const escapeHtml = (v: string) => v.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
@@ -18,9 +19,9 @@ export const scheduleAppointment = async (doctorId: string, patientId: string, s
         }
 
         // A doctor can only book patients who have looked at their profile, never an arbitrary account
-        const lead = await prisma.lead.findUnique({ where: { doctorId_patientId: { doctorId, patientId } }, select: { id: true } });
+        const lead = await prisma.lead.findUnique({ where: { doctorId_patientId: { doctorId, patientId } }, select: { id: true, requestedAt: true } });
         if (!lead) throw new AppError('This patient has not contacted you', FORBIDDEN);
-        if (patient.shareContactWithDoctors !== true) throw new AppError('This patient has not agreed to be contacted by doctors', FORBIDDEN);
+        if (!lead.requestedAt && patient.shareContactWithDoctors !== true) throw new AppError('This patient has not agreed to be contacted by doctors', FORBIDDEN);
 
         const appointmentStart = new Date(scheduledAt);
         const appointmentEnd = new Date(scheduledEnd);
@@ -40,6 +41,9 @@ export const scheduleAppointment = async (doctorId: string, patientId: string, s
             }
         });
 
+        // The patient's first appointment moves them from NEW to ACTIVE, which changes what the app shows them
+        await prisma.patient.update({ where: { id: patientId }, data: { stage: 'ACTIVE' } });
+
         // Send confirmation emails
         const doctorHtml = `
             <p>You have a new appointment scheduled with ${escapeHtml(patient.name ?? 'a patient')}.</p>
@@ -50,7 +54,7 @@ export const scheduleAppointment = async (doctorId: string, patientId: string, s
         await emailService.sendEmail(doctor.email, 'New Appointment Scheduled', doctorHtml);
 
         const patientHtml = `
-            <p>Your appointment with Dr. ${escapeHtml(doctor.name ?? '')} has been scheduled.</p>
+            <p>Your appointment with ${escapeHtml(withDoctorTitle(doctor.name))} has been scheduled.</p>
             <p>Start: ${appointmentStart.toLocaleString()}</p>
             <p>End: ${appointmentEnd.toLocaleString()}</p>
             <p>Meeting Name: ${escapeHtml(meetingName)}</p>
@@ -70,7 +74,10 @@ export const getDoctorAppointments = async (doctorId: string, page: number = 1, 
         const [appointments, total] = await Promise.all([
             prisma.appointment.findMany({
                 where: { doctorId },
-                include: { patient: { select: { id: true, name: true, phone: true, age: true, gender: true, city: true, state: true, issues: true } } },
+                include: {
+                    patient: { select: { id: true, name: true, phone: true, age: true, gender: true, city: true, state: true, issues: true } },
+                    files: { select: { id: true, name: true, contentType: true, sizeBytes: true, uploadedBy: true, kind: true, createdAt: true }, orderBy: { createdAt: 'desc' } },
+                },
                 orderBy: { scheduledAt: 'asc' },
                 skip,
                 take: limit
@@ -107,7 +114,12 @@ export const getPatientAppointments = async (patientId: string, page: number = 1
         ]);
 
         return {
-            data: appointments.map((a) => ({ ...a, doctor: presentDoctor(a.doctor) })),
+            // What the doctor typed during the call is a draft until they save it; the patient only ever sees the saved write-up
+            data: appointments.map((a) => ({
+                ...a,
+                doctor: presentDoctor(a.doctor),
+                ...(a.summaryUpdatedAt ? {} : { summary: null, prescription: null, medicines: null }),
+            })),
             meta: {
                 total,
                 page,
@@ -118,4 +130,153 @@ export const getPatientAppointments = async (patientId: string, page: number = 1
     } catch (error: any) {
         throw new AppError('Error fetching appointments: ' + error.message, INTERNAL_SERVER_ERROR);
     }
+};
+
+/**
+ * A patient asks the doctor to cancel or reschedule. It is a request: nothing changes until the doctor acts.
+ * One request at a time per appointment, and only for appointments still to come.
+ */
+export const requestChange = async (patientId: string, appointmentId: string, type: 'CANCEL' | 'RESCHEDULE', note?: string) => {
+    const appointment = await prisma.appointment.findUnique({
+        where: { id: appointmentId },
+        include: { doctor: { select: { name: true, email: true } }, patient: { select: { name: true, email: true } } },
+    });
+    // Someone else's appointment looks the same as one that does not exist
+    if (!appointment || appointment.patientId !== patientId) throw new AppError('Appointment not found', NOT_FOUND);
+    if (appointment.status === 'CANCELLED' || appointment.status === 'COMPLETED' || appointment.scheduledEnd < new Date()) {
+        throw new AppError('This appointment can no longer be changed', BAD_REQUEST);
+    }
+    if (appointment.changeRequestType) throw new AppError('You have already asked the doctor about this appointment', CONFLICT);
+
+    const updated = await prisma.appointment.update({
+        where: { id: appointmentId },
+        data: { changeRequestType: type, changeRequestedAt: new Date(), changeRequestNote: note || null },
+    });
+
+    const verb = type === 'CANCEL' ? 'cancel' : 'reschedule';
+    const when = appointment.scheduledAt.toLocaleString();
+    const app = escapeHtml(process.env.FRONTEND_URL || '#');
+    const noteHtml = note ? `<p>Their note: ${escapeHtml(note)}</p>` : '';
+
+    await emailService.sendEmail(
+        appointment.doctor.email,
+        `A patient asked to ${verb} an appointment`,
+        `<p>${escapeHtml(appointment.patient.name ?? 'A patient')} asked to ${verb} the appointment on ${escapeHtml(when)}.</p>${noteHtml}
+         <p>Nothing has changed yet. You can reply to them in your <a href="${app}/dashboard/leads">dashboard</a>.</p>`,
+    );
+    await emailService.sendEmail(
+        appointment.patient.email,
+        `You asked to ${verb} your appointment`,
+        `<p>We have told ${escapeHtml(withDoctorTitle(appointment.doctor.name))} that you would like to ${verb} your appointment on ${escapeHtml(when)}.</p>
+         <p>Nothing changes until the doctor confirms. They may contact you to agree a new time.</p>`,
+    );
+    return updated;
+};
+
+// ---- The doctor's side: write up a finished call, and cancel or reschedule ----
+
+const ownAppointment = async (doctorId: string, appointmentId: string) => {
+    const appointment = await prisma.appointment.findUnique({
+        where: { id: appointmentId },
+        include: { doctor: { select: { name: true } }, patient: { select: { name: true, email: true } } },
+    });
+    // Another doctor's appointment looks the same as one that does not exist
+    if (!appointment || appointment.doctorId !== doctorId) throw new AppError('Appointment not found', NOT_FOUND);
+    return appointment;
+};
+
+const clearChange = { changeRequestType: null, changeRequestedAt: null, changeRequestNote: null };
+const whenText = (d: Date) => escapeHtml(d.toLocaleString());
+
+/** The summary, prescription and medicines for a finished call, as the doctor typed them. Saving marks the appointment completed. */
+export const saveSummary = async (doctorId: string, appointmentId: string, data: { summary?: string; prescription?: string; medicines?: string }) => {
+    const appointment = await ownAppointment(doctorId, appointmentId);
+    if (appointment.status === 'CANCELLED') throw new AppError('This appointment was cancelled', BAD_REQUEST);
+    // From ten minutes before the start, the same window in which the call can be joined
+    if (appointment.scheduledAt.getTime() - 10 * 60_000 > Date.now()) throw new AppError('You can write this up once the call has started', BAD_REQUEST);
+
+    const clean = (v?: string) => (v && v.trim() ? v.trim() : null);
+    const first = !appointment.summaryUpdatedAt;
+    const updated = await prisma.appointment.update({
+        where: { id: appointmentId },
+        data: { summary: clean(data.summary), prescription: clean(data.prescription), medicines: clean(data.medicines), summaryUpdatedAt: new Date(), status: 'COMPLETED', ...clearChange },
+    });
+
+    if (first && (updated.summary || updated.prescription || updated.medicines)) {
+        const app = escapeHtml(process.env.FRONTEND_URL || '#');
+        await emailService.sendEmail(
+            appointment.patient.email,
+            'Your doctor added notes from your appointment',
+            `<p>${escapeHtml(withDoctorTitle(appointment.doctor.name))} wrote up your appointment on ${whenText(appointment.scheduledAt)}.</p>
+             <p><a href="${app}/patients">Read it in your account</a></p>`,
+        );
+    }
+    return updated;
+};
+
+/** The doctor cancels an appointment still to come (their own choice, or accepting the patient's request). The patient is told. */
+export const doctorCancel = async (doctorId: string, appointmentId: string, reason?: string) => {
+    const appointment = await ownAppointment(doctorId, appointmentId);
+    if (appointment.status === 'CANCELLED' || appointment.status === 'COMPLETED' || appointment.scheduledEnd < new Date()) {
+        throw new AppError('This appointment can no longer be cancelled', BAD_REQUEST);
+    }
+    const updated = await prisma.appointment.update({ where: { id: appointmentId }, data: { status: 'CANCELLED', ...clearChange } });
+    await emailService.sendEmail(
+        appointment.patient.email,
+        'Your appointment was cancelled',
+        `<p>${escapeHtml(withDoctorTitle(appointment.doctor.name))} cancelled your appointment on ${whenText(appointment.scheduledAt)}.</p>${reason ? `<p>Their note: ${escapeHtml(reason)}</p>` : ''}
+         <p>You can ask for a new appointment from your account.</p>`,
+    );
+    return updated;
+};
+
+/** The doctor moves an appointment to a new time (their own choice, or answering the patient's request). The patient is told. */
+export const doctorReschedule = async (doctorId: string, appointmentId: string, scheduledAt: string, scheduledEnd: string) => {
+    const appointment = await ownAppointment(doctorId, appointmentId);
+    if (appointment.status === 'CANCELLED' || appointment.status === 'COMPLETED' || appointment.scheduledEnd < new Date()) {
+        throw new AppError('This appointment can no longer be moved', BAD_REQUEST);
+    }
+    const start = new Date(scheduledAt);
+    const end = new Date(scheduledEnd);
+    if (isNaN(start.getTime()) || isNaN(end.getTime()) || end <= start) throw new AppError('Invalid date format', BAD_REQUEST);
+    if (start <= new Date()) throw new AppError('Choose a time in the future', BAD_REQUEST);
+
+    const updated = await prisma.appointment.update({ where: { id: appointmentId }, data: { scheduledAt: start, scheduledEnd: end, status: 'CONFIRMED', ...clearChange } });
+    await emailService.sendEmail(
+        appointment.patient.email,
+        'Your appointment time changed',
+        `<p>${escapeHtml(withDoctorTitle(appointment.doctor.name))} moved your appointment.</p>
+         <p>Was: ${whenText(appointment.scheduledAt)}<br>Now: ${whenText(start)}</p>`,
+    );
+    return updated;
+};
+
+/** The doctor keeps the appointment as it is and tells the patient, clearing their request. */
+export const declineChange = async (doctorId: string, appointmentId: string) => {
+    const appointment = await ownAppointment(doctorId, appointmentId);
+    if (!appointment.changeRequestType) throw new AppError('There is no request on this appointment', BAD_REQUEST);
+    const updated = await prisma.appointment.update({ where: { id: appointmentId }, data: { ...clearChange } });
+    await emailService.sendEmail(
+        appointment.patient.email,
+        'Your appointment stays as it is',
+        `<p>${escapeHtml(withDoctorTitle(appointment.doctor.name))} kept your appointment on ${whenText(appointment.scheduledAt)}. You can message them from your account if you need to talk about it.</p>`,
+    );
+    return updated;
+};
+
+/**
+ * Notes typed during the call are saved as they go. They are a draft: the appointment is not marked completed, the
+ * patient is not emailed and cannot see them. Saving the write-up afterwards (saveSummary) makes it final.
+ */
+export const saveDraft = async (doctorId: string, appointmentId: string, data: { summary?: string; prescription?: string; medicines?: string }) => {
+    const appointment = await ownAppointment(doctorId, appointmentId);
+    if (appointment.status === 'CANCELLED') throw new AppError('This appointment was cancelled', BAD_REQUEST);
+    if (appointment.scheduledAt.getTime() - 10 * 60_000 > Date.now()) throw new AppError('Notes can be taken once the call has started', BAD_REQUEST);
+    const clean = (v?: string) => (v && v.trim() ? v : null);
+    return prisma.appointment.update({
+        where: { id: appointmentId },
+        // Already written up: later edits keep the text current without emailing the patient again
+        data: { summary: clean(data.summary), prescription: clean(data.prescription), medicines: clean(data.medicines), ...(appointment.summaryUpdatedAt ? { summaryUpdatedAt: new Date() } : {}) },
+        select: { id: true, summaryUpdatedAt: true },
+    });
 };
