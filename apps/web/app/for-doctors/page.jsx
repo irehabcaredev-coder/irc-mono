@@ -3,6 +3,7 @@ import Header from '@/components/doctor/Header'
 import LandingFooter from '@/components/LandingFooter'
 import DoctorFAQ from '@/components/landing/DoctorFAQ'
 import { BRAND_NAME } from '@/lib/brand'
+import { BOOKING_URL, CONTACT_EMAIL } from '@/lib/contact'
 
 export const metadata = {
   title: `For doctors - ${BRAND_NAME}`,
@@ -29,7 +30,7 @@ const BENEFITS = [
 export default function ForDoctorsPage() {
   return (
     <div className="min-h-screen bg-surface font-sans text-ink">
-      <Header />
+      <Header audience="doctor" />
 
       <main>
         <section className="border-b border-line bg-page px-4 pb-14 pt-28 sm:px-6 lg:px-8 lg:pb-20 lg:pt-36">
@@ -47,12 +48,25 @@ export default function ForDoctorsPage() {
               >
                 Join as a doctor
               </Link>
-              <Link
-                href="/auth"
-                className="inline-flex min-h-[48px] items-center justify-center rounded-control border border-line-strong bg-surface px-6 text-[14px] font-semibold text-ink transition-colors hover:bg-subtle"
-              >
-                Doctor login
-              </Link>
+              {/* A person to talk to. With a booking page set, it opens the time slots; without one it opens an email. */}
+              {BOOKING_URL ? (
+                <a
+                  href={BOOKING_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex min-h-[48px] items-center justify-center rounded-control border border-line-strong bg-surface px-6 text-[14px] font-semibold text-ink transition-colors hover:bg-subtle"
+                >
+                  Book a call
+                  <span className="sr-only"> (opens a booking page in a new tab)</span>
+                </a>
+              ) : (
+                <a
+                  href={`mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent('Question about listing my practice')}`}
+                  className="inline-flex min-h-[48px] items-center justify-center rounded-control border border-line-strong bg-surface px-6 text-[14px] font-semibold text-ink transition-colors hover:bg-subtle"
+                >
+                  Talk to our team
+                </a>
+              )}
             </div>
           </div>
         </section>
