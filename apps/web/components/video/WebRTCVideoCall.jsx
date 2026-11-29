@@ -1,19 +1,27 @@
 'use client';
 
 import { useState, useEffect, useRef, useCallback, useReducer } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Mic,
   MicOff,
   Video,
   VideoOff,
   PhoneOff,
-  Users,
   Monitor,
   MonitorOff,
   RefreshCw,
   AlertCircle,
   AlertTriangle,
+  FileText,
+  Upload,
+  X,
+  NotebookPen,
 } from 'lucide-react';
+import CallHeader from '@/components/video/CallHeader';
+import SessionNotesPanel from '@/components/video/SessionNotesPanel';
+import CallUploadDialog from '@/components/video/CallUploadDialog';
+import { listFiles } from '@/lib/fileApi';
 
 const DEFAULT_ICE_SERVERS = [
   { urls: 'stun:stun.l.google.com:19302' },
@@ -55,7 +63,19 @@ export default function WebRTCVideoCall({
   onLeave,
   iceServers = DEFAULT_ICE_SERVERS,
   wsUrl,
+  role = 'patient', // 'doctor' | 'patient'
+  meeting, // the appointment: who is in it, when it ends, and (for the doctor) the notes so far
 }) {
+  const isDoctor = role === 'doctor';
+  const queryClient = useQueryClient();
+  const meetingId = meeting?.id || roomName;
+  const other = isDoctor ? meeting?.patient : meeting?.doctor;
+  const otherId = other?.id;
+  const withTitle = (n = '') => (isDoctor || /^(dr|prof)\.?\s/i.test(n.trim()) ? n.trim() : `Dr. ${n.trim()}`);
+  const otherName = other?.name ? withTitle(other.name) : remotePeerFallbackName();
+  function remotePeerFallbackName() {
+    return isDoctor ? 'the patient' : 'your doctor';
+  }
   const [localStream, setLocalStream] = useState(null);
   const [remotePeer, setRemotePeer] = useState(null);
   const [remoteState, setRemoteState] = useState(DEFAULT_REMOTE_STATE);
@@ -84,6 +104,7 @@ export default function WebRTCVideoCall({
   const isOffererRef = useRef(false);
   const iceServersRef = useRef(iceServers);
   iceServersRef.current = iceServers;
+  const refreshFilesRef = useRef(() => {});
 
   // ---------------------------------------------------------------------------
   // Helpers
@@ -481,6 +502,10 @@ export default function WebRTCVideoCall({
           break;
         }
 
+        case 'file-shared':
+          refreshFilesRef.current();
+          break;
+
         case 'media-state': {
           if (data.state) setRemoteState({ ...DEFAULT_REMOTE_STATE, ...data.state });
           break;
@@ -669,6 +694,114 @@ export default function WebRTCVideoCall({
   };
 
   // ---------------------------------------------------------------------------
+  // Call timer, connection quality, shared files and notes
+  // ---------------------------------------------------------------------------
+
+  const [now, setNow] = useState(() => Date.now());
+  const [startedAt, setStartedAt] = useState(null);
+  const [quality, setQuality] = useState('connecting'); // 'good' | 'weak' | 'reconnecting' | 'connecting'
+  const [notesOpen, setNotesOpen] = useState(false);
+  const [uploadOpen, setUploadOpen] = useState(false);
+  const [toasts, setToasts] = useState([]);
+  const notesRef = useRef(null);
+  const seenFiles = useRef(null);
+
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, []);
+
+  // The timer starts when the two people are first connected
+  useEffect(() => {
+    if (connectionStatus === 'connected' && !startedAt) setStartedAt(Date.now());
+  }, [connectionStatus, startedAt]);
+
+  // How the connection is doing, from what the browser measures every few seconds
+  useEffect(() => {
+    let alive = true;
+    let lastLost = 0;
+    let lastRecv = 0;
+    const check = async () => {
+      const pc = pcRef.current;
+      if (!pc) return alive && setQuality('connecting');
+      const st = pc.iceConnectionState;
+      if (st === 'disconnected' || st === 'failed') return alive && setQuality('reconnecting');
+      if (st !== 'connected' && st !== 'completed') return alive && setQuality('connecting');
+      try {
+        const stats = await pc.getStats();
+        let rtt = null;
+        let lost = 0;
+        let recv = 0;
+        stats.forEach((r) => {
+          if (r.type === 'candidate-pair' && r.state === 'succeeded' && r.nominated && typeof r.currentRoundTripTime === 'number') rtt = r.currentRoundTripTime;
+          if (r.type === 'inbound-rtp' && !r.isRemote) {
+            lost += r.packetsLost || 0;
+            recv += r.packetsReceived || 0;
+          }
+        });
+        const dLost = lost - lastLost;
+        const dRecv = recv - lastRecv;
+        lastLost = lost;
+        lastRecv = recv;
+        const lossRate = dRecv + dLost > 0 ? dLost / (dRecv + dLost) : 0;
+        if (alive) setQuality((rtt !== null && rtt > 0.4) || lossRate > 0.08 ? 'weak' : 'good');
+      } catch (_) {
+        if (alive) setQuality('good');
+      }
+    };
+    check();
+    const t = setInterval(check, 3000);
+    return () => {
+      alive = false;
+      clearInterval(t);
+    };
+  }, [connectionStatus]);
+
+  // Files shared on this call. The other side's upload is announced over the call, and the list is also checked
+  // every few seconds in case that message is missed.
+  const { data: callFiles = [] } = useQuery({
+    queryKey: ['callFiles', meetingId, role],
+    queryFn: () => listFiles(otherId, { asPatient: !isDoctor, appointmentId: meetingId }),
+    select: (r) => r?.data || [],
+    enabled: !!otherId && !!meetingId,
+    refetchInterval: 4000,
+  });
+  const refreshFiles = useCallback(() => queryClient.invalidateQueries({ queryKey: ['callFiles', meetingId] }), [queryClient, meetingId]);
+  refreshFilesRef.current = refreshFiles;
+
+  // A short notice when the other person shares something (not for what was there before the call, nor for our own uploads)
+  useEffect(() => {
+    if (seenFiles.current === null) {
+      seenFiles.current = new Set(callFiles.map((f) => f.id));
+      return;
+    }
+    const fresh = callFiles.filter((f) => !seenFiles.current.has(f.id));
+    fresh.forEach((f) => seenFiles.current.add(f.id));
+    const theirs = fresh.filter((f) => !f.fromMe);
+    if (theirs.length) {
+      setToasts((t) => [...t, ...theirs.map((f) => ({ id: f.id, file: f }))].slice(-3));
+      theirs.forEach((f) => setTimeout(() => setToasts((t) => t.filter((x) => x.id !== f.id)), 12000));
+    }
+  }, [callFiles]);
+
+  const viewFile = async (f) => {
+    try {
+      const { getFileLink } = await import('@/lib/fileApi');
+      const res = await getFileLink(f.id, { asPatient: !isDoctor });
+      window.open(res.data.url, '_blank', 'noopener,noreferrer');
+    } catch (_) { }
+  };
+
+  // Ending the call: save any notes still being typed, then leave
+  const endCall = async () => {
+    try {
+      await notesRef.current?.flush?.();
+    } catch (_) { }
+    queryClient.invalidateQueries({ queryKey: ['doctorAppointments'] });
+    handleLeave();
+  };
+
+  // ---------------------------------------------------------------------------
   // Render
   // ---------------------------------------------------------------------------
 
@@ -683,228 +816,216 @@ export default function WebRTCVideoCall({
   const showLocalVideo =
     isScreenSharing || (!isCameraOff && (localStream?.getVideoTracks().length ?? 0) > 0);
 
+  const remoteLabel = remotePeer?.name || otherName;
+  const controlBtn = (on) =>
+    `flex h-12 w-12 items-center justify-center rounded-full transition-colors active:scale-95 ${on ? 'bg-white/15 text-white hover:bg-white/25' : 'bg-white/15 text-white hover:bg-white/25'}`;
+  const labelCls = 'text-[11px] font-medium text-white/80';
+
   return (
-    <div className="flex flex-col h-screen bg-gray-950 text-white relative overflow-hidden select-none font-sans">
-      {/* Floating Room Info Header */}
-      <div className="absolute top-6 left-6 z-20 pointer-events-none">
-        <div className="bg-gray-900/60 backdrop-blur-xl border border-white/10 px-4 py-2.5 rounded-2xl flex items-center space-x-3 pointer-events-auto shadow-2xl">
-          <div
-            className={`h-2.5 w-2.5 rounded-full ${connectionStatus === 'connected'
-                ? 'bg-emerald-500 animate-pulse'
-                : connectionStatus === 'waiting'
-                  ? 'bg-amber-400 animate-ping'
-                  : 'bg-red-500'
-              }`}
+    <div className="flex h-dvh flex-col bg-ink text-white select-none">
+      <CallHeader
+        title={`Session with ${otherName}`}
+        live={connectionStatus === 'connected'}
+        startedAt={startedAt}
+        now={now}
+        scheduledEnd={meeting?.scheduledEnd}
+        quality={quality}
+      />
+
+      <div className="relative flex min-h-0 flex-1">
+        {/* ---- Video stage ---- */}
+        <div className="relative min-w-0 flex-1 overflow-hidden bg-[#0B1220]">
+          {/* The other person: large. Always mounted so audio keeps playing; the avatar covers it when there is no video. */}
+          <video
+            ref={setRemoteVideoEl}
+            autoPlay
+            playsInline
+            className={`absolute inset-0 h-full w-full bg-black ${remoteState.screenSharing ? 'object-contain' : 'object-cover'} ${remotePeer ? '' : 'invisible'}`}
           />
-          <div>
-            <h1 className="font-semibold text-sm text-white/95">Consultation Room</h1>
-            <p className="text-[10px] text-white/50 tracking-wider font-mono uppercase">
-              {roomName ? roomName.slice(0, 8) : 'Direct'}...
-            </p>
-          </div>
-          <div className="h-6 w-px bg-white/10 mx-1" />
-          <div className="flex items-center space-x-1.5 text-white/80">
-            <Users className="w-4 h-4 text-blue-400" />
-            <span className="text-xs font-semibold">{remotePeer ? '2' : '1'}</span>
-          </div>
-        </div>
-      </div>
 
-      {/* Device Warnings and Errors Banner */}
-      <div className="absolute top-6 right-6 z-20 flex flex-col space-y-2 max-w-sm">
-        {deviceWarning && (
-          <div className="bg-amber-500/20 border border-amber-500/40 text-amber-200 text-xs px-4 py-3 rounded-2xl shadow-xl backdrop-blur-md flex items-start space-x-2.5">
-            <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
-            <div className="flex-1">
-              <p>{deviceWarning}</p>
-              <button
-                onClick={toggleCamera}
-                className="mt-1.5 text-[11px] underline font-medium text-amber-300 hover:text-white flex items-center space-x-1"
-              >
-                <RefreshCw className="w-3 h-3 inline mr-1" />
-                Retry Camera
-              </button>
-            </div>
-          </div>
-        )}
-        {deviceError && (
-          <div className="bg-rose-500/20 border border-rose-500/40 text-rose-200 text-xs px-4 py-3 rounded-2xl shadow-xl backdrop-blur-md flex items-start space-x-2.5">
-            <AlertCircle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
-            <p className="flex-1">{deviceError}</p>
-          </div>
-        )}
-      </div>
-
-      {/* Main Video Stage */}
-      <div className="flex-1 p-4 md:p-6 flex items-center justify-center relative z-0">
-        <div
-          className={`grid gap-4 md:gap-6 w-full h-full max-h-[85vh] transition-all duration-500 ease-out ${remotePeer ? 'grid-cols-1 md:grid-cols-2 max-w-7xl' : 'grid-cols-1 max-w-4xl'
-            }`}
-        >
-          {/* Remote Participant */}
-          {remotePeer && (
-            <div className="relative rounded-3xl overflow-hidden bg-gray-900 ring-1 ring-white/10 shadow-2xl flex items-center justify-center group">
-              {/* Always mounted so audio keeps playing; the avatar is overlaid when there is no video */}
-              <video
-                ref={setRemoteVideoEl}
-                autoPlay
-                playsInline
-                className={`h-full w-full bg-black ${remoteState.screenSharing ? 'object-contain' : 'object-cover'
-                  }`}
-              />
-
-              {!remoteHasVideo && (
-                <div className="absolute inset-0 flex flex-col items-center justify-center bg-gray-900">
-                  <div className="h-24 w-24 rounded-full bg-gradient-to-tr from-emerald-600 to-teal-500 flex items-center justify-center text-3xl font-bold text-white shadow-xl shadow-teal-500/20 mb-3">
-                    {remotePeer?.name ? remotePeer.name.charAt(0).toUpperCase() : 'P'}
-                  </div>
-                  <p className="text-sm text-gray-300 font-medium">
-                    {remotePeer?.name || 'Remote Participant'}
-                  </p>
-                  <p className="text-xs text-gray-500 mt-1">
-                    {connectionStatus === 'connected' ? 'Camera off' : 'Connecting...'}
-                  </p>
-                </div>
-              )}
-
-              {needsPlayClick && (
-                <button
-                  onClick={() => {
-                    setNeedsPlayClick(false);
-                    attachRemote();
-                  }}
-                  className="absolute inset-0 z-10 bg-black/60 text-white text-sm font-semibold"
-                >
-                  Click to enable audio
-                </button>
-              )}
-
-              <div className="absolute bottom-4 left-4 z-20">
-                <div className="bg-black/50 backdrop-blur-md px-3.5 py-1.5 rounded-xl flex items-center space-x-2 border border-white/10">
-                  <span className="font-medium text-sm text-white/90">
-                    {remotePeer?.name || 'Remote Participant'}
-                  </span>
-                  {remoteState.micMuted && <MicOff className="w-3.5 h-3.5 text-rose-400" />}
-                </div>
+          {remotePeer && !remoteHasVideo && (
+            <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#0B1220]">
+              <div className="flex h-24 w-24 items-center justify-center rounded-full bg-primary-light font-heading text-[36px] font-bold text-primary">
+                {remoteLabel.replace(/^dr\.?\s+/i, '').charAt(0).toUpperCase() || 'P'}
               </div>
-              <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent pointer-events-none opacity-40" />
+              <p className="mt-3 text-[16px] font-semibold">{remoteLabel}</p>
+              <p className="text-[13px] text-white/60">{connectionStatus === 'connected' ? 'Camera off' : 'Connecting...'}</p>
             </div>
           )}
 
-          {/* Local User */}
-          <div
-            className={`relative rounded-3xl overflow-hidden bg-gray-900 ring-1 ring-white/10 shadow-2xl flex items-center justify-center group transition-all duration-300 ${!remotePeer ? 'aspect-video' : ''
-              }`}
-          >
-            <video
-              ref={localVideoRef}
-              autoPlay
-              playsInline
-              muted
-              className={`h-full w-full ${isScreenSharing ? 'object-contain' : 'object-cover scale-x-[-1]'
-                }`}
-            />
+          {remotePeer && (
+            <div className="absolute left-4 top-4 z-10 flex items-center gap-2 rounded-control bg-black/50 px-3 py-1.5 text-[13px] font-medium backdrop-blur-sm">
+              {remoteLabel}
+              {remoteState.micMuted && <MicOff className="h-3.5 w-3.5 text-warning" aria-label="Muted" />}
+            </div>
+          )}
 
-            {!showLocalVideo && (
-              <div className="absolute inset-0 flex flex-col items-center justify-center bg-gray-900">
-                <div className="h-24 w-24 rounded-full bg-gradient-to-tr from-blue-600 to-indigo-500 flex items-center justify-center text-3xl font-bold text-white shadow-xl shadow-blue-500/20 mb-3">
-                  {name ? name.charAt(0).toUpperCase() : 'Y'}
-                </div>
-                <p className="text-sm text-gray-400">Camera is turned off</p>
-                {deviceWarning && (
-                  <button
-                    onClick={toggleCamera}
-                    className="mt-2 text-xs text-blue-400 hover:text-blue-300 underline font-medium"
-                  >
-                    Click to try enabling camera
-                  </button>
-                )}
-              </div>
-            )}
+          {needsPlayClick && (
+            <button
+              type="button"
+              onClick={() => {
+                setNeedsPlayClick(false);
+                attachRemote();
+              }}
+              className="absolute inset-0 z-20 bg-black/70 text-[16px] font-semibold text-white"
+            >
+              Tap to turn on the sound
+            </button>
+          )}
 
-            <div className="absolute bottom-4 left-4 z-20">
-              <div className="bg-black/50 backdrop-blur-md px-3.5 py-1.5 rounded-xl flex items-center space-x-2 border border-white/10">
-                <span className="font-medium text-sm text-white/90">
-                  {name || 'You'} (You){isScreenSharing ? ' · Sharing screen' : ''}
+          {/* Waiting for the other person */}
+          {!remotePeer && (
+            <div className="absolute inset-0 flex items-center justify-center p-6">
+              <div className="max-w-sm rounded-card bg-black/50 px-6 py-5 text-center backdrop-blur-sm" role="status">
+                <span className="relative mx-auto mb-3 flex h-3 w-3">
+                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-primary opacity-75" />
+                  <span className="relative inline-flex h-3 w-3 rounded-full bg-primary" />
                 </span>
-                {isMicMuted && <MicOff className="w-3.5 h-3.5 text-rose-400" />}
+                <p className="text-[16px] font-semibold">Waiting for {otherName} to join</p>
+                <p className="mt-1 text-[13px] leading-[1.5] text-white/70">The call connects as soon as they arrive.</p>
               </div>
             </div>
+          )}
 
-            <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent pointer-events-none opacity-40" />
+          {/* Messages about the camera or microphone */}
+          <div className="absolute right-4 top-4 z-10 flex max-w-sm flex-col gap-2">
+            {deviceWarning && (
+              <div className="flex items-start gap-2.5 rounded-control bg-warning-light p-3 text-[13px] text-warning-text" role="status">
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                <div className="flex-1">
+                  <p>{deviceWarning}</p>
+                  <button type="button" onClick={toggleCamera} className="mt-1 inline-flex min-h-[32px] items-center gap-1 font-semibold underline">
+                    <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                    Try the camera again
+                  </button>
+                </div>
+              </div>
+            )}
+            {deviceError && (
+              <div className="flex items-start gap-2.5 rounded-control bg-error-light p-3 text-[13px] text-error" role="alert">
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                <p className="flex-1">{deviceError}</p>
+              </div>
+            )}
+          </div>
+
+          {/* You: the small picture, bottom right */}
+          <div className="absolute bottom-28 right-3 z-10 aspect-[4/3] w-[34vw] max-w-[230px] overflow-hidden rounded-card bg-[#1B2740] ring-2 ring-white/80 shadow-elev-3 sm:bottom-24 sm:right-4 sm:w-[220px]">
+            <video ref={localVideoRef} autoPlay playsInline muted className={`h-full w-full ${isScreenSharing ? 'object-contain' : 'scale-x-[-1] object-cover'}`} />
+            {!showLocalVideo && (
+              <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#1B2740] text-center">
+                <span className="flex h-12 w-12 items-center justify-center rounded-full bg-white/15 font-heading text-[20px] font-bold">{(name || 'Y').replace(/^dr\.?\s+/i, '').charAt(0).toUpperCase()}</span>
+                <span className="mt-1 text-[11px] text-white/70">Camera off</span>
+              </div>
+            )}
+            <span className="absolute bottom-1.5 left-1.5 flex items-center gap-1 rounded-sm bg-black/50 px-1.5 py-0.5 text-[11px] font-medium">
+              You{isScreenSharing ? ' · sharing' : ''}
+              {isMicMuted && <MicOff className="h-3 w-3 text-warning" aria-label="Muted" />}
+            </span>
+          </div>
+
+          {/* A file the other person just shared */}
+          {toasts.length > 0 && (
+            <div className="absolute bottom-28 left-3 z-20 flex w-[min(92vw,340px)] flex-col gap-2 sm:bottom-24 sm:left-4" aria-live="polite">
+              {toasts.map((t) => (
+                <div key={t.id} className="flex items-center gap-3 rounded-card bg-surface p-3 text-ink shadow-elev-3">
+                  <FileText className="h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-[14px] font-semibold">{t.file.name}</p>
+                    <p className="text-[12px] text-muted">{isDoctor ? 'Shared by the patient' : 'Shared by your doctor'}</p>
+                  </div>
+                  <button type="button" onClick={() => viewFile(t.file)} className="min-h-[44px] rounded-control px-3 text-[14px] font-semibold text-primary hover:bg-primary-light">
+                    View
+                  </button>
+                  <button type="button" onClick={() => setToasts((x) => x.filter((y) => y.id !== t.id))} className="flex h-9 w-9 items-center justify-center rounded-control text-muted hover:bg-subtle" aria-label="Dismiss">
+                    <X className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {/* Controls */}
+          <div className="absolute bottom-4 left-1/2 z-30 -translate-x-1/2">
+            <div className="flex items-start gap-3 rounded-full bg-ink/95 px-4 py-2.5 shadow-elev-3 ring-1 ring-white/10 sm:gap-5 sm:px-6">
+              <button type="button" onClick={toggleMic} className="flex flex-col items-center gap-1" aria-pressed={isMicMuted} aria-label={isMicMuted ? 'Unmute microphone' : 'Mute microphone'}>
+                <span className={`${controlBtn(!isMicMuted)} ${isMicMuted ? '!bg-warning-light !text-warning-text' : ''}`}>{isMicMuted ? <MicOff className="h-5 w-5" /> : <Mic className="h-5 w-5" />}</span>
+                <span className={labelCls}>{isMicMuted ? 'Unmute' : 'Mute'}</span>
+              </button>
+              <button type="button" onClick={toggleCamera} className="flex flex-col items-center gap-1" aria-pressed={isCameraOff} aria-label={isCameraOff ? 'Turn the camera on' : 'Turn the camera off'}>
+                <span className={`${controlBtn(!isCameraOff)} ${isCameraOff ? '!bg-warning-light !text-warning-text' : ''}`}>{isCameraOff ? <VideoOff className="h-5 w-5" /> : <Video className="h-5 w-5" />}</span>
+                <span className={labelCls}>Camera</span>
+              </button>
+              <button type="button" onClick={toggleScreenShare} className="hidden flex-col items-center gap-1 sm:flex" aria-pressed={isScreenSharing} aria-label={isScreenSharing ? 'Stop sharing your screen' : 'Share your screen'}>
+                <span className={`${controlBtn(true)} ${isScreenSharing ? '!bg-primary' : ''}`}>{isScreenSharing ? <MonitorOff className="h-5 w-5" /> : <Monitor className="h-5 w-5" />}</span>
+                <span className={labelCls}>Share</span>
+              </button>
+              <button type="button" onClick={() => setUploadOpen(true)} className="flex flex-col items-center gap-1" aria-label={isDoctor ? 'Upload a prescription' : 'Share a report with your doctor'}>
+                <span className={controlBtn(true)}>
+                  <Upload className="h-5 w-5" />
+                </span>
+                <span className={labelCls}>{isDoctor ? 'Prescription' : 'Report'}</span>
+              </button>
+              {isDoctor && (
+                <button type="button" onClick={() => setNotesOpen(true)} className="flex flex-col items-center gap-1 lg:hidden" aria-label="Open session notes">
+                  <span className={controlBtn(true)}>
+                    <NotebookPen className="h-5 w-5" />
+                  </span>
+                  <span className={labelCls}>Notes</span>
+                </button>
+              )}
+              <button type="button" onClick={endCall} className="flex flex-col items-center gap-1" aria-label="End the call">
+                <span className="flex h-12 w-12 items-center justify-center rounded-full bg-error text-white transition-opacity hover:opacity-90 active:scale-95">
+                  <PhoneOff className="h-5 w-5" />
+                </span>
+                <span className={labelCls}>End call</span>
+              </button>
+            </div>
           </div>
         </div>
 
-        {/* Waiting card when alone in the room */}
-        {!remotePeer && (
-          <div className="absolute bottom-28 left-1/2 -translate-x-1/2 z-10 pointer-events-none">
-            <div className="bg-black/60 backdrop-blur-xl border border-white/10 px-6 py-4 rounded-3xl text-center max-w-sm mx-auto shadow-2xl animate-fade-in">
-              <div className="flex items-center justify-center space-x-2.5 mb-1.5">
-                <span className="relative flex h-3 w-3">
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-blue-400 opacity-75" />
-                  <span className="relative inline-flex rounded-full h-3 w-3 bg-blue-500" />
-                </span>
-                <h3 className="text-sm font-semibold text-white/90">Waiting for participant...</h3>
+        {/* ---- Doctor's notes: a side panel on a computer, a sheet on a phone. One copy, so nothing is typed twice. ---- */}
+        {isDoctor && (
+          <>
+            {notesOpen && <div className="fixed inset-0 z-40 bg-ink/50 lg:hidden" onClick={() => setNotesOpen(false)} aria-hidden="true" />}
+            <aside
+              aria-label="Session notes"
+              className={`fixed inset-x-0 bottom-0 z-50 h-[78dvh] rounded-t-dialog shadow-elev-3 transition-transform duration-200 lg:static lg:z-auto lg:h-auto lg:w-[360px] lg:shrink-0 lg:translate-y-0 lg:rounded-none lg:shadow-none ${
+                notesOpen ? 'translate-y-0' : 'translate-y-full'
+              }`}
+            >
+              <div className="relative h-full overflow-hidden rounded-t-dialog lg:rounded-none">
+                <button type="button" onClick={() => setNotesOpen(false)} className="absolute right-2 top-3 z-10 flex h-11 w-11 items-center justify-center rounded-control text-muted hover:bg-subtle lg:hidden" aria-label="Close notes">
+                  <X className="h-5 w-5" aria-hidden="true" />
+                </button>
+                <SessionNotesPanel
+                  ref={notesRef}
+                  appointmentId={meetingId}
+                  initial={meeting?.notes}
+                  patientInfo={meeting?.patientInfo}
+                  patientName={meeting?.patient?.name}
+                  files={callFiles}
+                  onUpload={() => setUploadOpen(true)}
+                />
               </div>
-              <p className="text-xs text-gray-400 leading-relaxed">
-                The call will automatically connect as soon as the other party enters the room.
-              </p>
-            </div>
-          </div>
+            </aside>
+          </>
         )}
       </div>
 
-      {/* Floating Control Bar */}
-      <div className="absolute bottom-8 left-1/2 -translate-x-1/2 z-30">
-        <div className="bg-gray-900/80 backdrop-blur-2xl border border-white/10 rounded-full px-6 py-3.5 flex items-center space-x-4 shadow-[0_8px_32px_rgba(0,0,0,0.5)] transition-all hover:scale-[1.01] hover:bg-gray-900/90">
-          <button
-            onClick={toggleMic}
-            className={`h-12 w-12 flex items-center justify-center rounded-full transition-all duration-200 active:scale-95 ${!isMicMuted
-                ? 'bg-gray-800 text-white hover:bg-gray-700 ring-1 ring-white/10'
-                : 'bg-rose-500/20 text-rose-400 hover:bg-rose-500/30 ring-1 ring-rose-500/40'
-              }`}
-            title={isMicMuted ? 'Unmute Microphone' : 'Mute Microphone'}
-          >
-            {!isMicMuted ? <Mic className="w-5 h-5" /> : <MicOff className="w-5 h-5 text-rose-400" />}
-          </button>
-
-          <button
-            onClick={toggleCamera}
-            className={`h-12 w-12 flex items-center justify-center rounded-full transition-all duration-200 active:scale-95 ${!isCameraOff
-                ? 'bg-gray-800 text-white hover:bg-gray-700 ring-1 ring-white/10'
-                : 'bg-rose-500/20 text-rose-400 hover:bg-rose-500/30 ring-1 ring-rose-500/40'
-              }`}
-            title={isCameraOff ? 'Turn Camera On' : 'Turn Camera Off'}
-          >
-            {!isCameraOff ? (
-              <Video className="w-5 h-5" />
-            ) : (
-              <VideoOff className="w-5 h-5 text-rose-400" />
-            )}
-          </button>
-
-          <button
-            onClick={toggleScreenShare}
-            className={`h-12 w-12 flex items-center justify-center rounded-full transition-all duration-200 active:scale-95 ${isScreenSharing
-                ? 'bg-blue-600 text-white hover:bg-blue-700 ring-1 ring-blue-400'
-                : 'bg-gray-800 text-white hover:bg-gray-700 ring-1 ring-white/10'
-              }`}
-            title={isScreenSharing ? 'Stop Screen Share' : 'Share Screen'}
-          >
-            {isScreenSharing ? <MonitorOff className="w-5 h-5" /> : <Monitor className="w-5 h-5" />}
-          </button>
-
-          <div className="w-px h-8 bg-white/10 mx-1" />
-
-          <button
-            onClick={handleLeave}
-            className="h-12 px-6 rounded-full bg-rose-600 hover:bg-rose-700 active:scale-95 text-white font-medium flex items-center space-x-2 transition-all duration-200 shadow-lg shadow-rose-600/30"
-          >
-            <PhoneOff className="w-5 h-5" />
-            <span className="text-sm font-semibold">End Call</span>
-          </button>
-        </div>
-      </div>
+      {uploadOpen && otherId && (
+        <CallUploadDialog
+          otherId={otherId}
+          otherName={otherName}
+          asPatient={!isDoctor}
+          appointmentId={meetingId}
+          onUploaded={() => {
+            refreshFiles();
+            sendSignal({ type: 'file-shared' });
+          }}
+          onClose={() => setUploadOpen(false)}
+        />
+      )}
     </div>
   );
 }
