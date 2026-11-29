@@ -61,22 +61,22 @@ export const verifyRegistration = async (doctorId: string, rawRegistrationNo: st
 };
 
 /** Verified either by a register match or by an admin approving an uploaded card. */
-export const isRciVerified = (doctor: { rciRegistrationId?: string | null; rciCardVerifiedAt?: Date | null }) =>
-    !!doctor.rciRegistrationId || !!doctor.rciCardVerifiedAt;
+export const isRciVerified = (doctor: { rciRegistrationId?: string | null; rciCardVerifiedAt?: Date | null; certificationVerifiedAt?: Date | null }) =>
+    !!doctor.rciRegistrationId || !!doctor.rciCardVerifiedAt || !!doctor.certificationVerifiedAt;
 
 // Temporarily optional while we work out the inflow of non-Indian doctors. Flip to true to enforce RCI again.
 export const RCI_REQUIRED = false;
 
 export const assertRciVerified = async (doctorId: string) => {
     if (!RCI_REQUIRED) return;
-    const doctor = await prisma.doctor.findUnique({ where: { id: doctorId }, select: { rciRegistrationId: true, rciCardVerifiedAt: true } });
+    const doctor = await prisma.doctor.findUnique({ where: { id: doctorId }, select: { rciRegistrationId: true, rciCardVerifiedAt: true, certificationVerifiedAt: true } });
     if (!doctor) throw new AppError('Doctor not found', NOT_FOUND);
     if (!isRciVerified(doctor)) throw new AppError('Verify your RCI registration number before continuing.', FORBIDDEN);
 };
 
 export const GRACE_MS = 2 * 24 * 60 * 60 * 1000;
 
-const isCompliant = async (doctor: { id: string; rciRegistrationId: string | null; rciCardVerifiedAt?: Date | null }) =>
+const isCompliant = async (doctor: { id: string; rciRegistrationId: string | null; rciCardVerifiedAt?: Date | null; certificationVerifiedAt?: Date | null }) =>
     (!RCI_REQUIRED || isRciVerified(doctor)) && (await hasAcceptedCurrent(doctor.id));
 
 /**
@@ -95,7 +95,7 @@ export const startComplianceGraceIfNeeded = async (doctor: { id: string; onboard
 export const assertCompliant = async (doctorId: string) => {
     const doctor = await prisma.doctor.findUnique({
         where: { id: doctorId },
-        select: { id: true, onboardingStep: true, rciRegistrationId: true, rciCardVerifiedAt: true, complianceDeadline: true },
+        select: { id: true, onboardingStep: true, rciRegistrationId: true, rciCardVerifiedAt: true, certificationVerifiedAt: true, complianceDeadline: true },
     });
     if (!doctor || doctor.onboardingStep !== OnboardingStep.COMPLETE || (await isCompliant(doctor))) return;
     if (doctor.complianceDeadline && doctor.complianceDeadline.getTime() <= Date.now()) {
@@ -108,8 +108,8 @@ export const assertCompliant = async (doctorId: string) => {
 export const MAX_CARD_BYTES = 5 * 1024 * 1024;
 export const CARD_MIME_TYPES = ['image/jpeg', 'image/png', 'application/pdf'];
 
-export const submitCard = async (doctorId: string, file: { originalname: string; mimetype: string; buffer: Buffer } | undefined, rawRegistrationNo?: string) => {
-    if (!file) throw new AppError('Choose a photo or PDF of your RCI card.', BAD_REQUEST);
+export const submitCard = async (doctorId: string, file: { originalname: string; mimetype: string; buffer: Buffer } | undefined, rawRegistrationNo?: string, kind: 'RCI_CARD' | 'ASHA_CERT' = 'RCI_CARD') => {
+    if (!file) throw new AppError(kind === 'ASHA_CERT' ? 'Choose a photo or PDF of your certificate.' : 'Choose a photo or PDF of your RCI card.', BAD_REQUEST);
     if (file.buffer.length > MAX_CARD_BYTES) throw new AppError('The file is too large. The limit is 5 MB.', BAD_REQUEST);
     // The declared type is client-controlled: the bytes must match
     if (!CARD_MIME_TYPES.includes(file.mimetype) || !fileMatchesType(file.mimetype, file.buffer)) {
@@ -117,16 +117,19 @@ export const submitCard = async (doctorId: string, file: { originalname: string;
     }
     const registrationNo = rawRegistrationNo ? normalizeRegistrationNo(rawRegistrationNo).slice(0, 30) : null;
 
-    const doctor = await prisma.doctor.findUnique({ where: { id: doctorId }, select: { rciRegistrationId: true, rciCardVerifiedAt: true } });
+    const doctor = await prisma.doctor.findUnique({ where: { id: doctorId }, select: { rciRegistrationId: true, rciCardVerifiedAt: true, certificationVerifiedAt: true } });
     if (!doctor) throw new AppError('Doctor not found', NOT_FOUND);
-    if (isRciVerified(doctor)) throw new AppError('Your RCI registration is already verified.', CONFLICT);
+    if (kind === 'ASHA_CERT' ? !!doctor.certificationVerifiedAt : isRciVerified(doctor)) {
+        throw new AppError(kind === 'ASHA_CERT' ? 'Your certification is already verified.' : 'Your RCI registration is already verified.', CONFLICT);
+    }
 
     // One open request per doctor: a new upload replaces a pending one. Reviewed ones stay as a record.
     const [, created] = await prisma.$transaction([
-        prisma.rciCardSubmission.deleteMany({ where: { doctorId, status: 'PENDING' } }),
+        prisma.rciCardSubmission.deleteMany({ where: { doctorId, status: 'PENDING', kind } }),
         prisma.rciCardSubmission.create({
             data: {
                 doctorId,
+                kind,
                 registrationNo,
                 fileName: file.originalname.slice(0, 200),
                 mimeType: file.mimetype,
@@ -140,9 +143,9 @@ export const submitCard = async (doctorId: string, file: { originalname: string;
 };
 
 /** The doctor's latest upload (never the file itself), so the UI can show "under review" or the rejection reason. */
-export const getCardStatus = async (doctorId: string) => {
+export const getCardStatus = async (doctorId: string, kind: 'RCI_CARD' | 'ASHA_CERT' = 'RCI_CARD') => {
     return prisma.rciCardSubmission.findFirst({
-        where: { doctorId },
+        where: { doctorId, kind },
         orderBy: { createdAt: 'desc' },
         select: { id: true, status: true, reviewNote: true, createdAt: true, reviewedAt: true },
     });

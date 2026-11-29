@@ -35,3 +35,20 @@ export const decryptRciData = <T = Record<string, unknown>>(payload: string): T 
     decipher.setAuthTag(Buffer.from(tag, 'base64'));
     return JSON.parse(Buffer.concat([decipher.update(Buffer.from(ct, 'base64')), decipher.final()]).toString('utf8'));
 };
+
+// Other sensitive fields (a bank account number) use the same master key with their own derived key, so they stay
+// unreadable in a database copy. Same format as above.
+export const encryptField = (value: string): string => {
+    const iv = crypto.randomBytes(12);
+    const cipher = crypto.createCipheriv('aes-256-gcm', subKey('field'), iv);
+    const ct = Buffer.concat([cipher.update(value, 'utf8'), cipher.final()]);
+    return ['v1', iv.toString('base64'), cipher.getAuthTag().toString('base64'), ct.toString('base64')].join('.');
+};
+
+export const decryptField = (payload: string): string => {
+    const [version, iv, tag, ct] = payload.split('.');
+    if (version !== 'v1' || !iv || !tag || !ct) throw new Error('Unsupported encrypted field format');
+    const decipher = crypto.createDecipheriv('aes-256-gcm', subKey('field'), Buffer.from(iv, 'base64'));
+    decipher.setAuthTag(Buffer.from(tag, 'base64'));
+    return Buffer.concat([decipher.update(Buffer.from(ct, 'base64')), decipher.final()]).toString('utf8');
+};
