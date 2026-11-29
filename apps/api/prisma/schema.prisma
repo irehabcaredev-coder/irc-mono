@@ -38,6 +38,17 @@ enum OnboardingStep {
     COMPLETE
 }
 
+enum CertificationType {
+    CCC_SLP
+    CCC_A
+}
+
+// What a submitted credential document is: the RCI card (India) or the ASHA certificate (USA)
+enum CredentialKind {
+    RCI_CARD
+    ASHA_CERT
+}
+
 enum DayOfWeek {
     MONDAY
     TUESDAY
@@ -67,13 +78,26 @@ model Doctor {
     specialty           String?
     yearsOfExperience   Int?
     latestQualification String?
+    // What they treat, in detail (see doctor-service/concerns.ts). Used only to match patients' concerns; never shown publicly.
+    concerns            String[] @default([])
 
     // Availability
-    address  String?
-    city     String?
-    locality String?
-    state    String?
-    country  String  @default("IND") // ISO 3166-1 alpha-3 code
+    address    String?
+    city       String?
+    locality   String?
+    state      String?
+    postalCode String? // ZIP code in the USA
+    country    String  @default("IND") // ISO 3166-1 alpha-3 code
+    // Set when the doctor chose their country, the first step of registration. Drives the fields and checks that follow.
+    countrySelectedAt DateTime?
+    // The clock the doctor's available hours are in (an IANA name such as "America/Chicago"). Patients see it with the hours.
+    timezone String?
+
+    // United States credentials: the ASHA certification (CCC-SLP or CCC-A) by number, by uploaded certificate, or both
+    certificationType       CertificationType?
+    certificationNumber     String?
+    certificationVerifiedAt DateTime? // set when an admin approved the uploaded certificate
+    stateLicenseNumber      String? // optional, shown to nobody but the doctor and reviewers
 
     availableDays   DayOfWeek[]
     availableTiming String? // e.g., "09:00-17:00"
@@ -98,6 +122,10 @@ model Doctor {
     rciCardVerifiedAt  DateTime? // set when an admin approved an uploaded RCI card: verified without a register match
     complianceDeadline DateTime? // doctors onboarded before RCI/agreement existed: set at their first login, they have until then to complete both
 
+    // Proof of consent to the privacy notice (DPDP): when, and which version of the text
+    privacyConsentAt      DateTime?
+    privacyConsentVersion String?
+
     // The doctor agreed that their phone/WhatsApp numbers are shown publicly. Null for older doctors who have not answered yet.
     contactConsentAt DateTime?
     // Set when the account is deleted: every login token for it stops working at once
@@ -108,6 +136,7 @@ model Doctor {
 
     agreementAcceptances AgreementAcceptance[]
     rciCardSubmissions   RciCardSubmission[]
+    bankAccount     DoctorBankAccount?
     savedByPatients Patient[]     @relation("SavedDoctors")
     leads           Lead[] // Patients who viewed this doctor's profile
     appointments    Appointment[]
@@ -116,6 +145,13 @@ model Doctor {
 enum PatientOnboardingStep {
     EMAIL_VERIFIED
     PERSONAL_INFO_COMPLETE
+}
+
+// Where the patient is in their journey. It decides which screens they see:
+// NEW has no appointment yet; ACTIVE has had at least one and stays ACTIVE.
+enum PatientStage {
+    NEW
+    ACTIVE
 }
 
 model Patient {
@@ -135,6 +171,7 @@ model Patient {
     issues  String[]
 
     onboardingStep PatientOnboardingStep @default(EMAIL_VERIFIED)
+    stage          PatientStage          @default(NEW)
 
     // Proof of consent to the privacy notice (DPDP): when, and which version of the text
     privacyConsentAt      DateTime?
@@ -170,10 +207,19 @@ model Lead {
 
     viewedAt DateTime @default(now())
 
+    // The patient asked this doctor for an appointment. Asking is the patient's explicit choice to share their name,
+    // phone number and this note with this one doctor.
+    requestedAt DateTime?
+    requestNote String?
+
     // AI qualification (ai-service): how well the patient's needs match this doctor
     aiScore       Int? // 1-10
     aiSummary     String?
     aiQualifiedAt DateTime?
+
+    messages       Message[]
+    files          UploadedFile[]
+    uploadSessions UploadSession[]
 
     createdAt DateTime @default(now())
     updatedAt DateTime @updatedAt
@@ -181,6 +227,11 @@ model Lead {
     @@unique([doctorId, patientId]) // Prevent duplicate leads for same doctor-patient pair
     @@index([doctorId])
     @@index([patientId])
+}
+
+enum ChangeRequestType {
+    CANCEL
+    RESCHEDULE
 }
 
 model Appointment {
@@ -193,6 +244,16 @@ model Appointment {
     scheduledEnd DateTime
     meetingName  String?
     status       AppointmentStatus @default(PENDING)
+    // The patient asked to cancel or reschedule. The doctor decides; this stays until they act.
+    changeRequestType   ChangeRequestType?
+    changeRequestedAt   DateTime?
+    changeRequestNote   String?
+    // Written by the doctor after the call, as plain text. The patient sees these on the finished appointment.
+    summary          String?
+    prescription     String?
+    medicines        String?
+    summaryUpdatedAt DateTime?
+    files            UploadedFile[] // Files shared for this appointment (during the call or before it)
     createdAt    DateTime          @default(now())
     updatedAt    DateTime          @updatedAt
     payment      Payment?
@@ -343,6 +404,7 @@ model RciCardSubmission {
     id             String        @id @default(uuid())
     doctorId       String
     doctor         Doctor        @relation(fields: [doctorId], references: [id], onDelete: Cascade)
+    kind           CredentialKind @default(RCI_CARD)
     registrationNo String? // what the doctor typed, as a reviewer hint
     fileName       String
     mimeType       String
@@ -376,4 +438,97 @@ model City {
     @@unique([name, state, country])
     @@index([name])
     @@index([country])
+}
+
+enum MessageSender {
+    PATIENT
+    DOCTOR
+}
+
+// A follow-up note between a patient and a doctor, kept with their Lead (the pair).
+// Not live chat: the doctor is never forced to reply. Deleted with the Lead when either account is deleted.
+model Message {
+    id String @id @default(uuid())
+
+    leadId String
+    lead   Lead   @relation(fields: [leadId], references: [id], onDelete: Cascade)
+
+    sender MessageSender
+    body   String
+    // When the other side opened it
+    readAt DateTime?
+
+    createdAt DateTime @default(now())
+
+    @@index([leadId, createdAt])
+}
+
+enum FileKind {
+    REPORT
+    PRESCRIPTION
+}
+
+// A file one side shared in a patient-doctor thread (a patient's report, a doctor's prescription PDF).
+// The bytes live in private object storage under storageKey; nothing here is public.
+model UploadedFile {
+    id String @id @default(uuid())
+
+    leadId String
+    lead   Lead   @relation(fields: [leadId], references: [id], onDelete: Cascade)
+
+    // The appointment it was shared for, when there is one (a report uploaded during a call, say)
+    appointmentId String?
+    appointment   Appointment? @relation(fields: [appointmentId], references: [id], onDelete: SetNull)
+
+    uploadedBy  MessageSender
+    kind        FileKind      @default(REPORT)
+    name        String
+    contentType String
+    sizeBytes   Int
+    storageKey  String        @unique
+
+    createdAt DateTime @default(now())
+
+    @@index([leadId, createdAt])
+    @@index([appointmentId])
+}
+
+// A short-lived link that lets a signed-in person upload from another device (the QR code on a laptop).
+// Only a hash of the token is stored. The phone must be signed in as the person who started it.
+model UploadSession {
+    id String @id @default(uuid())
+
+    tokenHash String @unique
+
+    leadId String
+    lead   Lead   @relation(fields: [leadId], references: [id], onDelete: Cascade)
+
+    // Files uploaded through this link are filed under this appointment
+    appointmentId String?
+
+    uploader  MessageSender
+    userId    String
+    expiresAt DateTime
+    closedAt  DateTime?
+
+    createdAt DateTime @default(now())
+
+    @@index([leadId])
+}
+
+// Where a doctor is paid. Optional: registration never needs it; it is only required before payouts. The account number is
+// encrypted at rest and only its last four digits ever leave the server. The bank code is the IFSC (India) or the ABA
+// routing number (USA).
+model DoctorBankAccount {
+    id            String   @id @default(uuid())
+    doctorId      String   @unique
+    doctor        Doctor   @relation(fields: [doctorId], references: [id], onDelete: Cascade)
+    country       String // ISO 3166-1 alpha-3, the doctor's country when it was saved
+    holderName    String
+    accountEnc    String // AES-256-GCM, see utils/rciCrypto.ts
+    accountLast4  String
+    bankCode      String
+    accountType   String? // CHECKING or SAVINGS (USA)
+    createdAt     DateTime @default(now())
+    updatedAt     DateTime @updatedAt
 }
