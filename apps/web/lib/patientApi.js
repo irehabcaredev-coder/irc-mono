@@ -364,3 +364,18 @@ export async function updateSharePreference(share) {
     throw new ApiError('Failed to save your choice', 0, 'UNKNOWN_ERROR')
   }
 }
+
+/**
+ * The doctors this patient has asked for an appointment, newest first.
+ * @returns {Promise<{success: boolean, data: Array<{id: string, requestedAt: string, note: string|null, doctor: object}>}>}
+ */
+export async function fetchMyRequests() {
+  try {
+    return await apiGet('/patients/me/requests', { skipAuth: false, usePatientToken: true })
+  } catch (error) {
+    if (error instanceof ApiError) {
+      throw error
+    }
+    throw new ApiError('Failed to fetch your requests', 0, 'UNKNOWN_ERROR')
+  }
+}

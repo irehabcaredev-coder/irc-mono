@@ -1,7 +1,8 @@
 import { apiGet, apiPost } from './apiClient'
 
-export async function searchCities(q, limit = 20) {
+export async function searchCities(q, limit = 20, country) {
   const params = new URLSearchParams({ limit: String(limit) })
+  if (country) params.set('country', country)
   if (q?.trim()) params.set('q', q.trim())
   const response = await apiGet(`/cities?${params}`, { skipAuth: true })
   return response.data

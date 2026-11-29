@@ -33,7 +33,18 @@ export const usePatientStore = create(
       authModalOpen: false,
       authMode: 'login', // 'login' | 'register'
       authStep: 1, // 1: email, 2: OTP, 3: register form
-      pendingAction: null, // { type: 'CALL' | 'WHATSAPP' | 'PROFILE' | 'SAVE', doctorId }
+      pendingAction: null, // { type: 'CALL' | 'WHATSAPP' | 'PROFILE' | 'SAVE' | 'REQUEST', doctorId }
+
+      // Appointment requests
+      requestDialogDoctorId: null, // the doctor whose request dialog is open
+      requestedDoctorIds: [], // doctors asked during this visit
+
+      // Find-doctors filters
+      selectedConcern: '', // '' | AUDIOLOGIST | SPEECH_THERAPIST | CHILD_SPEECH | ADULT_SPEECH
+      selectedCity: '',
+      selectedDoctorType: '', // '' | AUDIOLOGIST | SPEECH_THERAPIST | BOTH
+      sortBy: '', // '' | experience_desc | experience_asc
+      verifiedOnly: false,
 
       // Profile drawer state
       profileDrawerOpen: false,
@@ -54,6 +65,22 @@ export const usePatientStore = create(
         })),
 
       setSelectedLanguage: (language) => set({ selectedLanguage: language }),
+      setSelectedConcern: (concern) => set({ selectedConcern: concern }),
+      setSelectedCity: (city) => set({ selectedCity: city }),
+      setSelectedDoctorType: (type) => set({ selectedDoctorType: type }),
+      setSortBy: (sortBy) => set({ sortBy }),
+      setVerifiedOnly: (verifiedOnly) => set({ verifiedOnly }),
+      clearFilters: () => set({ selectedConcern: '', selectedCity: '', selectedLanguage: '', selectedDoctorType: '', sortBy: '', verifiedOnly: false, searchQuery: '' }),
+
+      // Remember what a signed-out visitor was trying to do, so it happens after they log in
+      setPendingAction: (action) => set({ pendingAction: action }),
+
+      openRequestDialog: (doctorId) => set({ requestDialogDoctorId: doctorId }),
+      closeRequestDialog: () => set({ requestDialogDoctorId: null }),
+      markRequested: (doctorId) =>
+        set((state) => ({
+          requestedDoctorIds: state.requestedDoctorIds.includes(doctorId) ? state.requestedDoctorIds : [...state.requestedDoctorIds, doctorId],
+        })),
 
       toggleSavedDoctor: async (doctorId) => {
         const state = get()

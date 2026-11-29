@@ -147,6 +147,10 @@ export function transformProfessionalDetailsToAPI(professionalData) {
 
   return {
     specialty: professionalData.specialty || '',
+    concerns: professionalData.concerns || [],
+    certificationType: professionalData.certificationType || undefined,
+    certificationNumber: professionalData.certificationNumber || undefined,
+    stateLicenseNumber: professionalData.stateLicenseNumber || undefined,
     yearsOfExperience: professionalData.yearsOfExperience || 0,
     latestQualification: latestQualification,
   }
@@ -162,6 +166,8 @@ export function transformPracticeDetailsToAPI(practiceData) {
     state: practiceData.state || '',
     country: practiceData.country || 'IND',
     locality: null,
+    postalCode: practiceData.postalCode || '',
+    timezone: practiceData.timezone || '',
     availableDays: mapDaysToAPI(practiceData.availableDays || []),
     availableTiming: formatTimingToAPI(practiceData.timings),
   }
@@ -206,6 +212,10 @@ export function transformApiProfileToUI(apiProfile) {
     },
     professional: {
       specialty: apiProfile.specialty || '',
+      concerns: apiProfile.concerns || [],
+      certificationType: apiProfile.certificationType || '',
+      certificationNumber: apiProfile.certificationNumber || '',
+      stateLicenseNumber: apiProfile.stateLicenseNumber || '',
       yearsOfExperience: apiProfile.yearsOfExperience || null,
       recentGraduation: recentGraduation,
     },
@@ -213,6 +223,10 @@ export function transformApiProfileToUI(apiProfile) {
       address: apiProfile.address || '',
       city: apiProfile.city || '',
       locality: apiProfile.locality || '',
+      state: apiProfile.state || '',
+      country: apiProfile.country || 'IND',
+      postalCode: apiProfile.postalCode || '',
+      timezone: apiProfile.timezone || '',
       availableDays: mapDaysFromAPI(apiProfile.availableDays || []),
       timings: formatTimingFromAPI(apiProfile.availableTiming),
     },
@@ -243,38 +257,28 @@ export function transformApiDoctorToCard(apiDoctor) {
     subTags.push('SPEECH_THERAPIST', 'ADULT_SPEECH', 'CHILD_SPEECH')
   }
 
-  // Derive availability from availableDays/timing
-  // If availableDays exist and include today or tomorrow, show as available
-  let availability = 'BUSY'
-  if (apiDoctor.availableDays && apiDoctor.availableDays.length > 0) {
-    const today = new Date().toLocaleDateString('en-US', { weekday: 'long' }).toUpperCase()
-    const tomorrow = new Date(Date.now() + 86400000).toLocaleDateString('en-US', { weekday: 'long' }).toUpperCase()
-    if (apiDoctor.availableDays.includes(today)) {
-      availability = 'AVAILABLE_TODAY'
-    } else if (apiDoctor.availableDays.includes(tomorrow) || apiDoctor.availableDays.length >= 2) {
-      availability = 'NEXT_2_DAYS'
-    }
-  }
-
-  // Default consultModes - API doesn't provide this, so we'll default to CLINIC
-  // In a real scenario, this might come from the API or be configurable
-  const consultModes = ['CLINIC'] // Default, can be extended if API provides this
-
   return {
     id: apiDoctor.id,
     name: apiDoctor.name || '',
     specialty: apiDoctor.specialty || 'AUDIOLOGIST',
     subTags: subTags,
     qualification: apiDoctor.latestQualification || '',
-    clinic: apiDoctor.address ? apiDoctor.address.split(',')[0] : `${apiDoctor.name}'s Clinic`,
+    address: apiDoctor.address || '',
     locality: apiDoctor.locality || '',
     city: apiDoctor.city || '',
+    state: apiDoctor.state || '',
+    country: apiDoctor.country || '',
+    timezone: apiDoctor.timezone || '',
     experienceYears: apiDoctor.yearsOfExperience || 0,
     languages: apiDoctor.languages || [],
-    consultModes: consultModes,
+    // Doctors are not asked how they consult, so nothing is shown for it
+    consultModes: [],
     phone: apiDoctor.contactNumber || '',
     whatsapp: apiDoctor.whatsappNumber || apiDoctor.contactNumber || '',
-    availability: availability,
+    availableDays: apiDoctor.availableDays || [],
+    availableTiming: apiDoctor.availableTiming || '',
+    // Only doctors whose registration was actually verified get the badge
+    verified: apiDoctor.rciVerified === true,
   }
 }
 
