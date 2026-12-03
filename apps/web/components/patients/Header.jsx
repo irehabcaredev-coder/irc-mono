@@ -15,6 +15,8 @@ export default function Header() {
   const logout = usePatientStore((state) => state.logout)
   const openAuthModal = usePatientStore((state) => state.openAuthModal)
   const toggleSidebar = usePatientStore((state) => state.toggleSidebar)
+  const setSearchQuery = usePatientStore((state) => state.setSearchQuery)
+  const setActiveTab = usePatientStore((state) => state.setActiveTab)
 
   return (
     <header className="fixed top-0 left-0 right-0 z-50 bg-white border-b border-gray-200 h-16">
@@ -53,8 +55,16 @@ export default function Header() {
             <CityPicker
               value={selectedCity}
               allowAdd={false}
-              onSelect={({ name }) => setSelectedCity(name)}
-              onClear={() => setSelectedCity('')}
+              onSelect={({ name }) => {
+                setSelectedCity(name)
+                setSearchQuery(name)
+                setActiveTab('FIND_SPECIALIST')
+                router.push('/patients')
+              }}
+              onClear={() => {
+                setSelectedCity('')
+                setSearchQuery('')
+              }}
               placeholder="Select city"
               className="w-full px-2 py-1 text-xs text-gray-700 border border-gray-300 rounded-md hover:border-gray-400 focus:outline-none focus:ring-1 focus:ring-primary-blue"
             />

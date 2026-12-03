@@ -12,10 +12,13 @@ const globalErrorHandler = (
   err.status = err.status || 'error';
 
   if (process.env.NODE_ENV === 'development') {
+    if (!err.isOperational) {
+      console.error('ERROR 💥', err);
+    }
     res.status(err.statusCode).json({
       status: err.status,
-      error: err,
-      message: err.message,
+      message: err.isOperational ? err.message : 'Something went wrong. Please try again later.',
+      ...(err.isOperational ? {} : { debug: err.message }),
       stack: err.stack,
     });
   } else {

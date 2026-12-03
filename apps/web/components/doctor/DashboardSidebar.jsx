@@ -52,6 +52,13 @@ export default function DashboardSidebar({ isOpen, onClose }) {
           flex flex-col
         `}
       >
+        {/* Desktop Brand Header */}
+        <div className="hidden lg:flex items-center px-5 py-4 border-b border-gray-200">
+          <Link href="/dashboard" className="inline-flex items-center hover:opacity-90 transition-opacity">
+            <BrandWordmark size="md" />
+          </Link>
+        </div>
+
         {/* Mobile Header */}
         <div className="flex items-center justify-between p-4 border-b border-gray-200 lg:hidden">
           <BrandWordmark size="md" />
@@ -68,7 +75,10 @@ export default function DashboardSidebar({ isOpen, onClose }) {
         <nav className="p-4 space-y-1 pt-4 lg:pt-4 overflow-y-auto flex-1">
           {navItems.map((item) => {
             const Icon = item.icon
-            const isActive = pathname === item.href || pathname.startsWith(item.href + '/')
+            const isActive =
+              item.href === '/dashboard'
+                ? pathname === '/dashboard'
+                : pathname === item.href || pathname.startsWith(item.href + '/')
             return (
               <Link
                 key={item.href}

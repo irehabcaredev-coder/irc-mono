@@ -12,6 +12,7 @@ import PhoneInput from '@/components/PhoneInput'
 import { isValidE164, PHONE_ERROR } from '@/lib/phone'
 import { fetchPatientProfile, submitPatientPersonalInfo, updateSharePreference } from '@/lib/patientApi'
 import { mapGenderToAPI } from '@/lib/dataTransformers'
+import { getPatientAvatar } from '@/lib/avatars'
 
 const GENDER_FROM_API = { MALE: 'Male', FEMALE: 'Female', OTHER: 'Other', PREFER_NOT_TO_SAY: 'Prefer not to say' }
 
@@ -36,9 +37,15 @@ export default function SettingsPage() {
   const [successMessage, setSuccessMessage] = useState('')
   const [shareWithDoctors, setShareWithDoctors] = useState(false)
   const [shareSaving, setShareSaving] = useState(false)
+  const [hydrated, setHydrated] = useState(false)
   const patientId = patientProfile?.patientId
 
   useEffect(() => {
+    setHydrated(true)
+  }, [])
+
+  useEffect(() => {
+    if (!hydrated) return
     if (!isAuthed) {
       router.push('/patients')
       return
@@ -51,7 +58,7 @@ export default function SettingsPage() {
       setPhone(patientProfile.phone || '')
       setCity(patientProfile.city || '')
     }
-  }, [isAuthed, patientProfile, router])
+  }, [hydrated, isAuthed, patientProfile, router])
 
   // After a Google sign-in the browser only knows id, name and email, so load the full profile from the server
   useEffect(() => {
@@ -149,7 +156,7 @@ export default function SettingsPage() {
     }
   }
 
-  if (!isAuthed) {
+  if (!hydrated || !isAuthed) {
     return null
   }
 
@@ -164,7 +171,17 @@ export default function SettingsPage() {
       <main className="lg:pl-56 pt-[120px] lg:pt-16">
         <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
           <div className="bg-white border border-gray-200 rounded-sm shadow-sm min-h-[calc(100vh-8rem)] p-6 sm:p-8">
-            <h1 className="text-2xl font-semibold text-gray-900 mb-6">Profile Settings</h1>
+            <div className="flex items-center gap-4 mb-6">
+              <img
+                src={getPatientAvatar({ name, gender })}
+                alt={name || 'Patient'}
+                className="w-16 h-16 rounded-full object-cover ring-2 ring-blue-100 shrink-0"
+              />
+              <div>
+                <h1 className="text-2xl font-semibold text-gray-900">Profile Settings</h1>
+                <p className="text-sm text-gray-500">{name || 'Manage your personal details and privacy preferences'}</p>
+              </div>
+            </div>
 
             {successMessage && (
               <div className="mb-4 p-3 bg-green-50 border border-green-200 text-green-800 text-sm rounded-md">

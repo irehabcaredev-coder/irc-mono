@@ -4,15 +4,16 @@ import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { useQuery } from '@tanstack/react-query'
 import { useDoctorStore } from '@/store/useDoctorStore'
-import { fetchDoctorProfile, updateDoctorProfile } from '@/lib/doctorApi'
+import { fetchDoctorProfile, updateDoctorProfile, getDoctorAppointments } from '@/lib/doctorApi'
 import { ApiError } from '@/lib/apiClient'
 import { transformApiProfileToUI } from '@/lib/dataTransformers'
 import DashboardSidebar, { MobileMenuButton } from '@/components/doctor/DashboardSidebar'
 
-import { Edit2, Save, X } from 'lucide-react'
+import { Edit2, Save, X, Video, Sparkles } from 'lucide-react'
 import CityPicker from '@/components/CityPicker'
 import PhoneInput from '@/components/PhoneInput'
 import { isValidE164, PHONE_ERROR } from '@/lib/phone'
+import { getDoctorAvatar, getPatientAvatar, formatSpecialty } from '@/lib/avatars'
 
 const genders = ['Male', 'Female', 'Other', 'Prefer not to say']
 const languages = ['English', 'Hindi', 'Bengali', 'Assamese', 'Tamil', 'Telugu', 'Marathi', 'Gujarati', 'Kannada', 'Malayalam', 'Punjabi', 'Urdu']
@@ -80,6 +81,19 @@ export default function ProfilePage() {
     queryFn: () => fetchDoctorProfile(doctorAuth.doctorId),
     enabled: !!doctorAuth.doctorId && doctorAuth.isAuthed && doctorAuth.onboardingStep === 'COMPLETE',
   })
+
+  // Reuse the same React Query cache as Dashboard Overview so Upcoming Patient Profile renders immediately
+  const { data: allDoctorAppts = [] } = useQuery({
+    queryKey: ['doctorUpcomingAppointments', doctorAuth.doctorId],
+    queryFn: async () => {
+      const response = await getDoctorAppointments({ page: 1, limit: 100 })
+      return Array.isArray(response) ? response : (response.data || [])
+    },
+    enabled: !!doctorAuth.doctorId && doctorAuth.isAuthed,
+  })
+  const upcomingPatientAppt = allDoctorAppts
+    .filter((apt) => new Date(apt.scheduledEnd || apt.scheduledAt) > new Date())
+    .sort((a, b) => new Date(a.scheduledAt) - new Date(b.scheduledAt))[0] || null
 
   // Update store when API profile is fetched
   useEffect(() => {
@@ -212,9 +226,21 @@ export default function ProfilePage() {
       <div className="lg:ml-64 min-h-screen">
         <div className="p-4 sm:p-6 lg:p-8 pt-4 sm:pt-6 lg:pt-8">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-6 sm:mb-8 gap-4">
-            <div>
-              <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 mb-2">Profile</h1>
-              <p className="text-sm sm:text-base text-gray-600">Manage your professional profile information</p>
+            <div className="flex items-center gap-4">
+              <img
+                src={getDoctorAvatar({ name: basicData.name, gender: basicData.gender })}
+                alt={basicData.name || 'Doctor'}
+                className="w-16 h-16 rounded-full object-cover ring-2 ring-blue-100 shadow-sm shrink-0"
+              />
+              <div>
+                <h1 className="text-2xl sm:text-3xl font-bold text-gray-900">
+                  {basicData.name || 'Doctor Profile'}
+                </h1>
+                <p className="text-sm sm:text-base text-gray-600">
+                  {formatSpecialty(professionalData.specialty)}
+                  {practiceData.city ? ` · ${practiceData.city}` : ''}
+                </p>
+              </div>
             </div>
             {!isEditing ? (
               <button
@@ -245,6 +271,52 @@ export default function ProfilePage() {
           </div>
 
           <div className="space-y-4 sm:space-y-6">
+            {/* Upcoming Patient Profile Card */}
+            {upcomingPatientAppt && (
+              <div className="bg-gradient-to-r from-blue-50 to-white rounded-xl border border-blue-200 shadow-sm p-4 sm:p-6">
+                <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+                  <div className="flex items-start gap-4">
+                    <img
+                      src={getPatientAvatar(upcomingPatientAppt.patient)}
+                      alt={upcomingPatientAppt.patient?.name || 'Upcoming Patient'}
+                      className="w-14 h-14 rounded-full object-cover ring-2 ring-primary-blue/20 shrink-0"
+                    />
+                    <div>
+                      <span className="inline-flex items-center rounded-full bg-primary-blue/10 px-2.5 py-0.5 text-xs font-semibold text-primary-blue mb-1">
+                        Upcoming Patient Profile
+                      </span>
+                      <h2 className="text-base sm:text-lg font-bold text-gray-900">
+                        {upcomingPatientAppt.patient?.name || 'Patient'}
+                        {upcomingPatientAppt.patient?.age ? ` · ${upcomingPatientAppt.patient.age} yrs` : ''}
+                      </h2>
+                      <p className="text-sm text-gray-700">{upcomingPatientAppt.meetingName || 'Video Consultation'}</p>
+                      <p className="text-xs text-gray-500 mt-0.5">
+                        {new Date(upcomingPatientAppt.scheduledAt).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}
+                        {upcomingPatientAppt.patient?.city ? ` · ${upcomingPatientAppt.patient.city}` : ''}
+                        {upcomingPatientAppt.patient?.phone ? ` · ${upcomingPatientAppt.patient.phone}` : ''}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <a
+                      href={`/meeting/${upcomingPatientAppt.id}`}
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-primary-blue px-3.5 py-2 text-xs font-semibold text-white hover:bg-blue-700"
+                    >
+                      <Video className="w-4 h-4" />
+                      Join Call
+                    </a>
+                    <a
+                      href="/dashboard/ai-chat"
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-blue-200 bg-white px-3.5 py-2 text-xs font-semibold text-primary-blue hover:bg-blue-50"
+                    >
+                      <Sparkles className="w-4 h-4" />
+                      Pre-Visit Brief
+                    </a>
+                  </div>
+                </div>
+              </div>
+            )}
+
             {/* Basic Details */}
             <div className="bg-white rounded-xl border border-gray-200 shadow-sm p-4 sm:p-6 lg:p-8">
               <h2 className="text-lg sm:text-xl font-bold text-gray-900 mb-4 sm:mb-6">Basic Details</h2>

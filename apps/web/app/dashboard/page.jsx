@@ -9,8 +9,9 @@ import { fetchDoctorProfile, fetchLeadEvents, getDoctorAppointments } from '@/li
 import { transformApiProfileToUI } from '@/lib/dataTransformers'
 import DashboardSidebar, { MobileMenuButton } from '@/components/doctor/DashboardSidebar'
 
-import { Eye, Heart, MessageCircle, Phone, TrendingUp, Calendar, Video } from 'lucide-react'
+import { Eye, Heart, MessageCircle, Phone, TrendingUp, Calendar, Video, Users, CheckCircle2, Sparkles } from 'lucide-react'
 import ScheduleMeetingModal from '@/components/doctor/ScheduleMeetingModal'
+import { getDoctorAvatar, getPatientAvatar, formatSpecialty } from '@/lib/avatars'
 
 function DashboardContent() {
   const router = useRouter()
@@ -106,24 +107,31 @@ function DashboardContent() {
     handleAuth()
   }, [isHydrated, oauthPending, tokenFromUrl, doctorAuth.isAuthed, doctorAuth.onboardingStep, router, setAuth])
 
-  // Fetch upcoming appointments for the overview
-  const { data: upcomingAppointmentsData = [] } = useQuery({
+  // Fetch all doctor appointments for stats & upcoming patient profile
+  const { data: allAppointmentsData = [] } = useQuery({
     queryKey: ['doctorUpcomingAppointments', doctorAuth.doctorId],
     queryFn: async () => {
-      const response = await getDoctorAppointments({ page: 1, limit: 10 })
-      const list = Array.isArray(response) ? response : (response.data || [])
-      return list.filter(apt => new Date(apt.scheduledEnd || apt.scheduledAt) > new Date())
-        .sort((a, b) => new Date(a.scheduledAt) - new Date(b.scheduledAt))
-        .slice(0, 3)
+      const response = await getDoctorAppointments({ page: 1, limit: 100 })
+      return Array.isArray(response) ? response : (response.data || [])
     },
     enabled: !!doctorAuth.doctorId,
     refetchInterval: 30000,
   })
 
-  // Fetch lead events from API (Only need 5 for overview)
+  const upcomingAppointmentsData = allAppointmentsData
+    .filter((apt) => new Date(apt.scheduledEnd || apt.scheduledAt) > new Date())
+    .sort((a, b) => new Date(a.scheduledAt) - new Date(b.scheduledAt))
+
+  const completedAppointmentsCount = allAppointmentsData.filter(
+    (apt) => apt.status === 'COMPLETED' || new Date(apt.scheduledEnd || apt.scheduledAt) <= new Date()
+  ).length
+
+  const nextAppointment = upcomingAppointmentsData[0] || null
+
+  // Fetch lead events from API (up to 100 for accurate showcase stats)
   const { data: apiLeadEventsData = [] } = useQuery({
     queryKey: ['leadEvents', doctorAuth.doctorId],
-    queryFn: () => fetchLeadEvents(doctorAuth.doctorId, { limit: 5 }),
+    queryFn: () => fetchLeadEvents(doctorAuth.doctorId, { limit: 100 }),
     enabled: !!doctorAuth.doctorId,
   })
 
@@ -131,6 +139,7 @@ function DashboardContent() {
   const apiLeadEvents = Array.isArray(apiLeadEventsData)
     ? apiLeadEventsData
     : (apiLeadEventsData.leads || apiLeadEventsData.data || [])
+  const totalLeadsCount = apiLeadEventsData?.pagination?.total || apiLeadEventsData?.total || apiLeadEvents.length
 
   // Transform API data to UI format
   const leadEvents = apiLeadEvents.map(event => ({
@@ -214,43 +223,106 @@ function DashboardContent() {
 
       <div className="lg:ml-64 min-h-screen">
         <div className="p-4 sm:p-6 lg:p-8 pt-4 sm:pt-6 lg:pt-8">
-          <div className="mb-6 sm:mb-8">
-            <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 mb-2">Overview</h1>
-            <p className="text-sm sm:text-base text-gray-600">Welcome back, {doctorProfile.basic?.name || 'Doctor'}</p>
+          <div className="mb-6 sm:mb-8 flex items-center gap-4">
+            <img
+              src={getDoctorAvatar({ name: doctorProfile.basic?.name, gender: doctorProfile.basic?.gender })}
+              alt={doctorProfile.basic?.name || 'Doctor'}
+              className="w-16 h-16 rounded-full object-cover ring-2 ring-blue-100 shadow-sm shrink-0"
+            />
+            <div>
+              <h1 className="text-2xl sm:text-3xl font-bold text-gray-900">
+                Welcome back, {doctorProfile.basic?.name || 'Doctor'}
+              </h1>
+              <p className="text-sm sm:text-base text-gray-600">
+                {formatSpecialty(doctorProfile.professional?.specialty)}
+                {doctorProfile.practice?.city ? ` · ${doctorProfile.practice.city}` : ''}
+              </p>
+            </div>
           </div>
 
-          <div className="grid grid-cols-1 gap-4 sm:gap-6 mb-6 sm:mb-8">
-            {/* Quick Stats */}
-            <div className="bg-white rounded-xl p-4 sm:p-6 border border-gray-200 shadow-sm">
-              <h2 className="text-lg sm:text-xl font-bold text-gray-900 mb-4">Quick Stats</h2>
-              <div className="space-y-4">
-                <div>
-                  <div className="flex items-center justify-between mb-1">
-                    <span className="text-xs sm:text-sm text-gray-600">Total Views</span>
-                    <span className="text-base sm:text-lg font-bold text-gray-900">
-                      {leadEvents.filter((e) => e.type === 'Profile View').length}
+          {/* Pitch-ready Practice Stats */}
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6 sm:mb-8">
+            <div className="bg-white rounded-xl p-4 sm:p-5 border border-gray-200 shadow-sm">
+              <div className="flex items-center justify-between text-gray-500 text-xs font-medium mb-2">
+                <span>Total Patients / Leads</span>
+                <Users className="w-4 h-4 text-primary-blue" />
+              </div>
+              <div className="text-2xl sm:text-3xl font-bold text-gray-900">{totalLeadsCount}</div>
+              <div className="text-xs text-green-600 mt-1">Active inquiries</div>
+            </div>
+            <div className="bg-white rounded-xl p-4 sm:p-5 border border-gray-200 shadow-sm">
+              <div className="flex items-center justify-between text-gray-500 text-xs font-medium mb-2">
+                <span>Upcoming Calls</span>
+                <Calendar className="w-4 h-4 text-primary-blue" />
+              </div>
+              <div className="text-2xl sm:text-3xl font-bold text-gray-900">{upcomingAppointmentsData.length}</div>
+              <div className="text-xs text-blue-600 mt-1">Scheduled consultations</div>
+            </div>
+            <div className="bg-white rounded-xl p-4 sm:p-5 border border-gray-200 shadow-sm">
+              <div className="flex items-center justify-between text-gray-500 text-xs font-medium mb-2">
+                <span>Completed Sessions</span>
+                <CheckCircle2 className="w-4 h-4 text-green-600" />
+              </div>
+              <div className="text-2xl sm:text-3xl font-bold text-gray-900">{completedAppointmentsCount}</div>
+              <div className="text-xs text-gray-500 mt-1">Total consultations</div>
+            </div>
+            <div className="bg-white rounded-xl p-4 sm:p-5 border border-gray-200 shadow-sm">
+              <div className="flex items-center justify-between text-gray-500 text-xs font-medium mb-2">
+                <span>Profile Views</span>
+                <Eye className="w-4 h-4 text-amber-600" />
+              </div>
+              <div className="text-2xl sm:text-3xl font-bold text-gray-900">
+                {apiProfile?.data?.viewCount || totalLeadsCount}
+              </div>
+              <div className="text-xs text-gray-500 mt-1">Patient discovery</div>
+            </div>
+          </div>
+
+          {/* Upcoming Patient Profile Spotlight */}
+          {nextAppointment && (
+            <div className="bg-gradient-to-r from-blue-50 to-white rounded-xl p-5 sm:p-6 border border-blue-200 shadow-sm mb-6 sm:mb-8">
+              <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+                <div className="flex items-start gap-4">
+                  <img
+                    src={getPatientAvatar(nextAppointment.patient)}
+                    alt={nextAppointment.patient?.name || 'Upcoming Patient'}
+                    className="w-16 h-16 rounded-full object-cover ring-2 ring-primary-blue/20 shrink-0"
+                  />
+                  <div>
+                    <span className="inline-flex items-center gap-1 rounded-full bg-primary-blue/10 px-2.5 py-0.5 text-xs font-semibold text-primary-blue mb-1">
+                      Upcoming Patient Profile
                     </span>
+                    <h2 className="text-lg font-bold text-gray-900">
+                      {nextAppointment.patient?.name || 'Patient'}
+                      {nextAppointment.patient?.age ? ` · ${nextAppointment.patient.age} yrs` : ''}
+                    </h2>
+                    <p className="text-sm text-gray-700 font-medium">{nextAppointment.meetingName || 'Video Consultation'}</p>
+                    <p className="text-xs text-gray-600 mt-1">
+                      {new Date(nextAppointment.scheduledAt).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}
+                      {nextAppointment.patient?.city ? ` · ${nextAppointment.patient.city}` : ''}
+                      {nextAppointment.patient?.phone ? ` · ${nextAppointment.patient.phone}` : ''}
+                    </p>
                   </div>
                 </div>
-                <div>
-                  <div className="flex items-center justify-between mb-1">
-                    <span className="text-xs sm:text-sm text-gray-600">Saved</span>
-                    <span className="text-base sm:text-lg font-bold text-gray-900">
-                      {leadEvents.filter((e) => e.type === 'Saved').length}
-                    </span>
-                  </div>
-                </div>
-                <div>
-                  <div className="flex items-center justify-between mb-1">
-                    <span className="text-xs sm:text-sm text-gray-600">Contact Clicks</span>
-                    <span className="text-base sm:text-lg font-bold text-gray-900">
-                      {leadEvents.filter((e) => e.type.includes('Clicked')).length}
-                    </span>
-                  </div>
+                <div className="flex flex-wrap gap-2">
+                  <a
+                    href={`/meeting/${nextAppointment.id}`}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-primary-blue px-4 py-2 text-xs font-semibold text-white hover:bg-blue-700"
+                  >
+                    <Video className="w-4 h-4" />
+                    Join Video Call
+                  </a>
+                  <a
+                    href="/dashboard/ai-chat"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-blue-200 bg-white px-4 py-2 text-xs font-semibold text-primary-blue hover:bg-blue-50"
+                  >
+                    <Sparkles className="w-4 h-4" />
+                    AI Pre-Visit Brief
+                  </a>
                 </div>
               </div>
             </div>
-          </div>
+          )}
 
           {/* Upcoming Calls */}
           {upcomingAppointmentsData.length > 0 && (
@@ -321,9 +393,11 @@ function DashboardContent() {
                       className="flex flex-col sm:flex-row sm:items-center sm:justify-between p-3 sm:p-4 bg-gray-50 rounded-lg hover:bg-gray-100 transition-colors gap-2 sm:gap-0"
                     >
                       <div className="flex items-center space-x-3 sm:space-x-4">
-                        <div className={`w-8 h-8 sm:w-10 sm:h-10 ${colorClass} bg-white rounded-lg flex items-center justify-center flex-shrink-0`}>
-                          <Icon className="w-4 h-4 sm:w-5 sm:h-5" />
-                        </div>
+                        <img
+                          src={getPatientAvatar({ name: event.patientName })}
+                          alt={event.patientName || 'Patient'}
+                          className="w-10 h-10 rounded-full object-cover flex-shrink-0 ring-1 ring-gray-200"
+                        />
                         <div className="min-w-0 flex-1">
                           <div className="font-semibold text-sm sm:text-base text-gray-900 truncate">{event.type}</div>
                           <div className="text-xs sm:text-sm text-gray-600 truncate">
@@ -366,21 +440,6 @@ function DashboardContent() {
                 <p className="text-sm sm:text-base">No activity yet. Your leads will appear here.</p>
               </div>
             )}
-          </div>
-
-          {/* More Features Coming Soon */}
-          <div className="bg-gradient-to-r from-primary-blue/10 to-accent-red/10 rounded-xl p-4 sm:p-6 border border-primary-blue/20">
-            <div className="flex items-start space-x-3 sm:space-x-4">
-              <div className="w-10 h-10 sm:w-12 sm:h-12 bg-primary-blue rounded-lg flex items-center justify-center flex-shrink-0">
-                <TrendingUp className="w-5 h-5 sm:w-6 sm:h-6 text-white" />
-              </div>
-              <div>
-                <h3 className="text-base sm:text-lg font-bold text-gray-900 mb-2">More features coming soon</h3>
-                <p className="text-xs sm:text-sm text-gray-600">
-                  We're working on adding appointment scheduling, patient messaging, analytics dashboard, and more. Stay tuned for updates!
-                </p>
-              </div>
-            </div>
           </div>
         </div>
       </div>

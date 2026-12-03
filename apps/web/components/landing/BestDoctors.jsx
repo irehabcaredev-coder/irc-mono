@@ -2,10 +2,11 @@
 
 import { useRouter } from 'next/navigation'
 import { useQuery } from '@tanstack/react-query'
-import { Award, MapPin, ArrowRight, Stethoscope } from 'lucide-react'
+import { Award, MapPin, ArrowRight } from 'lucide-react'
 import { fetchAllDoctors } from '@/lib/doctorApi'
 import { transformApiDoctorToCard } from '@/lib/dataTransformers'
 import { usePatientStore } from '@/store/usePatientStore'
+import { getDoctorAvatar, formatSpecialty, formatLocation } from '@/lib/avatars'
 
 const SPECIALTY_LABEL = {
   BOTH: 'Audiologist & Speech Therapist',
@@ -78,9 +79,11 @@ export default function BestDoctors() {
                 className="min-w-[270px] max-w-[270px] snap-start text-left bg-white border border-gray-200 rounded-2xl p-5 shadow-sm hover:shadow-lg hover:-translate-y-1 transition-all shrink-0"
               >
                 <div className="flex items-start justify-between mb-3">
-                  <div className="w-12 h-12 rounded-xl bg-blue-50 flex items-center justify-center text-primary-blue">
-                    <Stethoscope className="w-6 h-6" />
-                  </div>
+                  <img
+                    src={getDoctorAvatar(doctor)}
+                    alt={doctor.name}
+                    className="w-14 h-14 rounded-full object-cover ring-2 ring-blue-100"
+                  />
                   <span className="flex items-center gap-1 px-2 py-1 text-xs font-semibold bg-amber-50 text-amber-700 rounded-full">
                     <Award className="w-3.5 h-3.5" />
                     {doctor.experienceYears}+ yrs
@@ -88,11 +91,11 @@ export default function BestDoctors() {
                 </div>
                 <h3 className="text-lg font-bold text-gray-900 mb-1 truncate">{doctor.name}</h3>
                 <p className="text-sm text-gray-600 mb-2">
-                  {SPECIALTY_LABEL[doctor.specialty] || doctor.specialty}
+                  {formatSpecialty(doctor.specialty)}
                 </p>
                 <p className="text-sm text-gray-500 flex items-center gap-1 truncate">
                   <MapPin className="w-3.5 h-3.5 shrink-0" />
-                  {[doctor.locality, doctor.city].filter(Boolean).join(', ') || 'Available online'}
+                  {formatLocation(doctor.locality, doctor.city) || 'Available online'}
                 </p>
               </button>
             ))}

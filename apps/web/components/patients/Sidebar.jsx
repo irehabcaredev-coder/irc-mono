@@ -4,7 +4,7 @@ import { useState, useEffect, useRef } from 'react'
 import { usePatientStore } from '@/store/usePatientStore'
 import { deletePatientAccount } from '@/lib/patientApi'
 import { useRouter, usePathname } from 'next/navigation'
-import { LayoutDashboard, Calendar, MessageSquare, Settings, ChevronUp } from 'lucide-react'
+import { LayoutDashboard, Calendar, MessageSquare, Settings, ChevronUp, Search } from 'lucide-react'
 
 const tabs = [
   { id: 'APPOINTMENTS', label: 'My Appointments' },
@@ -68,7 +68,8 @@ export default function Sidebar() {
   const displayedTabs = isAuthed
     ? [
       { id: 'DASHBOARD', label: 'Dashboard', icon: LayoutDashboard },
-      { id: 'FIND_SPECIALIST', label: 'Find Doctors', icon: Calendar },
+      { id: 'APPOINTMENTS', label: 'My Appointments', icon: Calendar },
+      { id: 'FIND_SPECIALIST', label: 'Find Doctors', icon: Search },
       { id: 'CHAT_AI', label: 'Chat with AI', icon: MessageSquare },
     ]
     : tabs
@@ -79,7 +80,7 @@ export default function Sidebar() {
       <aside className="hidden lg:flex flex-col fixed left-0 top-16 bottom-0 w-64 bg-white border-r border-gray-200 z-30">
         <nav className="flex-1 p-4 space-y-1 overflow-y-auto">
           {displayedTabs.map((tab) => {
-            const isActive = activeTab === tab.id
+            const isActive = pathname === '/patients' && activeTab === tab.id
             // For unauthed tabs which don't have icons defined in the original array
             // we can render them simply. For authed, we use the new structure.
             const Icon = tab.icon

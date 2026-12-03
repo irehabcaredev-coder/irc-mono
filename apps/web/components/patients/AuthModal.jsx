@@ -550,8 +550,8 @@ export default function AuthModal() {
           </div>
           <button
             onClick={handleForgotPassword}
-            disabled={!resetEmail || isLoading}
-            className="w-full px-4 py-2 bg-primary-blue text-white text-sm font-medium rounded-md hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+            disabled={!resetEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(resetEmail.trim()) || isLoading}
+            className="w-full px-4 py-2.5 bg-primary-blue text-white text-sm font-medium rounded-lg hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
           >
             {isLoading ? 'Sending OTP...' : 'Send OTP'}
           </button>
@@ -624,10 +624,10 @@ export default function AuthModal() {
   )
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/20 p-4">
-      <div className="bg-white border border-gray-200 rounded-sm shadow-lg w-full max-w-md">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-[1px] p-4">
+      <div className="bg-white border border-gray-200 rounded-2xl shadow-xl w-full max-w-lg max-h-[90vh] overflow-y-auto">
         {/* Header */}
-        <div className="flex items-center justify-between p-4 border-b border-gray-200">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-gray-200">
           {authMode === 'forgot-password' ? (
             <h2 className="text-lg font-semibold text-gray-900">Forgot Password</h2>
           ) : (
@@ -754,8 +754,8 @@ export default function AuthModal() {
                       </p>
                       <button
                         onClick={handleSendOTP}
-                        disabled={!email || !email.includes('@') || !password || isLoading}
-                        className="w-full px-4 py-2 bg-primary-blue text-white text-sm font-medium rounded-md hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                        disabled={!email || !email.includes('@') || !password || !consent || isLoading}
+                        className="w-full px-4 py-2.5 bg-primary-blue text-white text-sm font-medium rounded-lg hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
                       >
                         {isLoading ? 'Sending...' : 'Send OTP'}
                       </button>

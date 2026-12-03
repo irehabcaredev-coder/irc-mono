@@ -11,8 +11,9 @@ import CityPicker from '@/components/CityPicker'
 
 const ISSUE_OPTIONS = [
   { value: '', label: 'Any concern' },
-  { value: 'AUDIOLOGIST', label: 'Hearing loss or hearing test' },
-  { value: 'SPEECH_THERAPIST', label: 'Speech & communication' },
+  { value: 'AUDIOLOGIST', label: 'Hearing loss or hearing test (Audiologist)' },
+  { value: 'SPEECH_THERAPIST', label: 'Speech & communication (Speech Therapist)' },
+  { value: 'BOTH', label: 'Both: Audiologist & Speech Therapist' },
   { value: 'CHILD_SPEECH', label: "Child's speech development" },
   { value: 'ADULT_SPEECH', label: 'Adult speech difficulty' },
 ]
@@ -43,7 +44,7 @@ export default function LandingPage() {
 
         <div className="max-w-2xl mx-auto relative z-10 text-center space-y-6 sm:space-y-8">
           <h1 className="text-2xl sm:text-3xl md:text-4xl lg:text-5xl font-extrabold text-gray-900 tracking-tight leading-tight text-balance">
-            Get the <span className="text-transparent bg-clip-text bg-gradient-to-r from-blue-600 to-cyan-500">expert hearing and speech care</span> you deserve
+            Find the right <span className="text-transparent bg-clip-text bg-gradient-to-r from-blue-600 to-cyan-500">audiologist and speech therapist</span>
           </h1>
 
           <form

@@ -10,6 +10,7 @@ import DoctorProfile from '@/components/patients/DoctorProfile'
 import DoctorCard from '@/components/patients/DoctorCard'
 import DashboardOverview from '@/components/patients/DashboardOverview'
 import ChatInterface from '@/components/patients/ChatInterface'
+import PatientAITools from '@/components/patients/PatientAITools'
 import { usePatientStore } from '@/store/usePatientStore'
 import { fetchAllDoctors } from '@/lib/doctorApi'
 import { transformApiDoctorToCard } from '@/lib/dataTransformers'
@@ -29,6 +30,7 @@ function PatientsContent() {
   const searchFromUrl = searchParams.get('search')
   const tabFromUrl = searchParams.get('tab')
   const [isHydrated, setIsHydrated] = useState(false)
+  const [patientAiView, setPatientAiView] = useState('tools')
 
   const activeTab = usePatientStore((state) => state.activeTab)
   const searchQuery = usePatientStore((state) => state.searchQuery)
@@ -218,7 +220,33 @@ function PatientsContent() {
     }
 
     if (activeTab === 'CHAT_AI' && isAuthed) {
-      return <ChatInterface />
+      return (
+        <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-5">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <h1 className="text-2xl font-bold text-gray-900">AI Care Assistant</h1>
+              <p className="text-sm text-gray-600">Find the right specialist, understand reports, follow home exercises, or chat with AI.</p>
+            </div>
+            <div className="inline-flex rounded-lg border border-gray-200 bg-white p-1">
+              <button
+                type="button"
+                onClick={() => setPatientAiView('tools')}
+                className={`rounded-md px-3.5 py-1.5 text-sm font-semibold transition-colors ${patientAiView === 'tools' ? 'bg-primary-blue text-white' : 'text-gray-700 hover:bg-gray-50'}`}
+              >
+                AI Care Tools
+              </button>
+              <button
+                type="button"
+                onClick={() => setPatientAiView('chat')}
+                className={`rounded-md px-3.5 py-1.5 text-sm font-semibold transition-colors ${patientAiView === 'chat' ? 'bg-primary-blue text-white' : 'text-gray-700 hover:bg-gray-50'}`}
+              >
+                AI Chat
+              </button>
+            </div>
+          </div>
+          {patientAiView === 'tools' ? <PatientAITools /> : <ChatInterface />}
+        </div>
+      )
     }
 
     if (activeTab === 'APPOINTMENTS') {
@@ -237,7 +265,7 @@ function PatientsContent() {
           {/* Hero Section */}
           <div className="mb-8 pb-6 border-b border-gray-200">
             <h1 className="text-2xl sm:text-3xl font-semibold text-gray-900 mb-2">
-              Find the right audiologist or speech therapist near you.
+              Find the right audiologist and speech therapist near you.
             </h1>
             <p className="text-gray-600">
               Verified professionals for hearing, speech, and voice care.

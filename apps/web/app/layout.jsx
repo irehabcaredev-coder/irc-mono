@@ -3,6 +3,7 @@ import { Providers } from './providers'
 import { BRAND_NAME } from '@/lib/brand'
 import ErrorLoggerInit from '@/components/ErrorLoggerInit'
 import Analytics from '@/components/Analytics'
+import FloatingAIButton from '@/components/FloatingAIButton'
 
 export const metadata = {
   title: `${BRAND_NAME} - Audiology & Speech Care Network`,
@@ -14,7 +15,10 @@ export default function RootLayout({ children }) {
     <html lang="en">
       <body>
         <ErrorLoggerInit />
-        <Providers>{children}</Providers>
+        <Providers>
+          {children}
+          <FloatingAIButton />
+        </Providers>
         <Analytics />
       </body>
     </html>
