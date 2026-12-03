@@ -3,6 +3,7 @@
 import { Phone, MessageCircle, User, Bookmark, BookmarkCheck } from 'lucide-react'
 import { usePatientStore } from '@/store/usePatientStore'
 import { whatsappUrl } from '@/lib/phone'
+import { getDoctorAvatar, formatSpecialty, formatLocation } from '@/lib/avatars'
 
 export default function DoctorCard({ doctor }) {
   const savedDoctorIds = usePatientStore((state) => state.savedDoctorIds)
@@ -73,20 +74,21 @@ export default function DoctorCard({ doctor }) {
         )}
       </button>
 
-      <div className="flex items-start justify-between mb-3 pr-8">
-        <div className="flex-1">
+      <div className="flex items-start justify-between gap-3 mb-3 pr-8">
+        <img
+          src={getDoctorAvatar(doctor)}
+          alt={doctor.name}
+          className="w-14 h-14 rounded-full object-cover shrink-0 ring-2 ring-blue-100"
+        />
+        <div className="flex-1 min-w-0">
           <h3 className="text-lg font-semibold text-gray-900 mb-1">{doctor.name}</h3>
           <p className="text-sm text-gray-600 mb-1">
-            {doctor.specialty === 'BOTH'
-              ? 'Audiologist & Speech Therapist'
-              : doctor.specialty === 'AUDIOLOGIST'
-              ? 'Audiologist'
-              : 'Speech Therapist'}
-            , {doctor.qualification}
+            {formatSpecialty(doctor.specialty)}
+            {doctor.qualification ? `, ${doctor.qualification}` : ''}
           </p>
           <p className="text-sm text-gray-700 font-medium">{doctor.clinic}</p>
           <p className="text-sm text-gray-600">
-            {doctor.locality}, {doctor.city}
+            {formatLocation(doctor.locality, doctor.city) || 'Available online'}
           </p>
         </div>
         <div className="flex flex-col items-end gap-2">

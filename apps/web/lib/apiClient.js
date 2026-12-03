@@ -121,8 +121,12 @@ export async function apiRequest(endpoint, options = {}) {
     }
 
     if (!response.ok) {
+      const rawMessage = (data && (data.message || data.error)) || rawText || response.statusText || 'An error occurred'
+      const safeMessage = response.status >= 500
+        ? 'Something went wrong on the server. Please try again later.'
+        : rawMessage
       const apiError = new ApiError(
-        (data && (data.message || data.error)) || rawText || response.statusText || 'An error occurred',
+        safeMessage,
         response.status,
         (data && data.error) || 'UNKNOWN_ERROR'
       )

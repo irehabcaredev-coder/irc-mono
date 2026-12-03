@@ -28,7 +28,7 @@ export default function LandingFooter() {
                     <div>{CONTACT_ADDRESS_LINES.join(', ')}</div>
                 </address>
                 <div className="border-t border-gray-800/60 w-full pt-8 text-sm text-gray-500 flex flex-col md:flex-row justify-between items-center gap-4">
-                    <div>© {new Date().getFullYear()} gocare. All rights reserved.</div>
+                    <div>© {new Date().getFullYear()} iRehabCare. All rights reserved.</div>
                     <div className="flex gap-6 max-sm:flex-col max-sm:gap-2 max-sm:items-center">
                         <Link href="/privacy-policy" className="hover:text-white transition-colors">Privacy Policy</Link>
                         <Link href="/terms-and-conditions" className="hover:text-white transition-colors">Terms & Conditions</Link>

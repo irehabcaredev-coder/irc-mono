@@ -2,15 +2,24 @@
 
 import { useEffect, useRef } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { X, Phone, MessageCircle } from 'lucide-react'
+import { X, Phone, MessageCircle, Bookmark, BookmarkCheck } from 'lucide-react'
 import { usePatientStore } from '@/store/usePatientStore'
 import { fetchDoctorProfile } from '@/lib/doctorApi'
 import { transformApiDoctorToCard } from '@/lib/dataTransformers'
 import { whatsappUrl } from '@/lib/phone'
+import { getDoctorAvatar, formatSpecialty, formatLocation } from '@/lib/avatars'
 
 export default function DoctorProfile() {
-  const { profileDrawerOpen, selectedDoctorId, closeProfileDrawer, isAuthed, openAuthModal, addViewedDoctor } =
-    usePatientStore()
+  const {
+    profileDrawerOpen,
+    selectedDoctorId,
+    closeProfileDrawer,
+    isAuthed,
+    openAuthModal,
+    addViewedDoctor,
+    savedDoctorIds,
+    toggleSavedDoctor,
+  } = usePatientStore()
 
   const { data: apiDoctor, isLoading } = useQuery({
     queryKey: ['doctor', selectedDoctorId],
@@ -85,20 +94,49 @@ export default function DoctorProfile() {
         {/* Content */}
         <div className="p-6 space-y-6">
           {/* Basic Info */}
-          <div>
-            <h3 className="text-2xl font-semibold text-gray-900 mb-2">{doctor.name}</h3>
-            <p className="text-sm text-gray-600 mb-1">
-              {doctor.specialty === 'BOTH'
-                ? 'Audiologist & Speech Therapist'
-                : doctor.specialty === 'AUDIOLOGIST'
-                ? 'Audiologist'
-                : 'Speech Therapist'}
-              , {doctor.qualification}
-            </p>
-            <p className="text-sm font-medium text-gray-700">{doctor.clinic}</p>
-            <p className="text-sm text-gray-600">
-              {doctor.locality}, {doctor.city}
-            </p>
+          <div className="flex items-start justify-between gap-4">
+            <div className="flex items-start gap-4">
+              <img
+                src={getDoctorAvatar(doctor)}
+                alt={doctor.name}
+                className="w-20 h-20 rounded-full object-cover shrink-0 ring-2 ring-blue-100"
+              />
+              <div>
+                <h3 className="text-2xl font-semibold text-gray-900 mb-1">{doctor.name}</h3>
+                <p className="text-sm text-gray-600 mb-1">
+                  {formatSpecialty(doctor.specialty)}
+                  {doctor.qualification ? `, ${doctor.qualification}` : ''}
+                </p>
+                <p className="text-sm font-medium text-gray-700">{doctor.clinic}</p>
+                <p className="text-sm text-gray-600">
+                  {formatLocation(doctor.locality, doctor.city) || 'Available online'}
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                if (!isAuthed) {
+                  openAuthModal('login', { type: 'SAVE', doctorId: doctor.id })
+                  return
+                }
+                toggleSavedDoctor(doctor.id)
+              }}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-gray-200 px-3 py-2 text-xs font-semibold text-gray-700 hover:bg-gray-50 shrink-0"
+              aria-label={savedDoctorIds.includes(doctor.id) ? 'Unsave doctor' : 'Save doctor'}
+            >
+              {savedDoctorIds.includes(doctor.id) ? (
+                <>
+                  <BookmarkCheck className="w-4 h-4 fill-accent-red text-accent-red" />
+                  Saved
+                </>
+              ) : (
+                <>
+                  <Bookmark className="w-4 h-4 text-gray-500" />
+                  Save
+                </>
+              )}
+            </button>
           </div>
 
           {/* Experience */}

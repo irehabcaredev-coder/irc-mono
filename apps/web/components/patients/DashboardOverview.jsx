@@ -7,7 +7,7 @@ import { ChevronLeft, ChevronRight, Video, MapPin, Calendar, Clock } from 'lucid
 import { usePatientStore } from '@/store/usePatientStore'
 import { fetchPatientAppointments } from '@/lib/appointmentApi'
 import { fetchSavedDoctors } from '@/lib/patientApi'
-import Image from 'next/image'
+import { getDoctorAvatar, getPatientAvatar, formatSpecialty } from '@/lib/avatars'
 
 // Mock Data for "Your Doctors"
 const consultedDoctors = [
@@ -174,31 +174,38 @@ export default function DashboardOverview() {
                 <div className="absolute top-0 right-0 -transtion-y-1/2 translate-x-1/2 w-64 h-64 bg-white/10 rounded-full blur-3xl"></div>
                 <div className="absolute bottom-0 left-0 transtion-y-1/2 -translate-x-1/2 w-48 h-48 bg-blue-400/20 rounded-full blur-2xl"></div>
 
-                <div className="relative z-10">
-                    <h1 className="text-3xl sm:text-4xl font-bold tracking-tight">
-                        Welcome back, {userName}
-                    </h1>
-                    <p className="text-blue-100 mt-2 text-lg font-medium opacity-90">
-                        {upcomingAppointments.length > 0
-                            ? `You have ${upcomingAppointments.length} upcoming appointments. Keep it up!`
-                            : "Your health journey is looking good today."}
-                    </p>
+                <div className="relative z-10 flex flex-col sm:flex-row sm:items-center gap-5">
+                    <img
+                        src={getPatientAvatar(patientProfile)}
+                        alt={userName}
+                        className="w-20 h-20 rounded-full object-cover ring-4 ring-white/30 shadow-md shrink-0"
+                    />
+                    <div>
+                        <h1 className="text-3xl sm:text-4xl font-bold tracking-tight">
+                            Welcome back, {userName}
+                        </h1>
+                        <p className="text-blue-100 mt-2 text-lg font-medium opacity-90">
+                            {upcomingAppointments.length > 0
+                                ? `You have ${upcomingAppointments.length} upcoming appointments. Keep it up!`
+                                : "Your health journey is looking good today."}
+                        </p>
 
-                    <div className="mt-8 flex flex-wrap gap-4">
-                        <button
-                            onClick={() => usePatientStore.getState().setActiveTab('FIND_SPECIALIST')}
-                            className="bg-white text-primary-blue px-6 py-2.5 rounded-full font-semibold hover:bg-blue-50 transition-all shadow-lg hover:shadow-xl active:scale-95 flex items-center gap-2"
-                        >
-                            <Calendar className="w-4 h-4" />
-                            Book Appointment
-                        </button>
-                        <button
-                            onClick={() => usePatientStore.getState().setActiveTab('CHAT_AI')}
-                            className="bg-blue-500/30 backdrop-blur-md border border-white/30 text-white px-6 py-2.5 rounded-full font-semibold hover:bg-blue-500/40 transition-all active:scale-95 flex items-center gap-2"
-                        >
-                            <Video className="w-4 h-4" />
-                            AI Health Chat
-                        </button>
+                        <div className="mt-6 flex flex-wrap gap-4">
+                            <button
+                                onClick={() => usePatientStore.getState().setActiveTab('FIND_SPECIALIST')}
+                                className="bg-white text-primary-blue px-6 py-2.5 rounded-full font-semibold hover:bg-blue-50 transition-all shadow-lg hover:shadow-xl active:scale-95 flex items-center gap-2"
+                            >
+                                <Calendar className="w-4 h-4" />
+                                Book Appointment
+                            </button>
+                            <button
+                                onClick={() => usePatientStore.getState().setActiveTab('CHAT_AI')}
+                                className="bg-blue-500/30 backdrop-blur-md border border-white/30 text-white px-6 py-2.5 rounded-full font-semibold hover:bg-blue-500/40 transition-all active:scale-95 flex items-center gap-2"
+                            >
+                                <Video className="w-4 h-4" />
+                                AI Health Chat
+                            </button>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -216,16 +223,12 @@ export default function DashboardOverview() {
                             onClick={() => usePatientStore.getState().openProfileDrawer(doctor.id)}
                             className="bg-white border border-gray-200 rounded-xl p-4 flex flex-col items-center text-center gap-3 shadow-sm hover:shadow-md transition-all cursor-pointer group border-b-4 border-b-transparent hover:border-b-primary-blue"
                         >
-                            <div className="w-16 h-16 bg-gradient-to-br from-blue-100 to-blue-50 rounded-full flex items-center justify-center text-primary-blue font-bold text-xl group-hover:scale-110 transition-transform relative overflow-hidden">
-                                {doctor.image ? (
-                                    <Image src={doctor.image} alt={doctor.name} fill className="object-cover" />
-                                ) : (
-                                    <span>{doctor.name.startsWith('Dr. ') ? doctor.name.charAt(4) : doctor.name.charAt(0)}</span>
-                                )}
+                            <div className="w-16 h-16 rounded-full overflow-hidden ring-2 ring-blue-100 group-hover:scale-105 transition-transform">
+                                <img src={getDoctorAvatar(doctor)} alt={doctor.name} className="w-full h-full object-cover" />
                             </div>
                             <div>
                                 <h3 className="font-semibold text-gray-900 group-hover:text-primary-blue transition-colors text-sm">{doctor.name}</h3>
-                                <p className="text-[10px] text-gray-500 uppercase tracking-wider">{doctor.specialty}</p>
+                                <p className="text-[11px] text-gray-500">{formatSpecialty(doctor.specialty)}</p>
                                 {doctor.experience && (
                                     <p className="text-[10px] text-gray-400 mt-1">{doctor.experience} yrs experience</p>
                                 )}

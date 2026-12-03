@@ -3,17 +3,12 @@
 // authenticates with an x-session-id header and streams its responses.
 
 function getBaseUrl() {
-  const baseUrl =
+  const baseUrl = (
     process.env.NEXT_PUBLIC_BASE_ENDPOINT ||
     process.env.NEXT_PUBLIC_API_URL ||
     process.env.NEXT_PUBLIC_BASE_URL ||
-    ''
-
-  if (process.env.NODE_ENV === 'development' && typeof window !== 'undefined') {
-    if (!baseUrl) {
-      console.warn('[Rehab AI Client] NEXT_PUBLIC_BASE_ENDPOINT is not set')
-    }
-  }
+    'http://localhost:8000'
+  ).replace(/\/$/, '')
 
   return `${baseUrl}/ai`
 }

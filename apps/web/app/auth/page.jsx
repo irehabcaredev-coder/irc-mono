@@ -193,8 +193,8 @@ export default function AuthPage() {
     <div className="min-h-screen bg-paper">
       <Header />
       <div className="pt-32 pb-20 px-4 sm:px-6 lg:px-8">
-        <div className="max-w-md mx-auto">
-          <div className="bg-white rounded-2xl shadow-lg border border-gray-200 p-8">
+        <div className="max-w-lg mx-auto">
+          <div className="bg-white rounded-2xl shadow-lg border border-gray-200 p-8 sm:p-10">
             <div className="text-center mb-8">
               <h1 className="text-3xl font-bold text-gray-900 mb-2">
                 {mode === 'login' ? 'Welcome back' : `Join ${BRAND_NAME}`}
