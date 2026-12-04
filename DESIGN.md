@@ -1,8 +1,10 @@
 # iRehab Care — Unified Design System
 
-**Version:** 1.2
+**Version:** 1.3
 **Status:** Brand and UI foundation
 **Scope:** Marketing website, audiologist dashboard, patient portal, admin panel, and future mobile applications.
+
+**What changed in 1.3:** the logo and its navy and burgundy colours are documented (section 2), with burgundy reserved for future accents.
 
 **What changed in 1.1:** the four contrast fixes found in review are adopted into the palette (section 2); new sections cover focus, motion, elevation, doctor cards, content and tone, consent patterns, and Indian-language text; section 14 lists what is still open. The change log is at the end.
 
@@ -60,6 +62,22 @@ The visual identity should feel:
 | `color.brand.primary-pressed` | `#193FAF` | Pressed state |
 | `color.brand.primary-light` | `#EAF0FF` | Selected backgrounds, subtle highlights |
 | `color.brand.ink` | `#17243A` | Main headings and high-emphasis text |
+
+### Logo colours and burgundy (reserved)
+
+The iRehabCare logo (`/logo.png`, the brain mark with the "iRehabCare" wordmark) is navy and burgundy. Colours below are read from the logo file, so confirm the exact hex with the brand source before using them in new work.
+
+| Token | Hex (approx.) | Use | Contrast on white |
+| --- | --- | --- | --- |
+| `color.logo.navy` | `#001A4A` | The logo only. Interface text keeps using ink `#17243A` | 16.85 |
+| `color.brand.burgundy` | `#8A0A2D` | The logo now. Reserved for future brand accents (see below) | 9.71 |
+
+Rules:
+
+- The interface stays blue (`#285AE8`). Burgundy is **not** used for buttons, links or the active state, and it never replaces red for errors.
+- The logo is shown as the supplied image (`BrandWordmark`). Do not recolour, stretch or redraw it. On dark backgrounds it sits in a white pill, with no shadow.
+- Burgundy shades may be introduced later, but only as a deliberate, documented decision: add the full scale here (base, hover, pressed, light) with checked contrast, and say which jobs it takes (for example brand moments, illustrations or a secondary emphasis). Until then, do not use burgundy anywhere except the logo.
+- Keep burgundy visibly different from the error red (`#C62828`) so a burgundy accent is never read as an error. Colour is still never the only signal.
 
 ### Neutral colours
 
@@ -729,6 +747,7 @@ Ratios are computed from the hex values. Text needs 4.5:1. Large text (24px, or 
 
 ## Change log
 
+- **1.3** — New iRehabCare logo (navy and burgundy) used in headers, footer, sign-in and the call screen; documented logo colours and reserved burgundy for future brand accents. Logo sits in a white pill, without a shadow, on dark backgrounds.
 - **1.2** — Marketing header has no background (it sits on the page colour). Landing search is plain fields on the page, not a card inside a card.
 - **1.1** — Adopted the four contrast fixes: `color.text.muted` becomes `#5F6F86`; added `color.success-text` `#0F6B49`, `color.warning-text` `#8A5206` and `color.border-input` `#8391A6`. Added disabled tokens. New or expanded sections: quick reference, text-on-surface rules, font stacks with Indian-script fallbacks, mobile type scale, breakpoints, elevation and layers, motion, links, focus, doctor card, alerts, empty/loading/error states, content and tone, honesty rules, consent and privacy patterns, accessibility for video consultations, Tailwind class names and migration notes. Replaced the Google Fonts import with self-hosted `next/font`. Secondary buttons now use `#CBD5E1` for their border.
 - **1.0** — Initial foundation.
