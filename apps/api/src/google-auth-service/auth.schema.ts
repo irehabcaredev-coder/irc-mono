@@ -22,6 +22,13 @@ export const patientSignupSchema = z.object({
     }),
 });
 
+// Doctors accept the privacy notice and terms when they create an account, the same as patients
+export const doctorSignupSchema = z.object({
+    body: signupSchema.shape.body.extend({
+        consent: z.literal(true, { message: 'Please accept the Privacy Policy to continue' }),
+    }),
+});
+
 export const verifyOtpSchema = z.object({
     body: z.object({
         email: z.string().email(),

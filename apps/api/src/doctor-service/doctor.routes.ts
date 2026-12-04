@@ -4,19 +4,26 @@ import { getOptionalUser } from '../middlewares/optionalAuth';
 import multer from 'multer';
 import asyncHandler from '../utils/asyncHandler';
 import { AppError } from '../utils/AppError';
-import { FORBIDDEN, NOT_FOUND } from '../utils/httpStatusCodes';
+import { BAD_REQUEST, FORBIDDEN, NOT_FOUND } from '../utils/httpStatusCodes';
 import validate from '../middlewares/validateResource';
-import { onboardingPersonalInfoSchema, onboardingProfessionalInfoSchema, onboardingAvailabilitySchema, onboardingPaymentInfoSchema } from './doctor.schema';
+import { onboardingPersonalInfoSchema, onboardingProfessionalInfoSchema, onboardingAvailabilitySchema, countrySchema, concernsSchema, profileUpdateSchema, CERTIFICATION_NUMBER } from './doctor.schema';
+import { COUNTRY_CONFIG, timezoneAllowed, US_STATE_TIMEZONE } from '../country-service/country.config';
+import * as bankService from './bank.service';
+import { unlockSchema, saveBankSchema } from './bank.schema';
+import { normalizeConcerns } from './concerns';
 import * as doctorService from './doctor.service';
+import * as dashboardService from './dashboard.service';
+import * as patientsService from './patients.service';
 import * as rciService from './rci.service';
 import { presentDoctor } from './doctorPrivacy';
 import { assertAgreementAccepted, hasAcceptedCurrent } from '../agreements/agreement.service';
 import { rciVerifySchema } from './doctor.schema';
 import * as leadService from '../lead-service/lead.service'; // For lead compatibility
-import { signupSchema, loginSchema, verifyOtpSchema, forgotPasswordSchema, resetPasswordSchema } from '../google-auth-service/auth.schema';
+import { doctorSignupSchema, loginSchema, verifyOtpSchema, forgotPasswordSchema, resetPasswordSchema } from '../google-auth-service/auth.schema';
 import { NextFunction, Request, Response } from 'express';
 import { authenticateJWT, AuthenticatedRequest } from '../middlewares/auth.middleware'; // Import Auth Middleware
-import { authLimiter, otpLimiter } from '../middlewares/rateLimit';
+import { authLimiter, otpLimiter, requestLimiter } from '../middlewares/rateLimit';
+import { appointmentRequestSchema } from '../lead-service/lead.schema';
 
 const router = Router();
 
@@ -37,7 +44,7 @@ const onboardingDoctorId = (req: AuthenticatedRequest): string => {
 };
 
 // Auth Routes for Doctor
-router.post('/onboarding/auth', authLimiter, validate(signupSchema), asyncHandler(async (req: Request, res: Response) => {
+router.post('/onboarding/auth', authLimiter, validate(doctorSignupSchema), asyncHandler(async (req: Request, res: Response) => {
     const { doctor } = await doctorService.createDoctor(req.body);
     res.status(201).json({ 
         success: true, 
@@ -94,9 +101,34 @@ router.get('/onboarding/rci-card', authenticateJWT, asyncHandler(async (req: Aut
     res.json({ success: true, data: await rciService.getCardStatus(req.user.doctorId) });
 }));
 
+// Step one of registration: the country decides the fields, the credential and the clock that follow
+router.post('/onboarding/country', authenticateJWT, validate(countrySchema), asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+    const doctorId = onboardingDoctorId(req);
+    const doctor = await doctorService.findDoctorById(doctorId);
+    if (!doctor) throw new AppError('Doctor not found', NOT_FOUND);
+    if (doctor.onboardingStep === 'COMPLETE') throw new AppError('Your country cannot be changed after registration. Contact support.', BAD_REQUEST);
+    const country = req.body.country as keyof typeof COUNTRY_CONFIG;
+    await doctorService.updateDoctorProfile(doctorId, { country, countrySelectedAt: new Date(), timezone: COUNTRY_CONFIG[country].defaultTimezone });
+    res.json({ success: true, data: { country } });
+}));
+
+// United States: the ASHA certificate, as an upload an admin reviews (the number is typed in the professional step)
+router.post('/onboarding/credential', authenticateJWT, uploadCard, asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+    const doctorId = onboardingDoctorId(req);
+    const doctor = await doctorService.findDoctorById(doctorId);
+    if (doctor?.country !== 'USA') throw new AppError('A certificate upload is for clinicians in the United States', BAD_REQUEST);
+    res.status(201).json({ success: true, data: await rciService.submitCard(doctorId, req.file, undefined, 'ASHA_CERT') });
+}));
+
+router.get('/onboarding/credential', authenticateJWT, asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+    res.json({ success: true, data: await rciService.getCardStatus(onboardingDoctorId(req), 'ASHA_CERT') });
+}));
+
 router.post('/onboarding/personal-info', authenticateJWT, validate(onboardingPersonalInfoSchema), asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
     const doctorId = onboardingDoctorId(req);
     const { doctorId: _ignored, contactConsent: _consent, ...data } = req.body;
+    const current = await doctorService.findDoctorById(doctorId);
+    if (!current?.countrySelectedAt) throw new AppError('Choose your country first', BAD_REQUEST);
     await rciService.assertRciVerified(doctorId);
     const updated = await doctorService.updateDoctorProfile(doctorId, { ...data, contactConsentAt: new Date(), onboardingStep: 'PROFESSIONAL_INFO_COMPLETE' }); 
     res.json({ success: true, data: updated });
@@ -107,49 +139,54 @@ router.post('/onboarding/professional-info', authenticateJWT, validate(onboardin
     const { doctorId: _ignored, ...data } = req.body;
     await rciService.assertRciVerified(doctorId);
     await assertAgreementAccepted(doctorId);
-    const updated = await doctorService.updateDoctorProfile(doctorId, { ...data, onboardingStep: 'AVAILABILITY_COMPLETE' }); 
+    // Only concerns that fit the specialty are kept, and at least one must remain
+    const concerns = normalizeConcerns(data.specialty, data.concerns);
+    if (concerns.length === 0) throw new AppError('Choose at least one thing you treat that fits your specialty', BAD_REQUEST);
+    // United States: the certification number, or an uploaded certificate, or both. At least one.
+    const { certificationType: typed, certificationNumber: number, stateLicenseNumber, ...professional } = data;
+    const doctor = await doctorService.findDoctorById(doctorId);
+    let credential: Record<string, any> = {};
+    if (doctor?.country === 'USA') {
+        const certNumber = (number ?? doctor.certificationNumber ?? '').trim().toUpperCase();
+        const upload = await rciService.getCardStatus(doctorId, 'ASHA_CERT');
+        if (!certNumber && !(upload && upload.status !== 'REJECTED')) {
+            throw new AppError('Enter your CCC-SLP or CCC-A certification number, or upload your certificate', BAD_REQUEST);
+        }
+        // CCC-SLP for speech-language pathologists, CCC-A for audiologists; someone who is both says which
+        const fromSpecialty = professional.specialty === 'Audiologist' ? 'CCC_A' : professional.specialty === 'Speech Therapist' ? 'CCC_SLP' : null;
+        const certificationType = fromSpecialty ?? typed ?? doctor.certificationType ?? null;
+        if (certNumber && !certificationType) throw new AppError('Choose whether the number is a CCC-SLP or a CCC-A', BAD_REQUEST);
+        credential = { certificationType, certificationNumber: certNumber || null, stateLicenseNumber: stateLicenseNumber?.trim() || null };
+    }
+    const updated = await doctorService.updateDoctorProfile(doctorId, { ...professional, ...credential, concerns, onboardingStep: 'AVAILABILITY_COMPLETE' }); 
     res.json({ success: true, data: updated });
 }));
 
 router.post('/onboarding/availability', authenticateJWT, validate(onboardingAvailabilitySchema), asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
     const doctorId = onboardingDoctorId(req);
-    const { doctorId: _ignored, ...data } = req.body;
-    await rciService.assertRciVerified(doctorId);
-    await assertAgreementAccepted(doctorId);
-    const updated = await doctorService.updateDoctorProfile(doctorId, { ...data, onboardingStep: 'PAYMENT_INFO_COMPLETE' }); 
-    res.json({ success: true, data: updated });
-}));
-
-router.post('/onboarding/payment-info', authenticateJWT, validate(onboardingPaymentInfoSchema), asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
-    const doctorId = onboardingDoctorId(req);
-    const { doctorId: _ignored, consultationFee, ...bankData } = req.body;
+    const { doctorId: _ignored, consultationFee, timezone, postalCode, ...data } = req.body;
     await rciService.assertRciVerified(doctorId);
     await assertAgreementAccepted(doctorId);
     const doctor = await doctorService.findDoctorById(doctorId);
-    if (!doctor) throw new AppError('Doctor not found', NOT_FOUND);
+    if (!doctor?.countrySelectedAt) throw new AppError('Choose your country first', BAD_REQUEST);
 
-    // Payout details are optional for now; without them no Razorpay linked account is created
-    const { bankAccountNumber, bankIfsc, bankBeneficiaryName } = bankData;
-    let payout: Record<string, any> = {};
-    if (bankAccountNumber && bankIfsc && bankBeneficiaryName) {
-        const { createLinkedAccount } = require('../payment-service/razorpay.service');
-        const razorpayAccount = await createLinkedAccount({
-            email: doctor.email,
-            name: doctor.name || bankBeneficiaryName,
-            phone: doctor.contactNumber || '', // Use contactNumber as phone
-            bankAccountNumber,
-            bankIfsc,
-            bankBeneficiaryName
-        });
-        payout = { bankAccountNumber, bankIfsc, bankBeneficiaryName, razorpayAccountId: razorpayAccount.id };
-    }
+    // The country is the one chosen in step one; the rest of the fields must fit it
+    const country = doctor.country as keyof typeof COUNTRY_CONFIG;
+    const cfg = COUNTRY_CONFIG[country];
+    if (cfg.stateRequired && !data.state?.trim()) throw new AppError('Choose a city so we know your state', BAD_REQUEST);
+    if (cfg.postalCodeRequired && !postalCode) throw new AppError('Enter your ZIP code', BAD_REQUEST);
+    const clock = timezone ?? cfg.defaultTimezone;
+    if (!timezoneAllowed(country, clock)) throw new AppError('Choose the time zone your hours are in', BAD_REQUEST);
 
-    const updated = await doctorService.updateDoctorProfile(doctorId, { 
-        ...payout,
-        consultationFee: consultationFee * 100, // Convert to paise
-        onboardingStep: 'COMPLETE' 
-    }); 
-    res.json({ success: true, data: updated });
+    // Registration is complete here. Bank details are added later from the profile, and only needed before payouts.
+    const updated = await doctorService.updateDoctorProfile(doctorId, {
+        ...data,
+        postalCode: cfg.postalCodeRequired ? postalCode : null,
+        timezone: clock,
+        consultationFee: Math.round(consultationFee * 100),
+        onboardingStep: 'COMPLETE',
+    });
+    res.json({ success: true, data: presentDoctor(updated, doctorId) });
 }));
 
 // Auth Routes - Password Reset
@@ -183,11 +220,73 @@ router.get('/', asyncHandler(async (req: Request, res: Response) => {
     const viewer = await getOptionalUser(req);
     const result = await doctorService.getAllDoctors(page, limit, specialty, sortBy, search, req.query.verified === 'true', {
         language,
+        doctorType: typeof req.query.type === 'string' ? req.query.type : undefined,
+        verifiedOnly: req.query.verifiedOnly === 'true',
         savedOnly: req.query.saved === 'true',
         patientId: viewer?.type === 'patient' ? viewer.id : null,
     });
     res.json({ success: true, ...result });
 }));
+// Edit the profile after registration. Only the fields in profileUpdateSchema can change.
+router.patch('/me/profile', authenticateJWT, validate(profileUpdateSchema), asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+    const doctorId = onboardingDoctorId(req);
+    const doctor = await doctorService.findDoctorById(doctorId);
+    if (!doctor) throw new AppError('Doctor not found', NOT_FOUND);
+    const data: Record<string, any> = { ...req.body };
+
+    // The name was checked against the RCI register, so it is not editable once verified
+    const verified = !!doctor.rciRegistrationId || !!doctor.rciCardVerifiedAt || !!doctor.certificationVerifiedAt;
+    if (data.name !== undefined && verified && data.name.trim() !== (doctor.name || '').trim()) {
+        throw new AppError('Your name is verified. Contact support if it needs to change.', BAD_REQUEST);
+    }
+    if (data.availableTiming) {
+        const [from, to] = data.availableTiming.split('-');
+        if (from >= to) throw new AppError('The closing time must be after the opening time', BAD_REQUEST);
+    }
+    // Country-specific fields are checked against the doctor's own country, which cannot be changed from here
+    const country = doctor.country as keyof typeof COUNTRY_CONFIG;
+    if (data.timezone !== undefined && !timezoneAllowed(country, data.timezone)) throw new AppError('Choose a time zone that fits your country', BAD_REQUEST);
+    if (country !== 'USA' && (data.postalCode || data.certificationType || data.certificationNumber || data.stateLicenseNumber)) {
+        throw new AppError('Those details are for clinicians in the United States', BAD_REQUEST);
+    }
+    if (data.consultationFee !== undefined) data.consultationFee = Math.round(data.consultationFee * 100);
+    if (data.certificationNumber) data.certificationNumber = String(data.certificationNumber).toUpperCase();
+    if (data.stateLicenseNumber !== undefined) data.stateLicenseNumber = data.stateLicenseNumber ? String(data.stateLicenseNumber).trim() : null;
+    // A new specialty can make some of what they treat invalid; keep only what still fits
+    if (data.specialty) data.concerns = normalizeConcerns(data.specialty, doctor.concerns || []);
+
+    const updated = await doctorService.updateDoctorProfile(doctorId, data);
+    res.json({ success: true, data: presentDoctor(updated, doctorId) });
+}));
+
+// ---- Bank details: optional, added or changed from the profile, and only needed before payouts ----
+router.get('/me/bank', authenticateJWT, asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+    res.json({ success: true, data: await bankService.getBank(onboardingDoctorId(req)) });
+}));
+router.post('/me/bank/code', otpLimiter, authenticateJWT, asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+    res.json({ success: true, data: await bankService.sendUnlockCode(onboardingDoctorId(req)) });
+}));
+router.post('/me/bank/unlock', otpLimiter, authenticateJWT, validate(unlockSchema), asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+    res.json({ success: true, data: await bankService.unlock(onboardingDoctorId(req), req.body) });
+}));
+router.put('/me/bank', authenticateJWT, validate(saveBankSchema), asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+    res.json({ success: true, data: await bankService.saveBank(onboardingDoctorId(req), req.header('x-bank-unlock') || undefined, req.body) });
+}));
+router.delete('/me/bank', authenticateJWT, asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+    await bankService.removeBank(onboardingDoctorId(req), req.header('x-bank-unlock') || undefined);
+    res.json({ success: true });
+}));
+
+// What the doctor treats. Older doctors fill this in from their dashboard; it can be changed any time.
+router.put('/me/concerns', authenticateJWT, validate(concernsSchema), asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+    const doctorId = onboardingDoctorId(req);
+    const doctor = await doctorService.findDoctorById(doctorId);
+    const concerns = normalizeConcerns(doctor?.specialty, req.body.concerns);
+    if (concerns.length === 0) throw new AppError('Choose at least one thing you treat that fits your specialty', BAD_REQUEST);
+    const updated = await doctorService.updateDoctorProfile(doctorId, { concerns });
+    res.json({ success: true, data: { concerns: updated.concerns } });
+}));
+
 // Older doctors accept from their dashboard that their contact numbers are shown publicly
 router.post('/me/contact-consent', authenticateJWT, asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
     const updated = await doctorService.updateDoctorProfile(onboardingDoctorId(req), { contactConsentAt: new Date() });
@@ -209,6 +308,30 @@ router.get('/:id/leads', authenticateJWT, asyncHandler(async (req: Authenticated
      res.json({ success: true, ...result });
 }));
 
+// The dashboard's attention list, progress for a period and profile views. Always the signed-in doctor's own.
+router.get('/me/dashboard', authenticateJWT, asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+    const doctorId = onboardingDoctorId(req);
+    const range = (['week', 'month', 'quarter', 'all'] as const).find((r) => r === req.query.range) ?? 'month';
+    const tz = Number(req.query.tz);
+    const tzOffsetMin = Number.isFinite(tz) && Math.abs(tz) <= 14 * 60 ? tz : 0;
+    res.json({ success: true, data: await dashboardService.getDashboard(doctorId, range, tzOffsetMin) });
+}));
+
+// The doctor's patients: everyone who asked for an appointment or has one, and one patient's history
+router.get('/me/patients', authenticateJWT, asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+    res.json({ success: true, data: await patientsService.listPatients(onboardingDoctorId(req)) });
+}));
+router.get('/me/patients/:patientId', authenticateJWT, asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+    res.json({ success: true, data: await patientsService.getPatient(onboardingDoctorId(req), req.params.patientId as string) });
+}));
+
+// One doctor's public page, for the link a doctor shares. No sign-in: it shows what the public doctor list already shows.
+router.get('/public/:id', asyncHandler(async (req: Request, res: Response) => {
+    const doctor = await doctorService.getPublicDoctor(req.params.id as string);
+    if (!doctor) throw new AppError('Doctor not found', NOT_FOUND);
+    res.json({ success: true, data: presentDoctor(doctor) });
+}));
+
 router.get('/:id',authenticateJWT, asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
     const doctor = await doctorService.findDoctorById(req.params.id as string);
     if (!doctor) throw new AppError('Doctor not found', NOT_FOUND);
@@ -218,6 +341,13 @@ router.get('/:id',authenticateJWT, asyncHandler(async (req: AuthenticatedRequest
     const data: Record<string, any> = presentDoctor(current, viewerDoctorId);
     if (viewerDoctorId === doctor.id) data.agreementAccepted = await hasAcceptedCurrent(doctor.id);
     res.json({ success: true, data });
+}));
+
+// A patient asks this doctor for an appointment; asking shares their name, phone number and note with this doctor
+router.post('/:id/appointment-request', authenticateJWT, requestLimiter, validate(appointmentRequestSchema), asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+    if (req.user?.type !== 'patient') throw new AppError('Only patients can request an appointment', FORBIDDEN);
+    const result = await leadService.requestAppointment(req.params.id as string, req.user.id, req.body.note);
+    res.status(result.alreadyRequested ? 200 : 201).json({ success: true, data: result });
 }));
 
 router.post('/:id/view', authenticateJWT, asyncHandler(async (req: AuthenticatedRequest, res: Response) => {

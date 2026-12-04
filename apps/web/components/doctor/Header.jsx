@@ -1,47 +1,56 @@
 'use client'
 
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import { useDoctorStore } from '@/store/useDoctorStore'
+import { usePatientStore } from '@/store/usePatientStore'
 import BrandWordmark from '@/components/BrandWordmark'
 
-export default function Header() {
+const navLink =
+  'inline-flex min-h-[44px] items-center rounded-control px-3 text-sm font-semibold text-ink transition-colors hover:bg-black/5 hover:text-primary'
+
+/**
+ * audience="patient" (default): Log in opens the patient login page.
+ * audience="doctor": Log in opens the doctor login, for pages written for doctors.
+ */
+// hideAccountLink: only the logo, no Dashboard or Log in (used while a doctor is still creating their account)
+export default function Header({ audience = 'patient', hideAccountLink = false }) {
+  const router = useRouter()
   const doctorAuth = useDoctorStore((state) => state.doctorAuth)
+  const patientAuthed = usePatientStore((state) => state.isAuthed)
+
+  // "Log in" opens the patient login page, which links to the doctor login for doctors
+  const handleLogin = () => router.push('/login')
 
   return (
-    <header className="fixed top-0 left-0 right-0 z-50 bg-white/95 backdrop-blur-sm border-b border-gray-100">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center justify-between h-16">
-          <Link href="/" className="flex items-center space-x-1">
+    // No background of its own: it sits on the page colour and scrolls away with the page
+    <header className="absolute inset-x-0 top-0 z-30">
+      <div className="px-4 sm:px-6 lg:px-8">
+        <div className="mx-auto flex h-16 max-w-[1160px] items-center justify-between">
+          <Link href="/" className="flex items-center rounded-control" aria-label="iRehabCare home">
             <BrandWordmark size="lg" />
           </Link>
 
-          <nav className="flex items-center space-x-4 sm:space-x-6 text-sm font-medium">
-            <Link
-              href="/patients"
-              className="text-gray-700 hover:text-primary-blue transition-colors"
-            >
-              Find Doctors
-            </Link>
-            <Link
-              href="/for-doctors"
-              className="text-gray-700 hover:text-primary-blue transition-colors hidden sm:inline-block"
-            >
-              For Doctors
-            </Link>
-            {doctorAuth.isAuthed ? (
+          <nav className="flex items-center gap-1 sm:gap-2" aria-label="Main">
+            {hideAccountLink ? null : doctorAuth.isAuthed ? (
               <Link
                 href="/dashboard"
-                className="px-3.5 py-1.5 bg-primary-blue text-white rounded-full hover:bg-blue-700 transition-colors text-xs sm:text-sm font-semibold"
+                className="inline-flex min-h-[44px] items-center rounded-control bg-primary px-4 text-sm font-semibold text-white transition-colors hover:bg-primary-hover active:bg-primary-pressed"
               >
                 Dashboard
               </Link>
-            ) : (
-              <Link
-                href="/auth"
-                className="px-3.5 py-1.5 text-primary-blue border border-primary-blue rounded-full hover:bg-blue-50 transition-colors text-xs sm:text-sm font-semibold"
-              >
-                Doctor Login
+            ) : patientAuthed && audience !== 'doctor' ? (
+              <Link href="/patients" className={navLink}>
+                My account
               </Link>
+            ) : audience === 'doctor' ? (
+              <Link href="/auth" className={navLink}>
+                Log in
+              </Link>
+            ) : (
+              <button type="button" onClick={handleLogin} className={navLink}>
+                Log in
+              </button>
             )}
           </nav>
         </div>
@@ -49,4 +58,3 @@ export default function Header() {
     </header>
   )
 }
-

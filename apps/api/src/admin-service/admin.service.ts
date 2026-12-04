@@ -44,17 +44,17 @@ export const listCardSubmissions = async (status: unknown, page = 1, limit = 20)
             skip: (page - 1) * limit,
             take: limit,
             select: {
-                id: true, status: true, registrationNo: true, fileName: true, mimeType: true, size: true,
+                id: true, kind: true, status: true, registrationNo: true, fileName: true, mimeType: true, size: true,
                 reviewNote: true, reviewedBy: true, reviewedAt: true, createdAt: true,
-                doctor: { select: { id: true, name: true, email: true, contactNumber: true, city: true, state: true, specialty: true, rciRegistrationId: true, rciCardVerifiedAt: true } },
+                doctor: { select: { id: true, name: true, email: true, contactNumber: true, city: true, state: true, specialty: true, rciRegistrationId: true, certificationVerifiedAt: true, certificationType: true, certificationNumber: true, rciCardVerifiedAt: true } },
             },
         }),
         prisma.rciCardSubmission.count({ where }),
     ]);
     // Never hand the registration link itself to the browser; a flag is enough
     const data = rows.map(({ doctor, ...r }) => {
-        const { rciRegistrationId, rciCardVerifiedAt, ...d } = doctor;
-        return { ...r, doctor: { ...d, alreadyVerified: isRciVerified({ rciRegistrationId, rciCardVerifiedAt }) } };
+        const { rciRegistrationId, rciCardVerifiedAt, certificationVerifiedAt, ...d } = doctor;
+        return { ...r, doctor: { ...d, alreadyVerified: isRciVerified({ rciRegistrationId, rciCardVerifiedAt, certificationVerifiedAt }) } };
     });
     return { data, meta: { total, page, limit, totalPages: Math.ceil(total / limit) } };
 };
@@ -68,7 +68,7 @@ export const getCardFile = async (id: string) => {
 export const reviewCard = async (id: string, adminEmail: string, decision: 'APPROVED' | 'REJECTED', note?: string) => {
     const submission = await prisma.rciCardSubmission.findUnique({
         where: { id },
-        select: { id: true, status: true, doctor: { select: { id: true, email: true, name: true } } },
+        select: { id: true, kind: true, status: true, doctor: { select: { id: true, email: true, name: true } } },
     });
     if (!submission) throw new AppError('Submission not found', NOT_FOUND);
     if (submission.status !== 'PENDING') throw new AppError('This submission has already been reviewed.', CONFLICT);
@@ -81,7 +81,7 @@ export const reviewCard = async (id: string, adminEmail: string, decision: 'APPR
         data: { status: decision, reviewNote: note?.trim() || null, reviewedBy: adminEmail, reviewedAt: now },
     });
     if (decision === 'APPROVED') {
-        const [result] = await prisma.$transaction([review, prisma.doctor.update({ where: { id: submission.doctor.id }, data: { rciCardVerifiedAt: now } })]);
+        const [result] = await prisma.$transaction([review, prisma.doctor.update({ where: { id: submission.doctor.id }, data: submission.kind === 'ASHA_CERT' ? { certificationVerifiedAt: now } : { rciCardVerifiedAt: now } })]);
         if (result.count === 0) throw new AppError('This submission has already been reviewed.', CONFLICT);
     } else {
         const result = await review;
@@ -90,13 +90,14 @@ export const reviewCard = async (id: string, adminEmail: string, decision: 'APPR
 
     // Best effort: the decision stands even if the email cannot be sent
     const approved = decision === 'APPROVED';
+    const thing = submission.kind === 'ASHA_CERT' ? 'certificate' : 'RCI card';
     void emailService.sendEmail(
         submission.doctor.email,
-        approved ? 'Your RCI card has been verified' : 'We could not verify your RCI card',
+        approved ? `Your ${thing} has been verified` : `We could not verify your ${thing}`,
         `<p>Hello ${submission.doctor.name ?? 'Doctor'},</p>` +
             (approved
-                ? '<p>Your RCI card was reviewed and approved. You can now continue on ECare+.</p>'
-                : `<p>We could not verify the RCI card you uploaded.</p><p><b>Reason:</b> ${escapeHtml(note ?? '')}</p><p>Please sign in and upload a clearer photo of your card.</p>`),
+                ? `<p>Your ${thing} was reviewed and approved. You now show as verified on iRehabCare.</p>`
+                : `<p>We could not verify the ${thing} you uploaded.</p><p><b>Reason:</b> ${escapeHtml(note ?? '')}</p><p>Please sign in and upload a clearer copy.</p>`),
     ).catch(() => undefined);
 
     return { id, status: decision };

@@ -118,6 +118,11 @@ router.get('/:patientId/saved-doctors', authenticateJWT, asyncHandler(async (req
     res.json({ success: true, data: result });
 }));
 
+// The doctors this patient has asked for an appointment
+router.get('/me/requests', authenticateJWT, asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+    res.json({ success: true, data: await patientService.getMyRequests(requirePatient(req)) });
+}));
+
 // A patient can read only their own record
 router.get('/:id', authenticateJWT, asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
     if (requirePatient(req) !== req.params.id) throw new AppError('Forbidden', FORBIDDEN);

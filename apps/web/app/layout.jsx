@@ -1,8 +1,15 @@
 import './globals.css'
+import { Inter, Manrope } from 'next/font/google'
 import { Providers } from './providers'
 import { BRAND_NAME } from '@/lib/brand'
 import ErrorLoggerInit from '@/components/ErrorLoggerInit'
 import Analytics from '@/components/Analytics'
+import EnvBadge from '@/components/EnvBadge'
+
+// Self-hosted at build time: visitors' browsers never contact Google for fonts. Variable fonts, so weights like 650 are real.
+// Indian-script text (Hindi, Tamil, ...) falls back to the device's own fonts, which every phone and computer includes.
+const inter = Inter({ subsets: ['latin'], variable: '--font-body', display: 'swap' })
+const manrope = Manrope({ subsets: ['latin'], variable: '--font-heading', display: 'swap' })
 
 export const metadata = {
   title: `${BRAND_NAME} - Audiology & Speech Care Network`,
@@ -11,11 +18,12 @@ export const metadata = {
 
 export default function RootLayout({ children }) {
   return (
-    <html lang="en">
+    <html lang="en" className={`${inter.variable} ${manrope.variable}`}>
       <body>
         <ErrorLoggerInit />
         <Providers>{children}</Providers>
         <Analytics />
+        <EnvBadge />
       </body>
     </html>
   )

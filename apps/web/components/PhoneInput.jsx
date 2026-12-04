@@ -22,8 +22,10 @@ export default function PhoneInput({
   value,
   onChange,
   placeholder = 'Phone number',
-  inputClassName = 'w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-blue focus:border-transparent',
+  inputClassName = 'w-full min-h-[48px] rounded-control border border-line-input bg-surface px-3 text-[16px] text-ink hover:border-muted',
+  id,
   disabled = false,
+  defaultIso, // the country code shown while the field is empty (the doctor's or patient's country)
 }) {
   const { data } = useQuery({
     queryKey: ['countries'],
@@ -33,7 +35,7 @@ export default function PhoneInput({
   })
   const countries = data?.length ? data : FALLBACK_COUNTRIES
 
-  const [iso, setIso] = useState(DEFAULT_ISO)
+  const [iso, setIso] = useState(defaultIso || DEFAULT_ISO)
   const [national, setNational] = useState('')
   const [open, setOpen] = useState(false)
   const [search, setSearch] = useState('')
@@ -47,7 +49,7 @@ export default function PhoneInput({
     if ((value || '') === compose(selected, national)) return
     const parsed = parseStoredPhone(value)
     if (parsed) {
-      setIso(parsed.iso || DEFAULT_ISO)
+      setIso(parsed.iso || defaultIso || DEFAULT_ISO)
       setNational(parsed.national)
     } else {
       setNational('')
@@ -91,15 +93,16 @@ export default function PhoneInput({
         type="button"
         disabled={disabled}
         onClick={() => setOpen((o) => !o)}
-        className="flex items-center gap-1.5 px-3 border border-r-0 border-gray-300 rounded-l-lg bg-gray-50 text-sm text-gray-700 hover:bg-gray-100 disabled:opacity-50"
-        aria-label="Select country code"
+        className="flex min-h-[48px] items-center gap-1.5 rounded-l-control border border-r-0 border-line-input bg-subtle px-3 text-[14px] text-ink hover:bg-line disabled:opacity-50"
+        aria-label="Country code"
         aria-expanded={open}
       >
         <span className="text-lg leading-none">{selected.flag}</span>
         <span>+{selected.dialCode}</span>
-        <ChevronDown className="w-3.5 h-3.5 text-gray-400" />
+        <ChevronDown className="h-3.5 w-3.5 text-muted" aria-hidden="true" />
       </button>
       <input
+        id={id}
         type="tel"
         inputMode="tel"
         value={national}
@@ -110,15 +113,16 @@ export default function PhoneInput({
       />
 
       {open && (
-        <div className="absolute left-0 top-full z-30 mt-1 w-72 bg-white border border-gray-200 rounded-lg shadow-lg">
-          <div className="p-2 border-b border-gray-100">
+        <div className="absolute left-0 top-full z-30 mt-1 w-72 rounded-control border border-line bg-surface shadow-elev-2">
+          <div className="border-b border-line p-2">
             <input
               type="text"
               autoFocus
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search country or code"
-              className="w-full px-3 py-2 text-sm border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary-blue"
+              aria-label="Search country or code"
+              className="w-full min-h-[44px] rounded-control border border-line-input bg-surface px-3 text-[15px] text-ink"
             />
           </div>
           <div className="max-h-64 overflow-y-auto">
@@ -127,14 +131,14 @@ export default function PhoneInput({
                 key={c.iso}
                 type="button"
                 onClick={() => pickCountry(c)}
-                className={`w-full flex items-center gap-2 px-3 py-2 text-left text-sm hover:bg-gray-50 ${c.iso === iso ? 'bg-gray-50' : ''}`}
+                className={`flex min-h-[44px] w-full items-center gap-2 px-3 text-left text-[14px] hover:bg-subtle ${c.iso === iso ? 'bg-primary-light' : ''}`}
               >
                 <span className="text-lg leading-none">{c.flag}</span>
-                <span className="flex-1 truncate text-gray-900">{c.name}</span>
-                <span className="text-gray-500">+{c.dialCode}</span>
+                <span className="flex-1 truncate text-ink">{c.name}</span>
+                <span className="text-body tabular">+{c.dialCode}</span>
               </button>
             ))}
-            {filtered.length === 0 && <div className="px-3 py-3 text-sm text-gray-500">No matching country</div>}
+            {filtered.length === 0 && <div className="px-3 py-3 text-[14px] text-muted">No matching country</div>}
           </div>
         </div>
       )}

@@ -1,0 +1,83 @@
+name: deploy-web
+# PRE-PROD website. Every push to the `pre-prod` branch builds the website and runs it on the VM at
+# https://web-test.34.14.138.47.nip.io (see infra/caddy/Caddyfile). Production (irehabcare.com) is not touched by this.
+# It talks to the production API and database, so test with care. Same secrets/vars as deploy-api.
+# Optional vars (defaults in brackets):
+#   PREPROD_API_URL [https://34.14.138.47.nip.io]  PREPROD_SITE_URL [https://web-test.34.14.138.47.nip.io]
+#   BOOKING_URL [empty]  where doctors book a call with the team
+#   CLARITY_ID [empty]  Microsoft Clarity project id;  GA_ID [empty]  Google Analytics id. Empty = that tracker is off.
+#   Trackers load only after a visitor accepts the cookie notice, and only on public pages.
+on:
+  push:
+    branches: [pre-prod]
+    paths: ["apps/web/**", "pnpm-lock.yaml", "infra/**", ".github/workflows/deploy-web.yml"]
+  workflow_dispatch:
+env:
+  IMAGE: ${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GCP_PROJECT }}/ecareplus/web
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: 'projects/244360128721/locations/global/workloadIdentityPools/github-pool/providers/github-provider'
+          service_account: 'github-deployer@ecareplus-prod-41234.iam.gserviceaccount.com'
+      - run: gcloud auth configure-docker ${{ vars.GCP_REGION }}-docker.pkg.dev --quiet
+      - run: |
+          docker build -f apps/web/Dockerfile \
+            --build-arg NEXT_PUBLIC_APP_ENV="preprod" \
+            --build-arg NEXT_PUBLIC_BOOKING_URL="${{ vars.BOOKING_URL }}" \
+            --build-arg NEXT_PUBLIC_CLARITY_ID="${{ vars.CLARITY_ID }}" \
+            --build-arg NEXT_PUBLIC_GA_ID="${{ vars.GA_ID }}" \
+            --build-arg NEXT_PUBLIC_BASE_ENDPOINT="${{ vars.PREPROD_API_URL || 'https://34.14.138.47.nip.io' }}" \
+            --build-arg NEXT_PUBLIC_MAIN_URL="${{ vars.PREPROD_SITE_URL || 'https://web-test.34.14.138.47.nip.io' }}" \
+            --build-arg NEXT_PUBLIC_DOCTORS_URL="${{ vars.PREPROD_SITE_URL || 'https://web-test.34.14.138.47.nip.io' }}" \
+            -t $IMAGE:${{ github.sha }} -t $IMAGE:latest .
+          docker push $IMAGE:${{ github.sha }}
+          docker push $IMAGE:latest
+      - name: Sync infra files to VM
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ secrets.VM_HOST || vars.VM_HOST }}
+          username: ${{ secrets.VM_USER || vars.VM_USER }}
+          key: ${{ secrets.VM_SSH_KEY || vars.VM_SSH_KEY }}
+          source: "infra/docker-compose.yml,infra/caddy/**"
+          target: /opt/ecareplus
+          strip_components: 1
+      - name: Roll out the website
+        uses: appleboy/ssh-action@v1.0.3
+        env:
+          IMAGE: ${{ env.IMAGE }}
+        with:
+          host: ${{ secrets.VM_HOST || vars.VM_HOST }}
+          username: ${{ secrets.VM_USER || vars.VM_USER }}
+          key: ${{ secrets.VM_SSH_KEY || vars.VM_SSH_KEY }}
+          envs: IMAGE
+          # Stop at the first failing command, so a failed pull never shows as a green deploy
+          script_stop: true
+          script: |
+            echo "== 1. go to the app folder"
+            cd /opt/ecareplus
+            echo "== 2. record the new website version in .env"
+            sed -i '/^WEB_IMAGE=/d' .env
+            echo "WEB_IMAGE=$IMAGE:${{ github.sha }}" >> .env
+            echo "== 3. registry login"
+            gcloud auth configure-docker ${{ vars.GCP_REGION }}-docker.pkg.dev --quiet
+            echo "== 4. download the website image"
+            docker compose --profile web pull web
+            echo "== 5. start the website"
+            docker compose --profile web up -d --no-deps web
+            echo "== 6. reload the front door"
+            docker compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile
+            echo "== 7. remove old unused images (older than 2 days; running ones are never touched)"
+            docker image prune -af --filter "until=48h"
+            echo "== 8. wait, then check the website answers"
+            sleep 20
+            docker compose --profile web ps web
+            docker compose --profile web logs --tail 15 web
+            docker compose --profile web exec -T web node -e "fetch('http://localhost:3000/').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+            echo "== done"

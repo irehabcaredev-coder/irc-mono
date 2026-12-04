@@ -190,6 +190,11 @@ export const setupSignalingServer = (server: HttpServer) => {
                             );
                             break;
 
+                        case 'file-shared':
+                            // No file content travels here; it only tells the other side to look at its file list
+                            broadcastToRoom(room, { type: 'file-shared', sender: { identity, name } }, identity);
+                            break;
+
                         case 'media-state': {
                             // camera/mic/screen-share flags so the other side can show an avatar
                             const s = data.state || {};

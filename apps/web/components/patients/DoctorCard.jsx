@@ -1,147 +1,190 @@
 'use client'
 
-import { Phone, MessageCircle, User, Bookmark, BookmarkCheck } from 'lucide-react'
+import { useRouter } from 'next/navigation'
+import { BadgeCheck, Bookmark, BookmarkCheck, Clock, Globe, MapPin, MessageCircle, Phone } from 'lucide-react'
 import { usePatientStore } from '@/store/usePatientStore'
 import { whatsappUrl } from '@/lib/phone'
+import { describeAvailability } from '@/lib/availability'
+import { experienceText, initials, languagesPreview, locationLine, qualificationText, specialtyLabel } from '@/lib/doctorDisplay'
 
+const iconButton =
+  'flex h-11 w-11 shrink-0 items-center justify-center rounded-control border border-line-strong bg-surface transition-colors'
+
+/**
+ * One doctor in the list. It shows only what the doctor entered, and shows nothing for anything they left empty.
+ * One main button (View profile); asking for an appointment, calling and WhatsApp are secondary.
+ */
 export default function DoctorCard({ doctor }) {
+  const router = useRouter()
   const savedDoctorIds = usePatientStore((state) => state.savedDoctorIds)
+  const requestedDoctorIds = usePatientStore((state) => state.requestedDoctorIds)
   const toggleSavedDoctor = usePatientStore((state) => state.toggleSavedDoctor)
   const addIntentEvent = usePatientStore((state) => state.addIntentEvent)
   const isAuthed = usePatientStore((state) => state.isAuthed)
-  const openAuthModal = usePatientStore((state) => state.openAuthModal)
+  const setPendingAction = usePatientStore((state) => state.setPendingAction)
   const openProfileDrawer = usePatientStore((state) => state.openProfileDrawer)
+  const openRequestDialog = usePatientStore((state) => state.openRequestDialog)
   const addViewedDoctor = usePatientStore((state) => state.addViewedDoctor)
 
   const isSaved = savedDoctorIds.includes(doctor.id)
+  const isRequested = requestedDoctorIds.includes(doctor.id)
+
+  // Signed-out visitors go to the login page; what they were doing is remembered and finished after they sign in
+  const requireLogin = (action) => {
+    setPendingAction(action)
+    router.push('/login')
+  }
 
   const handleCall = () => {
     addIntentEvent({ type: 'CALL', doctorId: doctor.id, doctorName: doctor.name })
-    if (!isAuthed) {
-      openAuthModal('login', { type: 'CALL', doctorId: doctor.id })
-      return
-    }
+    if (!isAuthed) return requireLogin({ type: 'CALL', doctorId: doctor.id })
     addViewedDoctor(doctor.id)
     window.location.href = `tel:${doctor.phone}`
   }
 
   const handleWhatsApp = () => {
     addIntentEvent({ type: 'WHATSAPP', doctorId: doctor.id, doctorName: doctor.name })
-    if (!isAuthed) {
-      openAuthModal('login', { type: 'WHATSAPP', doctorId: doctor.id })
-      return
-    }
+    if (!isAuthed) return requireLogin({ type: 'WHATSAPP', doctorId: doctor.id })
     addViewedDoctor(doctor.id)
     window.open(whatsappUrl(doctor.whatsapp), '_blank')
   }
 
   const handleViewProfile = () => {
     addIntentEvent({ type: 'VIEW_PROFILE', doctorId: doctor.id, doctorName: doctor.name })
-    if (!isAuthed) {
-      openAuthModal('login', { type: 'PROFILE', doctorId: doctor.id })
-      return
-    }
+    if (!isAuthed) return requireLogin({ type: 'PROFILE', doctorId: doctor.id })
     openProfileDrawer(doctor.id)
   }
 
-  const handleSave = () => {
-    if (!isAuthed) {
-      openAuthModal('login', { type: 'SAVE', doctorId: doctor.id })
-      return
-    }
-    toggleSavedDoctor(doctor.id)
-    addIntentEvent({
-      type: isSaved ? 'UNSAVE_DOCTOR' : 'SAVE_DOCTOR',
-      doctorId: doctor.id,
-      doctorName: doctor.name,
-    })
+  const handleRequest = () => {
+    addIntentEvent({ type: 'REQUEST_APPOINTMENT', doctorId: doctor.id, doctorName: doctor.name })
+    if (!isAuthed) return requireLogin({ type: 'REQUEST', doctorId: doctor.id })
+    openRequestDialog(doctor.id)
   }
 
+  const handleSave = () => {
+    if (!isAuthed) return requireLogin({ type: 'SAVE', doctorId: doctor.id })
+    toggleSavedDoctor(doctor.id)
+    addIntentEvent({ type: isSaved ? 'UNSAVE_DOCTOR' : 'SAVE_DOCTOR', doctorId: doctor.id, doctorName: doctor.name })
+  }
+
+  const qualification = qualificationText(doctor.qualification)
+  const experience = experienceText(doctor.experienceYears)
+  const location = locationLine(doctor)
+  const availability = describeAvailability({ days: doctor.availableDays, timing: doctor.availableTiming, country: doctor.country, timeZone: doctor.timezone })
+  const { shown: languages, extra } = languagesPreview(doctor.languages)
+
   return (
-    <div className="bg-white border border-gray-200 rounded-md p-5 hover:shadow-sm transition-shadow relative">
-      {/* Bookmark Icon - Top Right */}
-      <button
-        onClick={handleSave}
-        className="absolute top-4 right-4 p-1.5 rounded-md hover:bg-gray-50 transition-colors"
-        aria-label={isSaved ? 'Unsave doctor' : 'Save doctor'}
-        title={isSaved ? 'Saved' : 'Save doctor'}
-      >
-        {isSaved ? (
-          <BookmarkCheck className="w-5 h-5 fill-accent-red text-accent-red" />
-        ) : (
-          <Bookmark className="w-5 h-5 text-gray-400 hover:text-accent-red" />
+    <article className="rounded-card border border-line bg-surface p-5 sm:p-6">
+      <div className="flex items-start gap-4">
+        <span
+          className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-primary-light font-heading text-[16px] font-semibold text-primary"
+          aria-hidden="true"
+        >
+          {initials(doctor.name)}
+        </span>
+
+        <div className="min-w-0 flex-1">
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <h3 className="flex flex-wrap items-center gap-x-2 text-[18px] font-semibold leading-[1.35] text-ink">
+                {doctor.name}
+                {doctor.verified && (
+                  <span className="inline-flex items-center gap-1 rounded-sm bg-success-light px-2 py-0.5 text-[12px] font-semibold text-success-text">
+                    <BadgeCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                    Verified
+                  </span>
+                )}
+              </h3>
+              <p className="text-[14px] leading-[1.4] text-body">{specialtyLabel(doctor.specialty)}</p>
+            </div>
+            <button
+              type="button"
+              onClick={handleSave}
+              className="-mr-2 -mt-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-control text-muted hover:bg-subtle hover:text-primary"
+              aria-label={isSaved ? `Remove ${doctor.name} from saved doctors` : `Save ${doctor.name}`}
+              aria-pressed={isSaved}
+              title={isSaved ? 'Saved' : 'Save doctor'}
+            >
+              {isSaved ? <BookmarkCheck className="h-5 w-5 text-primary" aria-hidden="true" /> : <Bookmark className="h-5 w-5" aria-hidden="true" />}
+            </button>
+          </div>
+
+          {(qualification || experience) && (
+            <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5">
+              {/* Experience is the first thing people compare, so it gets the colour */}
+              {experience && (
+                <span className="inline-flex items-center rounded-control bg-primary-light px-2.5 py-1 text-[13px] font-semibold text-primary tabular">
+                  {experience}
+                </span>
+              )}
+              {qualification && <span className="text-[14px] text-body">{qualification}</span>}
+            </div>
+          )}
+        </div>
+      </div>
+
+      <ul className="mt-4 space-y-2 text-[14px] leading-[1.45] text-body">
+        {location && (
+          <li className="flex items-start gap-2.5">
+            <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-muted" aria-hidden="true" />
+            <span>{location}</span>
+          </li>
         )}
-      </button>
+        {availability && (
+          <li className="flex items-start gap-2.5">
+            <Clock className="mt-0.5 h-4 w-4 shrink-0 text-muted" aria-hidden="true" />
+            <span>
+              {availability.today === true && <span className="font-semibold text-success-text">Available today · </span>}
+              {availability.days}
+              {availability.hours && (
+                <span className="tabular">
+                  , {availability.hours}
+                  {availability.zone ? ` ${availability.zone}` : ''}
+                </span>
+              )}
+              {availability.local && <span className="block text-muted tabular">{availability.local} in your time</span>}
+            </span>
+          </li>
+        )}
+        {languages.length > 0 && (
+          <li className="flex items-start gap-2.5">
+            <Globe className="mt-0.5 h-4 w-4 shrink-0 text-muted" aria-hidden="true" />
+            <span>
+              {languages.join(', ')}
+              {extra > 0 && <span className="text-muted"> +{extra} more</span>}
+            </span>
+          </li>
+        )}
+      </ul>
 
-      <div className="flex items-start justify-between mb-3 pr-8">
-        <div className="flex-1">
-          <h3 className="text-lg font-semibold text-gray-900 mb-1">{doctor.name}</h3>
-          <p className="text-sm text-gray-600 mb-1">
-            {doctor.specialty === 'BOTH'
-              ? 'Audiologist & Speech Therapist'
-              : doctor.specialty === 'AUDIOLOGIST'
-              ? 'Audiologist'
-              : 'Speech Therapist'}
-            , {doctor.qualification}
-          </p>
-          <p className="text-sm text-gray-700 font-medium">{doctor.clinic}</p>
-          <p className="text-sm text-gray-600">
-            {doctor.locality}, {doctor.city}
-          </p>
-        </div>
-        <div className="flex flex-col items-end gap-2">
-          <span className="px-2 py-1 text-xs font-medium bg-blue-50 text-primary-blue rounded">
-            {doctor.experienceYears}+ yrs
-          </span>
-        </div>
-      </div>
-
-      <div className="flex flex-wrap gap-2 mb-4">
-        {doctor.languages.map((lang) => (
-          <span
-            key={lang}
-            className="px-2 py-1 text-xs bg-gray-50 text-gray-700 rounded"
-          >
-            {lang}
-          </span>
-        ))}
-      </div>
-
-      <div className="flex flex-wrap gap-2 mb-4">
-        {doctor.consultModes.map((mode) => (
-          <span
-            key={mode}
-            className="px-2 py-1 text-xs bg-gray-100 text-gray-600 rounded"
-          >
-            {mode === 'CLINIC' ? 'Clinic' : mode === 'HOME_VISIT' ? 'Home Visit' : 'Online'}
-          </span>
-        ))}
-      </div>
-
-      <div className="flex flex-wrap gap-2">
+      <div className="mt-5 flex flex-wrap items-center gap-2">
         <button
-          onClick={handleCall}
-          className="flex-1 flex items-center justify-center gap-2 px-4 py-2 bg-primary-blue text-white text-sm font-medium rounded-md hover:bg-blue-700 transition-colors"
-        >
-          <Phone className="w-4 h-4" />
-          Call
-        </button>
-        <button
-          onClick={handleWhatsApp}
-          className="flex items-center justify-center gap-2 px-4 py-2 border border-green-600 text-green-600 text-sm font-medium rounded-md hover:bg-green-50 transition-colors"
-        >
-          <MessageCircle className="w-4 h-4" />
-          WhatsApp
-        </button>
-        <button
+          type="button"
           onClick={handleViewProfile}
-          className="flex items-center justify-center gap-2 px-4 py-2 border border-gray-300 text-gray-700 text-sm font-medium rounded-md hover:bg-gray-50 transition-colors"
+          className="min-h-[44px] rounded-control bg-primary px-5 text-[14px] font-semibold text-white transition-colors hover:bg-primary-hover active:bg-primary-pressed"
         >
-          <User className="w-4 h-4" />
-          Profile
+          View profile
         </button>
+        <button
+          type="button"
+          onClick={handleRequest}
+          className={`min-h-[44px] rounded-control border px-4 text-[14px] font-semibold transition-colors ${
+            isRequested
+              ? 'border-success bg-success-light text-success-text'
+              : 'border-primary bg-surface text-primary hover:bg-primary-light'
+          }`}
+        >
+          {isRequested ? 'Request sent' : 'Request appointment'}
+        </button>
+        <span className="ml-auto flex gap-2">
+          <button type="button" onClick={handleCall} className={`${iconButton} text-primary hover:border-primary hover:bg-primary-light`} aria-label={`Call ${doctor.name}`} title="Call">
+            <Phone className="h-5 w-5" aria-hidden="true" />
+          </button>
+          <button type="button" onClick={handleWhatsApp} className={`${iconButton} text-success hover:border-success hover:bg-success-light`} aria-label={`Message ${doctor.name} on WhatsApp`} title="WhatsApp">
+            <MessageCircle className="h-5 w-5" aria-hidden="true" />
+          </button>
+        </span>
       </div>
-    </div>
+    </article>
   )
 }
-

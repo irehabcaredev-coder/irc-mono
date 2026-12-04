@@ -2,11 +2,63 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Design tokens: DESIGN.md section 14. The font variables are set by next/font in app/layout.jsx. */
+:root {
+  --color-primary: #285AE8;
+  --color-primary-hover: #204BCC;
+  --color-primary-pressed: #193FAF;
+  --color-primary-light: #EAF0FF;
+  --color-ink: #17243A;
+  --color-background: #F5F7FB;
+  --color-surface: #FFFFFF;
+  --color-surface-subtle: #F8FAFC;
+  --color-text-secondary: #475569;
+  --color-text-muted: #5F6F86;
+  --color-border: #E2E8F0;
+  --color-border-strong: #CBD5E1;
+  --color-border-input: #8391A6;
+  --color-success: #16845B;
+  --color-warning: #A86408;
+  --color-error: #C93636;
+}
+
 @layer base {
   body {
-    @apply bg-paper text-gray-900 antialiased;
+    @apply bg-page text-ink antialiased;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--font-heading), system-ui, sans-serif;
+  }
+
+  /* Placeholders are examples, not labels, and must still be readable (muted is 4.77:1 on the page background) */
+  ::placeholder {
+    color: var(--color-text-muted);
+    opacity: 1;
+  }
+
+  /* A visible keyboard focus ring everywhere (DESIGN.md: Focus) */
+  :focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+  }
+
+  /* Prices, times and counts line up in columns */
+  .tabular {
+    font-variant-numeric: tabular-nums;
   }
 }
 
-
-
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

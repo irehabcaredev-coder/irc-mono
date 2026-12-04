@@ -1,5 +1,6 @@
 'use client'
 
+import SelectMenu from '@/components/ui/SelectMenu'
 import { useState, useEffect } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { X } from 'lucide-react'
@@ -13,9 +14,10 @@ import CityPicker from '@/components/CityPicker'
 import PhoneInput from '@/components/PhoneInput'
 import { isValidE164, whatsappUrl, PHONE_ERROR } from '@/lib/phone'
 
+const GENDER_OPTIONS = ['Male', 'Female', 'Other', 'Prefer not to say'].map((g) => ({ value: g, label: g }))
 const issuesOptions = ['Speech & Communication', 'Hearing', 'Child-related', 'Adult / Age-related', 'Not sure']
 
-export default function AuthModal() {
+export default function AuthModal({ variant = 'modal' }) {
   const {
     authModalOpen,
     authMode,
@@ -54,6 +56,7 @@ export default function AuthModal() {
   const [patientId, setPatientId] = useState(null)
   const [mockOtp, setMockOtp] = useState(null) // For dev mode
   const [consent, setConsent] = useState(false) // Privacy Policy accepted
+  const [consentError, setConsentError] = useState('')
   const [shareWithDoctors, setShareWithDoctors] = useState(false) // optional: show my details to doctors I view
 
   // Forgot Password State
@@ -79,7 +82,9 @@ export default function AuthModal() {
     enabled: !!pendingAction?.doctorId,
   })
 
-  if (!authModalOpen) return null
+  // As a page (/login) it is always shown; as a dialog it follows the store's open flag
+  const isPage = variant === 'page'
+  if (!isPage && !authModalOpen) return null
 
   const handleSendOTP = async () => {
     if (!email || !email.includes('@')) {
@@ -98,7 +103,7 @@ export default function AuthModal() {
     }
 
     if (authMode === 'register' && !consent) {
-      setEmailError('Please accept the Privacy Policy to create an account')
+      setConsentError('Please accept the Privacy Policy to create an account')
       return
     }
 
@@ -211,9 +216,12 @@ export default function AuthModal() {
         // Update store with patient data
         const profile = { name, email: patientEmail, patientId, onboardingStep }
         setAuthSuccess(patientEmail, profile)
-        setActiveTab('DASHBOARD')
+        // If they were in the middle of something (asking a doctor for an appointment, saving a doctor), take them
+        // back to the doctor list and finish it. Otherwise open their dashboard.
+        setActiveTab(pendingAction ? 'FIND_SPECIALIST' : 'DASHBOARD')
         setEmail('')
         setPassword('')
+        replayPendingAction()
       }
     } catch (error) {
       if (error instanceof ApiError) {
@@ -230,7 +238,7 @@ export default function AuthModal() {
     }
   }
 
-  const replayPendingAction = async () => {
+  const replayPendingAction = async (attempt = 0) => {
     if (!pendingAction) {
       clearPendingAction()
       return
@@ -238,8 +246,9 @@ export default function AuthModal() {
 
     // If we need doctor data (for CALL or WHATSAPP), wait for it
     if ((pendingAction.type === 'CALL' || pendingAction.type === 'WHATSAPP') && !doctorData?.data) {
-      // Wait a bit and try again
-      setTimeout(replayPendingAction, 200)
+      // Wait a bit and try again, but not forever: the page may have moved on and this copy would never see the data
+      if (attempt < 25) setTimeout(() => replayPendingAction(attempt + 1), 200)
+      else clearPendingAction()
       return
     }
 
@@ -260,6 +269,9 @@ export default function AuthModal() {
       } else if (pendingAction.type === 'SAVE') {
         const { toggleSavedDoctor } = usePatientStore.getState()
         toggleSavedDoctor(pendingAction.doctorId)
+      } else if (pendingAction.type === 'REQUEST') {
+        const { openRequestDialog } = usePatientStore.getState()
+        openRequestDialog(pendingAction.doctorId)
       }
       clearPendingAction()
     }, 100)
@@ -412,6 +424,10 @@ export default function AuthModal() {
   const handleGoogleSignIn = () => {
     setEmailError('')
     setPasswordError('')
+    if (authMode === 'register' && !consent) {
+      setConsentError('Please accept the Privacy Policy to create an account')
+      return
+    }
     // Redirect to backend Google OAuth endpoint using NEXT_PUBLIC_BASE_ENDPOINT
     const baseEndpoint = (process.env.NEXT_PUBLIC_BASE_ENDPOINT || 'http://localhost:3000').replace(/\/$/, '')
     // Returning users can sign in without ticking; a brand new account needs the privacy notice accepted (the server checks)
@@ -509,51 +525,35 @@ export default function AuthModal() {
   }
 
   const renderForgotPassword = () => (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between mb-2">
-        <h3 className="text-lg font-medium text-gray-900">Reset Password</h3>
-        <button
-          onClick={() => {
-            setForgotPasswordStep(0)
-            setAuthMode('login')
-            setResetError('')
-            setResetSuccess('')
-          }}
-          className="text-sm text-gray-500 hover:text-gray-700"
-        >
-          Back to Login
-        </button>
-      </div>
-
+    <div className="space-y-5">
       {resetSuccess && (
-        <div className="p-2 bg-green-50 text-green-700 text-sm rounded border border-green-200">
+        <p role="status" className="rounded-control bg-success-light p-3 text-[14px] text-success-text">
           {resetSuccess}
-        </div>
+        </p>
       )}
 
       {forgotPasswordStep === 0 && (
         <>
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-              Email Address
+            <label htmlFor="reset-email" className={labelCls}>
+              Email
             </label>
             <input
+              id="reset-email"
               type="email"
+              inputMode="email"
+              autoComplete="email"
               value={resetEmail}
               onChange={(e) => {
                 setResetEmail(e.target.value)
                 setResetError('')
               }}
-              placeholder="Enter your registered email"
-              className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary-blue focus:border-transparent"
+              className={inputCls(false)}
             />
+            <p className="mt-1.5 text-[13px] text-muted">We will email you a code to reset your password.</p>
           </div>
-          <button
-            onClick={handleForgotPassword}
-            disabled={!resetEmail || isLoading}
-            className="w-full px-4 py-2 bg-primary-blue text-white text-sm font-medium rounded-md hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-          >
-            {isLoading ? 'Sending OTP...' : 'Send OTP'}
+          <button type="button" onClick={handleForgotPassword} disabled={!resetEmail || isLoading} className={primaryBtn}>
+            {isLoading ? 'Sending...' : 'Send code'}
           </button>
         </>
       )}
@@ -561,28 +561,25 @@ export default function AuthModal() {
       {forgotPasswordStep === 1 && (
         <>
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-              Enter OTP
+            <label htmlFor="reset-otp" className={labelCls}>
+              Enter the 6-digit code
             </label>
             <input
+              id="reset-otp"
               type="text"
+              inputMode="numeric"
+              autoComplete="one-time-code"
               value={resetOtp}
               onChange={(e) => {
-                const value = e.target.value.replace(/\D/g, '').slice(0, 6)
-                setResetOtp(value)
+                setResetOtp(e.target.value.replace(/\D/g, '').slice(0, 6))
                 setResetError('')
               }}
-              placeholder="000000"
               maxLength={6}
-              className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary-blue focus:border-transparent text-center text-lg tracking-widest"
+              className={`${inputCls(false)} text-center text-[24px] tracking-[0.4em] tabular`}
             />
           </div>
-          <button
-            onClick={handleVerifyResetOtp}
-            disabled={resetOtp.length !== 6 || isLoading}
-            className="w-full px-4 py-2 bg-primary-blue text-white text-sm font-medium rounded-md hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-          >
-            {isLoading ? 'Verifying...' : 'Verify OTP'}
+          <button type="button" onClick={handleVerifyResetOtp} disabled={resetOtp.length !== 6 || isLoading} className={primaryBtn}>
+            {isLoading ? 'Checking...' : 'Continue'}
           </button>
         </>
       )}
@@ -590,289 +587,296 @@ export default function AuthModal() {
       {forgotPasswordStep === 2 && (
         <>
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-              New Password
+            <label htmlFor="reset-password" className={labelCls}>
+              New password
             </label>
             <input
+              id="reset-password"
               type="password"
+              autoComplete="new-password"
               value={newPassword}
               onChange={(e) => {
                 setNewPassword(e.target.value)
                 setResetError('')
               }}
-              placeholder="Enter new password"
-              className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary-blue focus:border-transparent"
+              aria-describedby="reset-password-hint"
+              className={inputCls(false)}
             />
-            <p className="text-xs text-gray-500 mt-1">
-              Must be at least 8 characters with uppercase, lowercase, and number
+            <p id="reset-password-hint" className="mt-1.5 text-[13px] text-muted">
+              At least 8 characters, with an uppercase letter, a lowercase letter and a number.
             </p>
           </div>
-          <button
-            onClick={handleResetPassword}
-            disabled={!newPassword || isLoading}
-            className="w-full px-4 py-2 bg-primary-blue text-white text-sm font-medium rounded-md hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-          >
-            {isLoading ? 'Resetting...' : 'Reset Password'}
+          <button type="button" onClick={handleResetPassword} disabled={!newPassword || isLoading} className={primaryBtn}>
+            {isLoading ? 'Saving...' : 'Reset password'}
           </button>
         </>
       )}
 
       {resetError && (
-        <p className="text-xs text-accent-red mt-1">{resetError}</p>
+        <p role="alert" className="text-[14px] text-error">
+          {resetError}
+        </p>
       )}
+
+      <p className="text-center text-[14px]">
+        <button
+          type="button"
+          onClick={() => {
+            setForgotPasswordStep(0)
+            setAuthMode('login')
+            setResetError('')
+            setResetSuccess('')
+          }}
+          className={linkBtn}
+        >
+          Back to log in
+        </button>
+      </p>
     </div>
   )
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/20 p-4">
-      <div className="bg-white border border-gray-200 rounded-sm shadow-lg w-full max-w-md">
-        {/* Header */}
-        <div className="flex items-center justify-between p-4 border-b border-gray-200">
-          {authMode === 'forgot-password' ? (
-            <h2 className="text-lg font-semibold text-gray-900">Forgot Password</h2>
-          ) : (
-            <div className="flex gap-2">
-              <button
-                onClick={() => {
-                  setAuthMode('login')
-                  setAuthStep(1)
-                  setEmail('')
-                  setPassword('')
-                  setOtp('')
-                  setOtpError('')
-                  setEmailError('')
-                  setPasswordError('')
-                  setOtpSent(false)
-                  setPatientId(null)
-                  setMockOtp(null)
-                  setName('')
-                  setAge('')
-                  setGender('')
-                  setPhone('')
-                  setCity('')
-                  setIssues('')
-                  setNameError('')
-                }}
-                className={`px-3 py-1 text-sm font-medium ${authMode === 'login'
-                  ? 'text-primary-blue border-b-2 border-primary-blue'
-                  : 'text-gray-600 hover:text-gray-900'
-                  }`}
-              >
-                Log in
-              </button>
-              <button
-                onClick={() => {
-                  setAuthMode('register')
-                  setAuthStep(1)
-                  setEmail('')
-                  setPassword('')
-                  setOtp('')
-                  setOtpError('')
-                  setEmailError('')
-                  setPasswordError('')
-                  setOtpSent(false)
-                  setPatientId(null)
-                  setMockOtp(null)
-                  setName('')
-                  setAge('')
-                  setGender('')
-                  setPhone('')
-                  setCity('')
-                  setIssues('')
-                  setNameError('')
-                }}
-                className={`px-3 py-1 text-sm font-medium ${authMode === 'register'
-                  ? 'text-primary-blue border-b-2 border-primary-blue'
-                  : 'text-gray-600 hover:text-gray-900'
-                  }`}
-              >
-                Register
-              </button>
-            </div>
-          )}
-          <button
-            onClick={closeAuthModal}
-            className="text-gray-400 hover:text-gray-600"
-          >
-            <X className="w-5 h-5" />
-          </button>
-        </div>
+  const resetForm = () => {
+    setAuthStep(1)
+    setEmail('')
+    setPassword('')
+    setOtp('')
+    setOtpError('')
+    setEmailError('')
+    setPasswordError('')
+    setConsentError('')
+    setOtpSent(false)
+    setPatientId(null)
+    setMockOtp(null)
+    setName('')
+    setAge('')
+    setGender('')
+    setPhone('')
+    setCity('')
+    setIssues('')
+    setNameError('')
+  }
 
-        {/* Content */}
-        <div className="p-6">
-          {authMode === 'forgot-password' ? (
-            renderForgotPassword()
-          ) : (
-            <>
-              {authStep === 1 && (
-                <div className="space-y-4">
+  const switchMode = (mode) => {
+    setAuthMode(mode)
+    resetForm()
+  }
+
+  const labelCls = 'mb-1.5 block text-[13px] font-medium text-ink'
+  const inputCls = (hasError) =>
+    `w-full min-h-[48px] rounded-control border bg-surface px-3 text-[16px] text-ink hover:border-muted ${
+      hasError ? 'border-error' : 'border-line-input'
+    }`
+  const primaryBtn =
+    'w-full min-h-[48px] rounded-control bg-primary px-4 text-[14px] font-semibold text-white transition-colors hover:bg-primary-hover active:bg-primary-pressed disabled:cursor-not-allowed disabled:bg-disabled-bg disabled:text-disabled-text'
+  const linkBtn = 'font-semibold text-primary hover:text-primary-hover'
+
+  const isLogin = authMode === 'login'
+  const isRegister = authMode === 'register'
+  const Heading = isPage ? 'h1' : 'h2'
+  const heading =
+    authMode === 'forgot-password'
+      ? 'Reset your password'
+      : authStep === 2
+        ? 'Check your email'
+        : authStep === 3
+          ? 'A few details about you'
+          : isRegister
+            ? 'Create your account'
+            : 'Log in'
+
+  const body = (
+    <>
+      <Heading className="text-[26px] font-bold leading-[1.2] text-ink">{heading}</Heading>
+
+      <div className="mt-6">
+        {authMode === 'forgot-password' ? (
+          renderForgotPassword()
+        ) : (
+          <>
+            {authStep === 1 && (
+              <div>
+                <form
+                  noValidate
+                  onSubmit={(e) => {
+                    e.preventDefault()
+                    if (isRegister) handleSendOTP()
+                    else handleLogin()
+                  }}
+                  className="space-y-5"
+                >
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                    <label htmlFor="auth-email" className={labelCls}>
                       Email
                     </label>
                     <input
+                      id="auth-email"
                       type="email"
+                      inputMode="email"
+                      autoComplete="email"
                       value={email}
                       onChange={(e) => {
                         setEmail(e.target.value)
                         setEmailError('')
                       }}
-                      placeholder="Enter your email"
-                      className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-primary-blue focus:border-transparent ${emailError ? 'border-red-300' : 'border-gray-300'
-                        }`}
+                      aria-invalid={!!emailError}
+                      aria-describedby={emailError ? 'auth-email-error' : undefined}
+                      className={inputCls(!!emailError)}
                     />
                     {emailError && (
-                      <p className="text-xs text-accent-red mt-1">{emailError}</p>
+                      <p id="auth-email-error" className="mt-1.5 text-[13px] text-error">
+                        {emailError}
+                      </p>
                     )}
                   </div>
-                  {authMode === 'register' && (
-                    <>
-                      <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-1">
-                          Password
-                        </label>
-                        <input
-                          type="password"
-                          value={password}
-                          onChange={(e) => {
-                            setPassword(e.target.value)
-                            setPasswordError('')
-                          }}
-                          placeholder="Enter your password"
-                          className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-primary-blue focus:border-transparent ${passwordError ? 'border-red-300' : 'border-gray-300'
-                            }`}
-                        />
-                        {passwordError && (
-                          <p className="text-xs text-accent-red mt-1">{passwordError}</p>
-                        )}
-                        <p className="text-xs text-gray-500 mt-1">
-                          Must be at least 8 characters with uppercase, lowercase, and number
-                        </p>
-                      </div>
-                      <p className="text-xs text-gray-500">
-                        We'll send a one-time password to your email.
-                      </p>
-                      <button
-                        onClick={handleSendOTP}
-                        disabled={!email || !email.includes('@') || !password || isLoading}
-                        className="w-full px-4 py-2 bg-primary-blue text-white text-sm font-medium rounded-md hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-                      >
-                        {isLoading ? 'Sending...' : 'Send OTP'}
-                      </button>
-                    </>
-                  )}
-                  {authMode === 'login' && (
-                    <>
-                      <div>
-                        <div className="flex justify-between mb-1">
-                          <label className="block text-sm font-medium text-gray-700">
-                            Password
-                          </label>
-                          <button
-                            onClick={() => {
-                              setAuthMode('forgot-password')
-                              setForgotPasswordStep(0)
-                              setResetEmail(email) // Pre-fill email if available
-                              setResetError('')
-                              setResetSuccess('')
-                            }}
-                            className="text-xs text-primary-blue hover:underline"
-                          >
-                            Forgot password?
-                          </button>
-                        </div>
-                        <input
-                          type="password"
-                          value={password}
-                          onChange={(e) => {
-                            setPassword(e.target.value)
-                            setPasswordError('')
-                          }}
-                          placeholder="Enter your password"
-                          className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-primary-blue focus:border-transparent ${passwordError ? 'border-red-300' : 'border-gray-300'
-                            }`}
-                        />
-                        {passwordError && (
-                          <p className="text-xs text-accent-red mt-1">{passwordError}</p>
-                        )}
-                      </div>
-                      <button
-                        onClick={handleLogin}
-                        disabled={!email || !email.includes('@') || !password || isLoading}
-                        className="w-full px-4 py-2 bg-primary-blue text-white text-sm font-medium rounded-md hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-                      >
-                        {isLoading ? 'Logging in...' : 'Log in'}
-                      </button>
-                    </>
-                  )}
 
-                  <label className="mt-4 flex items-start gap-2 text-xs text-gray-600">
-                    <input
-                      type="checkbox"
-                      checked={consent}
-                      onChange={(e) => { setConsent(e.target.checked); setEmailError('') }}
-                      className="mt-0.5"
-                    />
-                    <span>
-                      I have read and agree to the{' '}
-                      <a href="/privacy-policy" target="_blank" rel="noopener noreferrer" className="text-primary-blue underline">Privacy Policy</a>
-                      {' '}and{' '}
-                      <a href="/terms-and-conditions" target="_blank" rel="noopener noreferrer" className="text-primary-blue underline">Terms</a>
-                      , including how my health information is processed. Needed to create an account.
-                    </span>
-                  </label>
-
-                  <div className="mt-4">
-                    <div className="relative">
-                      <div className="absolute inset-0 flex items-center">
-                        <div className="w-full border-t border-gray-300"></div>
-                      </div>
-                      <div className="relative flex justify-center text-sm">
-                        <span className="px-2 bg-white text-gray-500">Or continue with</span>
-                      </div>
+                  <div>
+                    <div className="flex items-baseline justify-between">
+                      <label htmlFor="auth-password" className={labelCls}>
+                        Password
+                      </label>
+                      {isLogin && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setAuthMode('forgot-password')
+                            setForgotPasswordStep(0)
+                            setResetEmail(email) // Pre-fill email if available
+                            setResetError('')
+                            setResetSuccess('')
+                          }}
+                          className="mb-1.5 text-[13px] font-medium text-primary hover:text-primary-hover"
+                        >
+                          Forgot password?
+                        </button>
+                      )}
                     </div>
-
-                    <button
-                      onClick={handleGoogleSignIn}
-                      disabled={isLoading || (authMode === 'register' && !consent)}
-                      className="mt-4 w-full flex items-center justify-center px-4 py-2 border border-gray-300 rounded-md font-medium text-gray-700 bg-white hover:bg-gray-50 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                    >
-                      <svg className="w-5 h-5 mr-2" viewBox="0 0 24 24">
-                        <path
-                          fill="#4285F4"
-                          d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
-                        />
-                        <path
-                          fill="#34A853"
-                          d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
-                        />
-                        <path
-                          fill="#FBBC05"
-                          d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"
-                        />
-                        <path
-                          fill="#EA4335"
-                          d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"
-                        />
-                      </svg>
-                      Sign in with Google
-                    </button>
+                    <input
+                      id="auth-password"
+                      type="password"
+                      autoComplete={isLogin ? 'current-password' : 'new-password'}
+                      value={password}
+                      onChange={(e) => {
+                        setPassword(e.target.value)
+                        setPasswordError('')
+                      }}
+                      aria-invalid={!!passwordError}
+                      aria-describedby={passwordError ? 'auth-password-error' : isRegister ? 'auth-password-hint' : undefined}
+                      className={inputCls(!!passwordError)}
+                    />
+                    {passwordError && (
+                      <p id="auth-password-error" className="mt-1.5 text-[13px] text-error">
+                        {passwordError}
+                      </p>
+                    )}
+                    {isRegister && (
+                      <p id="auth-password-hint" className="mt-1.5 text-[13px] text-muted">
+                        At least 8 characters, with an uppercase letter, a lowercase letter and a number.
+                      </p>
+                    )}
                   </div>
+
+                  {isRegister && (
+                    <div>
+                      <label className="flex min-h-[44px] items-start gap-3 text-[14px] leading-[1.5] text-body">
+                        <input
+                          type="checkbox"
+                          checked={consent}
+                          onChange={(e) => {
+                            setConsent(e.target.checked)
+                            setConsentError('')
+                          }}
+                          className="mt-1 h-4 w-4 shrink-0"
+                          aria-describedby={consentError ? 'auth-consent-error' : undefined}
+                        />
+                        <span>
+                          I agree to the{' '}
+                          <a href="/privacy-policy" target="_blank" rel="noopener noreferrer" className="text-primary underline">
+                            Privacy Policy
+                          </a>{' '}
+                          and{' '}
+                          <a href="/terms-and-conditions" target="_blank" rel="noopener noreferrer" className="text-primary underline">
+                            Terms
+                          </a>
+                          , including how my health information is processed.
+                        </span>
+                      </label>
+                      {consentError && (
+                        <p id="auth-consent-error" className="mt-1 text-[13px] text-error">
+                          {consentError}
+                        </p>
+                      )}
+                    </div>
+                  )}
+
+                  <button type="submit" disabled={isLoading} className={primaryBtn}>
+                    {isRegister ? (isLoading ? 'Sending code...' : 'Continue') : isLoading ? 'Logging in...' : 'Log in'}
+                  </button>
+                  {isRegister && (
+                    <p className="-mt-2 text-center text-[13px] text-muted">We'll email you a one-time code to confirm your address.</p>
+                  )}
+                </form>
+
+                <div className="my-6 flex items-center gap-3 text-[13px] text-muted" aria-hidden="true">
+                  <span className="h-px flex-1 bg-line-strong" />
+                  or
+                  <span className="h-px flex-1 bg-line-strong" />
                 </div>
-              )}
+
+                <button
+                  type="button"
+                  onClick={handleGoogleSignIn}
+                  disabled={isLoading}
+                  className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-control border border-line-strong bg-surface px-4 text-[14px] font-semibold text-ink transition-colors hover:bg-subtle disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  <svg className="h-5 w-5" viewBox="0 0 24 24" aria-hidden="true">
+                    <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
+                    <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" />
+                    <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" />
+                    <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" />
+                  </svg>
+                  Continue with Google
+                </button>
+
+                <p className="mt-8 text-center text-[14px] text-body">
+                  {isLogin ? (
+                    <>
+                      New to iRehabCare?{' '}
+                      <button type="button" onClick={() => switchMode('register')} className={linkBtn}>
+                        Create an account
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      Already have an account?{' '}
+                      <button type="button" onClick={() => switchMode('login')} className={linkBtn}>
+                        Log in
+                      </button>
+                    </>
+                  )}
+                </p>
+                <p className="mt-3 text-center text-[14px] text-body">
+                  Are you a doctor?{' '}
+                  <a href="/auth" className={linkBtn}>
+                    Log in as a doctor
+                  </a>
+                </p>
+              </div>
+            )}
 
               {authStep === 2 && (
-                <div className="space-y-4">
+                <div className="space-y-5">
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">
-                      Enter OTP
+                    <label htmlFor="signup-otp" className={labelCls}>
+                      Enter the 6-digit code
                     </label>
                     <input
+                      id="signup-otp"
                       type="text"
+                      inputMode="numeric"
+                      autoComplete="one-time-code"
                       value={otp}
                       onChange={(e) => {
-                        const value = e.target.value.replace(/\D/g, '').slice(0, 6)
-                        setOtp(value)
+                        setOtp(e.target.value.replace(/\D/g, '').slice(0, 6))
                         setOtpError('')
                       }}
                       onPaste={(e) => {
@@ -880,116 +884,107 @@ export default function AuthModal() {
                         setOtp(pasted)
                         setOtpError('')
                       }}
-                      placeholder="000000"
                       maxLength={6}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary-blue focus:border-transparent text-center text-lg tracking-widest"
+                      aria-describedby="signup-otp-hint"
+                      className={`${inputCls(!!otpError)} text-center text-[24px] tracking-[0.4em] tabular`}
                     />
+                    <p id="signup-otp-hint" className="mt-1.5 text-[13px] text-muted">
+                      We sent a code to {email}.
+                    </p>
                     {otpError && (
-                      <p className="text-xs text-accent-red mt-1">{otpError}</p>
+                      <p role="alert" className="mt-1.5 text-[13px] text-error">
+                        {otpError}
+                      </p>
                     )}
                   </div>
-                  <div className="flex items-center justify-between text-xs">
-                    <button
-                      onClick={handleChangeEmail}
-                      className="text-primary-blue hover:underline"
-                    >
-                      Change email
+                  {mockOtp && (
+                    <p className="rounded-control bg-warning-light px-3 py-2 text-[13px] text-warning-text">
+                      <strong>Test mode:</strong> use code {mockOtp}
+                    </p>
+                  )}
+                  <button type="button" onClick={handleVerifyOTP} disabled={otp.length !== 6 || isLoading} className={primaryBtn}>
+                    {isLoading ? 'Verifying...' : 'Verify and continue'}
+                  </button>
+                  <div className="flex items-center justify-between text-[14px]">
+                    <button type="button" onClick={handleChangeEmail} className={`min-h-[44px] ${linkBtn}`}>
+                      Use a different email
                     </button>
                     <button
+                      type="button"
                       onClick={handleResendOTP}
                       disabled={resendTimer > 0}
-                      className="text-primary-blue hover:underline disabled:text-gray-400 disabled:cursor-not-allowed"
+                      className={`min-h-[44px] ${linkBtn} disabled:cursor-not-allowed disabled:text-muted`}
                     >
-                      {resendTimer > 0 ? `Resend OTP (${resendTimer}s)` : 'Resend OTP'}
+                      {resendTimer > 0 ? `Send again in ${resendTimer}s` : 'Send the code again'}
                     </button>
                   </div>
-                  {mockOtp && (
-                    <div className="p-2 bg-yellow-50 border border-yellow-200 rounded text-xs text-yellow-800">
-                      <strong>Dev Mode:</strong> Use OTP: {mockOtp}
-                    </div>
-                  )}
-                  <button
-                    onClick={handleVerifyOTP}
-                    disabled={otp.length !== 6 || isLoading}
-                    className="w-full px-4 py-2 bg-primary-blue text-white text-sm font-medium rounded-md hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-                  >
-                    {isLoading ? 'Verifying...' : 'Verify'}
-                  </button>
                 </div>
               )}
 
               {authStep === 3 && (
-                <div className="space-y-4">
+                <div className="space-y-5">
+                  <p className="-mt-2 text-[15px] leading-[1.55] text-body">This helps us suggest the right doctors. Only the doctor you ask for an appointment sees your name and phone.</p>
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">
-                      Full Name
+                    <label htmlFor="pf-name" className={labelCls}>
+                      Full name
                     </label>
                     <input
+                      id="pf-name"
                       type="text"
+                      autoComplete="name"
                       value={name}
                       onChange={(e) => {
                         setName(e.target.value)
                         setNameError('')
                       }}
-                      placeholder="Enter your full name"
-                      className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-primary-blue focus:border-transparent ${nameError ? 'border-red-300' : 'border-gray-300'
-                        }`}
+                      aria-describedby={nameError ? 'pf-name-error' : undefined}
+                      className={inputCls(!!nameError)}
                     />
                     {nameError && (
-                      <p className="text-xs text-accent-red mt-1">{nameError}</p>
+                      <p id="pf-name-error" className="mt-1.5 text-[13px] text-error">
+                        {nameError}
+                      </p>
                     )}
                   </div>
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                    <label htmlFor="pf-age" className={labelCls}>
                       Age
                     </label>
                     <input
+                      id="pf-age"
                       type="number"
+                      inputMode="numeric"
                       value={age}
                       onChange={(e) => handleAgeChange(e.target.value)}
-                      placeholder="Enter your age"
                       min="0"
-                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary-blue focus:border-transparent"
+                      aria-describedby={ageError ? 'pf-age-error' : undefined}
+                      className={inputCls(!!ageError)}
                     />
                     {ageError && (
-                      <p className="text-xs text-accent-red mt-1">{ageError}</p>
+                      <p id="pf-age-error" className="mt-1.5 text-[13px] text-error">
+                        {ageError}
+                      </p>
                     )}
                   </div>
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                    <label htmlFor="pf-gender" className={labelCls}>
                       Gender
                     </label>
-                    <select
-                      value={gender}
-                      onChange={(e) => setGender(e.target.value)}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary-blue focus:border-transparent"
-                    >
-                      <option value="">Select gender</option>
-                      <option value="Male">Male</option>
-                      <option value="Female">Female</option>
-                      <option value="Other">Other</option>
-                      <option value="Prefer not to say">Prefer not to say</option>
-                    </select>
+                    <SelectMenu id="pf-gender" value={gender} onChange={setGender} placeholder="Select" options={GENDER_OPTIONS} />
                   </div>
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">
-                      Phone Number
+                    <label htmlFor="pf-phone" className={labelCls}>
+                      Phone number
                     </label>
-                    <PhoneInput
-                      value={phone}
-                      onChange={handlePhoneChange}
-                      placeholder="Phone number"
-                      inputClassName="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary-blue focus:border-transparent"
-                    />
-                    {phoneError && (
-                      <p className="text-xs text-accent-red mt-1">{phoneError}</p>
-                    )}
+                    <PhoneInput value={phone} onChange={handlePhoneChange} placeholder="Phone number" inputClassName={inputCls(!!phoneError)} />
+                    {phoneError && <p className="mt-1.5 text-[13px] text-error">{phoneError}</p>}
                   </div>
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                    <label htmlFor="pf-city" className={labelCls}>
                       City
                     </label>
                     <CityPicker
+                      id="pf-city"
                       value={city}
                       state={state}
                       country={country}
@@ -999,61 +994,55 @@ export default function AuthModal() {
                         setState(cityState)
                         setCountry(cityCountry)
                       }}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary-blue focus:border-transparent"
+                      className={inputCls(false)}
                     />
                   </div>
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">
-                      What issues are you facing?
+                    <label htmlFor="pf-issues" className={labelCls}>
+                      What do you need help with?
                     </label>
-                    <select
-                      value={issues}
-                      onChange={(e) => setIssues(e.target.value)}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary-blue focus:border-transparent"
-                    >
-                      <option value="">Select an option</option>
-                      {issuesOptions.map((option) => (
-                        <option key={option} value={option}>
-                          {option}
-                        </option>
-                      ))}
-                    </select>
+                    <SelectMenu id="pf-issues" value={issues} onChange={setIssues} placeholder="Select" options={issuesOptions.map((o) => ({ value: o, label: o }))} />
                   </div>
-                  <label className="flex items-start gap-2 text-xs text-gray-600">
-                    <input
-                      type="checkbox"
-                      checked={shareWithDoctors}
-                      onChange={(e) => setShareWithDoctors(e.target.checked)}
-                      className="mt-0.5"
-                    />
+                  <label className="flex min-h-[44px] items-start gap-3 text-[14px] leading-[1.5] text-body">
+                    <input type="checkbox" checked={shareWithDoctors} onChange={(e) => setShareWithDoctors(e.target.checked)} className="mt-1 h-4 w-4 shrink-0" />
                     <span>
-                      <strong>Optional.</strong> Let doctors whose profile I view see my name, phone number and the issue I selected, so they can contact me.
-                      If unticked, doctors see only that a patient viewed their profile. You can change this any time in Settings.
+                      <strong className="text-ink">Optional.</strong> Let doctors whose profile I view see my name, phone number and what I need help with, so they can contact me. If this is off, doctors see only that a patient viewed their profile. You can change this any time in your profile.
                     </span>
                   </label>
                   <button
+                    type="button"
                     onClick={handleCompleteRegistration}
                     disabled={!name || !age || !gender || !phone || !city || isLoading || parseInt(age) < 0 || parseInt(age) > 120 || !isValidE164(phone)}
-                    className="w-full px-4 py-2 bg-primary-blue text-white text-sm font-medium rounded-md hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                    className={primaryBtn}
                   >
-                    {isLoading ? 'Completing...' : 'Complete'}
+                    {isLoading ? 'Saving...' : 'Finish'}
                   </button>
                 </div>
               )}
-            </>
-          )}
+          </>
+        )}
+      </div>
+    </>
+  )
 
-          <div className="mt-6 pt-4 border-t border-gray-100 text-center">
-            <p className="text-xs text-gray-500">
-              Are you a doctor?{' '}
-              <a href="/auth" className="text-primary-blue font-medium hover:underline">
-                Login here
-              </a>
-            </p>
-          </div>
-        </div>
+  // As a page: a plain card on the page. As a dialog: the same content over a dimmed screen, with a way out.
+  if (isPage) {
+    return <div className="w-full max-w-[440px] rounded-card border border-line bg-surface p-6 sm:p-8">{body}</div>
+  }
+
+  return (
+    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-ink/40 p-4" role="dialog" aria-modal="true" aria-label={heading}>
+      <div className="relative max-h-full w-full max-w-md overflow-y-auto rounded-dialog bg-surface p-6 shadow-elev-3 sm:p-8">
+        <button
+          type="button"
+          onClick={closeAuthModal}
+          className="absolute right-2 top-2 flex h-11 w-11 items-center justify-center rounded-control text-muted hover:bg-subtle hover:text-ink"
+          aria-label="Close"
+        >
+          <X className="h-5 w-5" aria-hidden="true" />
+        </button>
+        {body}
       </div>
     </div>
   )
 }
-

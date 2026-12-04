@@ -42,10 +42,10 @@ function CardPreview({ submission }) {
   if (failed) return <p className="text-sm text-accent-red">Could not load the card.</p>
   if (!url) return <p className="text-sm text-gray-500">Loading card...</p>
   return submission.mimeType === 'application/pdf' ? (
-    <iframe src={url} title="RCI card" className="w-full h-96 border border-gray-200 rounded" />
+    <iframe src={url} title="Credential document" className="w-full h-96 border border-gray-200 rounded" />
   ) : (
     <a href={url} target="_blank" rel="noreferrer">
-      <img src={url} alt="RCI card" className="max-h-96 rounded border border-gray-200" />
+      <img src={url} alt="Credential document" className="max-h-96 rounded border border-gray-200" />
     </a>
   )
 }
@@ -80,9 +80,17 @@ function SubmissionCard({ submission, onChanged }) {
           <p className="text-sm text-gray-600">
             {[doctor.contactNumber, doctor.city, doctor.specialty].filter(Boolean).join(' · ') || 'No other details yet'}
           </p>
-          <p className="mt-2 text-sm text-gray-900">
-            Number entered: <span className="font-mono">{submission.registrationNo || 'none'}</span>
-          </p>
+          {submission.kind === 'ASHA_CERT' ? (
+            <p className="mt-2 text-sm text-gray-900">
+              <span className="rounded bg-blue-100 px-2 py-0.5 text-xs font-semibold text-blue-800">ASHA certificate (USA)</span>{' '}
+              Number entered: <span className="font-mono">{doctor.certificationNumber || 'none'}</span>
+              {doctor.certificationType ? ` (${doctor.certificationType === 'CCC_A' ? 'CCC-A' : 'CCC-SLP'})` : ''}
+            </p>
+          ) : (
+            <p className="mt-2 text-sm text-gray-900">
+              Number entered: <span className="font-mono">{submission.registrationNo || 'none'}</span>
+            </p>
+          )}
         </div>
         <div className="text-sm text-gray-500 sm:text-right">
           <p>Uploaded {new Date(submission.createdAt).toLocaleString()}</p>
@@ -186,7 +194,7 @@ export default function AdminDashboardPage() {
       <div className="max-w-3xl mx-auto p-4 sm:p-6 lg:p-8">
         <div className="flex items-center justify-between mb-6">
           <div>
-            <h1 className="text-2xl sm:text-3xl font-bold text-gray-900">RCI card review</h1>
+            <h1 className="text-2xl sm:text-3xl font-bold text-gray-900">Credential review</h1>
             <p className="text-sm text-gray-600">Doctors whose registration was not found and who uploaded their card</p>
           </div>
           <button type="button" onClick={signOut} className="inline-flex items-center px-3 py-2 border border-gray-300 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-50">

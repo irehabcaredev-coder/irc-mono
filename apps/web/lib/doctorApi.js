@@ -1,4 +1,4 @@
-import { apiPost, apiGet, apiDelete, apiPostForm, ApiError } from './apiClient'
+import { apiPost, apiPut, apiPatch, apiGet, apiDelete, apiPostForm, ApiError } from './apiClient'
 
 /**
  * Doctor Onboarding API Functions
@@ -11,11 +11,12 @@ import { apiPost, apiGet, apiDelete, apiPostForm, ApiError } from './apiClient'
  * @param {string} password - Doctor password (must meet requirements)
  * @returns {Promise<{success: boolean, data: {doctorId: string, mockOtp?: string}}>}
  */
-export async function createDoctorAccount(email, password) {
+export async function createDoctorAccount(email, password, consent) {
   try {
     const response = await apiPost('/doctors/onboarding/auth', {
       email: email.trim(),
       password,
+      consent: consent === true,
     })
     return response
   } catch (error) {
@@ -167,6 +168,7 @@ export async function submitPersonalInfo(doctorId, personalInfo) {
  * @param {string} professionalInfo.specialty - Doctor specialty
  * @param {number} professionalInfo.yearsOfExperience - Years of experience (0-50)
  * @param {string} professionalInfo.latestQualification - Latest qualification/degree
+ * @param {string[]} professionalInfo.concerns - What the doctor treats (see lib/concerns.js)
  * @returns {Promise<{success: boolean, data: {doctorId: string, onboardingStep: string}}>}
  */
 export async function submitProfessionalInfo(doctorId, professionalInfo) {
@@ -178,6 +180,11 @@ export async function submitProfessionalInfo(doctorId, professionalInfo) {
         specialty: professionalInfo.specialty.trim(),
         yearsOfExperience: professionalInfo.yearsOfExperience,
         latestQualification: professionalInfo.latestQualification.trim(),
+        concerns: professionalInfo.concerns || [],
+        // United States only; the server ignores them for other countries
+        ...(professionalInfo.certificationType ? { certificationType: professionalInfo.certificationType } : {}),
+        ...(professionalInfo.certificationNumber?.trim() ? { certificationNumber: professionalInfo.certificationNumber.trim() } : {}),
+        ...(professionalInfo.stateLicenseNumber?.trim() ? { stateLicenseNumber: professionalInfo.stateLicenseNumber.trim() } : {}),
       },
       { skipAuth: false } // Requires auth token
     )
@@ -211,8 +218,11 @@ export async function submitAvailability(doctorId, availabilityInfo) {
         city: availabilityInfo.city.trim(),
         state: availabilityInfo.state.trim(),
         locality: null,
+        postalCode: availabilityInfo.postalCode?.trim() || null,
+        timezone: availabilityInfo.timezone,
         availableDays: availabilityInfo.availableDays,
         availableTiming: availabilityInfo.availableTiming,
+        consultationFee: availabilityInfo.consultationFee,
       },
       { skipAuth: false } // Requires auth token
     )
@@ -225,37 +235,6 @@ export async function submitAvailability(doctorId, availabilityInfo) {
   }
 }
 
-/**
- * Step 6: Submit payment information
- * @param {string} doctorId - Doctor UUID
- * @param {object} paymentInfo - Payment information object
- * @param {number} paymentInfo.consultationFee - Consultation fee in INR
- * @param {string} paymentInfo.bankAccountNumber - Bank account number
- * @param {string} paymentInfo.bankIfsc - Bank IFSC code
- * @param {string} paymentInfo.bankBeneficiaryName - Bank beneficiary name
- * @returns {Promise<{success: boolean, data: {doctorId: string, onboardingStep: string}}>}
- */
-export async function submitPaymentInfo(doctorId, paymentInfo) {
-  try {
-    const response = await apiPost(
-      '/doctors/onboarding/payment-info',
-      {
-        doctorId,
-        consultationFee: paymentInfo.consultationFee,
-        bankAccountNumber: paymentInfo.bankAccountNumber,
-        bankIfsc: paymentInfo.bankIfsc,
-        bankBeneficiaryName: paymentInfo.bankBeneficiaryName,
-      },
-      { skipAuth: false } // Requires auth token
-    )
-    return response
-  } catch (error) {
-    if (error instanceof ApiError) {
-      throw error
-    }
-    throw new ApiError('Failed to save payment information', 0, 'UNKNOWN_ERROR')
-  }
-}
 
 /**
  * Doctor Login
@@ -321,7 +300,7 @@ export async function fetchDoctorProfile(doctorId, options = {}) {
  * @param {number} options.limit - Items per page (default 10)
  * @returns {Promise<{success: boolean, data: array, count: number}>}
  */
-export async function fetchAllDoctors({ page = 1, limit = 10, search, specialty, lang, saved, sortBy, verified, usePatientToken = false } = {}) {
+export async function fetchAllDoctors({ page = 1, limit = 10, search, specialty, doctorType, lang, saved, sortBy, verified, verifiedOnly, usePatientToken = false } = {}) {
   try {
     const params = new URLSearchParams()
     params.append('page', page)
@@ -329,10 +308,12 @@ export async function fetchAllDoctors({ page = 1, limit = 10, search, specialty,
 
     if (search) params.append('search', search)
     if (specialty) params.append('specialty', specialty)
+    if (doctorType) params.append('type', doctorType)
     if (lang) params.append('lang', lang)
     if (saved) params.append('saved', saved)
     if (sortBy) params.append('sortBy', sortBy)
     if (verified) params.append('verified', 'true')
+    if (verifiedOnly) params.append('verifiedOnly', 'true')
 
     const response = await apiGet(`/doctors?${params.toString()}`, {
       skipAuth: false,
@@ -539,5 +520,190 @@ export async function deleteDoctorAccount() {
       throw error
     }
     throw new ApiError('Failed to delete account', 0, 'UNKNOWN_ERROR')
+  }
+}
+
+/**
+ * Ask a doctor for an appointment. Sending the request shares the patient's name, phone number and the note with
+ * that doctor. Asking again within a day returns { alreadyRequested: true } and sends nothing more.
+ * @param {string} doctorId
+ * @param {string} [note] optional, up to 300 characters
+ * @returns {Promise<{success: boolean, data: {alreadyRequested: boolean, requestedAt: string}}>}
+ */
+export async function requestAppointment(doctorId, note) {
+  try {
+    return await apiPost(`/doctors/${doctorId}/appointment-request`, { note: note?.trim() || undefined }, { skipAuth: false, usePatientToken: true })
+  } catch (error) {
+    if (error instanceof ApiError) {
+      throw error
+    }
+    throw new ApiError('Failed to send your request', 0, 'UNKNOWN_ERROR')
+  }
+}
+
+/**
+ * Save what the doctor treats (the concern ticks). Used for matching patients; never shown publicly.
+ * @param {string[]} concerns
+ */
+export async function updateConcerns(concerns) {
+  try {
+    return await apiPut('/doctors/me/concerns', { concerns }, { skipAuth: false })
+  } catch (error) {
+    if (error instanceof ApiError) {
+      throw error
+    }
+    throw new ApiError('Failed to save what you treat', 0, 'UNKNOWN_ERROR')
+  }
+}
+
+/**
+ * The doctor's dashboard data: what is waiting for them, progress for a period, and profile views.
+ * @param {'week'|'month'|'quarter'|'all'} range
+ */
+export async function fetchDoctorDashboard(range = 'month') {
+  try {
+    // The browser's clock offset, so "this week" and "this month" start at the right hour for the doctor
+    const tz = new Date().getTimezoneOffset() // minutes behind UTC (India: -330)
+    return await apiGet(`/doctors/me/dashboard?range=${range}&tz=${tz}`, { skipAuth: false })
+  } catch (error) {
+    if (error instanceof ApiError) {
+      throw error
+    }
+    throw new ApiError('Failed to load the dashboard', 0, 'UNKNOWN_ERROR')
+  }
+}
+
+/** One doctor's public page, for the link a doctor shares. No sign-in needed. */
+export async function fetchPublicDoctor(doctorId) {
+  try {
+    return await apiGet(`/doctors/public/${doctorId}`, { skipAuth: true })
+  } catch (error) {
+    if (error instanceof ApiError) {
+      throw error
+    }
+    throw new ApiError('Failed to load the doctor', 0, 'UNKNOWN_ERROR')
+  }
+}
+
+/** The doctor's patients: everyone who asked for an appointment or has one, with what is waiting on each. */
+export async function fetchMyPatients() {
+  try {
+    return await apiGet('/doctors/me/patients', { skipAuth: false })
+  } catch (error) {
+    if (error instanceof ApiError) {
+      throw error
+    }
+    throw new ApiError('Failed to load your patients', 0, 'UNKNOWN_ERROR')
+  }
+}
+
+/** One patient's history with this doctor: who they are, their request, and every appointment. */
+export async function fetchMyPatient(patientId) {
+  try {
+    return await apiGet(`/doctors/me/patients/${patientId}`, { skipAuth: false })
+  } catch (error) {
+    if (error instanceof ApiError) {
+      throw error
+    }
+    throw new ApiError('Failed to load the patient', 0, 'UNKNOWN_ERROR')
+  }
+}
+
+/**
+ * Change part of the doctor's own profile. Send only the fields being changed; the server accepts a fixed list
+ * (personal, professional and practice details) and refuses anything else.
+ */
+export async function updateMyProfile(fields) {
+  try {
+    return await apiPatch('/doctors/me/profile', fields, { skipAuth: false })
+  } catch (error) {
+    if (error instanceof ApiError) {
+      throw error
+    }
+    throw new ApiError('Failed to save your profile', 0, 'UNKNOWN_ERROR')
+  }
+}
+
+
+// ---- Registration: country first, and the United States credential ----
+
+/** Step one of registration. The country decides the fields, the credential and the clock that follow. */
+export async function submitCountry(country) {
+  try {
+    return await apiPost('/doctors/onboarding/country', { country }, { skipAuth: false })
+  } catch (error) {
+    if (error instanceof ApiError) throw error
+    throw new ApiError('Failed to save your country', 0, 'UNKNOWN_ERROR')
+  }
+}
+
+/** United States: upload the ASHA certificate (PDF, JPG or PNG, up to 5 MB) for review. */
+export async function uploadCredential(file) {
+  try {
+    const form = new FormData()
+    form.append('card', file) // the server reads the document from the "card" field
+    return await apiPostForm('/doctors/onboarding/credential', form, { skipAuth: false })
+  } catch (error) {
+    if (error instanceof ApiError) throw error
+    throw new ApiError('Failed to upload the certificate', 0, 'UNKNOWN_ERROR')
+  }
+}
+
+/** The doctor's latest certificate upload (never the file): { status: 'PENDING' | 'APPROVED' | 'REJECTED', reviewNote } or null. */
+export async function fetchCredentialStatus() {
+  try {
+    return await apiGet('/doctors/onboarding/credential', { skipAuth: false })
+  } catch (error) {
+    if (error instanceof ApiError) throw error
+    throw new ApiError('Failed to check the certificate', 0, 'UNKNOWN_ERROR')
+  }
+}
+
+// ---- Bank details (profile): optional, and changing them needs the password again ----
+
+export const fetchBank = async () => {
+  try {
+    return await apiGet('/doctors/me/bank', { skipAuth: false })
+  } catch (error) {
+    if (error instanceof ApiError) throw error
+    throw new ApiError('Failed to load bank details', 0, 'UNKNOWN_ERROR')
+  }
+}
+
+/** Google sign-in accounts have no password: they get a code by email instead. */
+export const requestBankCode = async () => {
+  try {
+    return await apiPost('/doctors/me/bank/code', {}, { skipAuth: false })
+  } catch (error) {
+    if (error instanceof ApiError) throw error
+    throw new ApiError('Failed to send the code', 0, 'UNKNOWN_ERROR')
+  }
+}
+
+/** Returns { token } good for a few minutes; send it with the save. */
+export const unlockBank = async ({ password, code }) => {
+  try {
+    return await apiPost('/doctors/me/bank/unlock', { password: password || undefined, code: code || undefined }, { skipAuth: false })
+  } catch (error) {
+    if (error instanceof ApiError) throw error
+    throw new ApiError('Failed to confirm your identity', 0, 'UNKNOWN_ERROR')
+  }
+}
+
+export const saveBank = async (fields, unlockToken) => {
+  try {
+    return await apiPut('/doctors/me/bank', fields, { skipAuth: false, headers: { 'x-bank-unlock': unlockToken } })
+  } catch (error) {
+    if (error instanceof ApiError) throw error
+    throw new ApiError('Failed to save bank details', 0, 'UNKNOWN_ERROR')
+  }
+}
+
+export const removeBank = async (unlockToken) => {
+  try {
+    return await apiDelete('/doctors/me/bank', undefined, { skipAuth: false, headers: { 'x-bank-unlock': unlockToken } })
+  } catch (error) {
+    if (error instanceof ApiError) throw error
+    throw new ApiError('Failed to remove bank details', 0, 'UNKNOWN_ERROR')
   }
 }

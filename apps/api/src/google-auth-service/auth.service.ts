@@ -95,12 +95,16 @@ export const handleGoogleAuth = async (googleId: string, email: string, name: st
                 }
             }
 
+            // A new doctor account needs the privacy notice accepted first, as for patients
+            if (!opts.consent) throw new AppError('Please accept the Privacy Policy to create an account', BAD_REQUEST);
             const newDoctor = await prisma.doctor.create({
                 data: {
                     email,
                     googleId,
                     name,
-                    onboardingStep: OnboardingStep.PERSONAL_INFO_COMPLETE 
+                    onboardingStep: OnboardingStep.PERSONAL_INFO_COMPLETE,
+                    privacyConsentAt: new Date(),
+                    privacyConsentVersion: PRIVACY_POLICY_VERSION
                 } as any
             });
 

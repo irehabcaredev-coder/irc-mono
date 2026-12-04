@@ -1,341 +1,423 @@
 'use client'
 
-import { useState, useMemo } from 'react'
+import { useMemo, useState } from 'react'
+import Link from 'next/link'
 import { useQuery } from '@tanstack/react-query'
 import { useRouter } from 'next/navigation'
-import { ChevronLeft, ChevronRight, Video, MapPin, Calendar, Clock } from 'lucide-react'
+import { Bookmark, Calendar, MessageCircle, Phone, Search, Video } from 'lucide-react'
 import { usePatientStore } from '@/store/usePatientStore'
-import { fetchPatientAppointments } from '@/lib/appointmentApi'
-import { fetchSavedDoctors } from '@/lib/patientApi'
-import Image from 'next/image'
+import { usePatientActivity } from '@/hooks/usePatientActivity'
+import MessageThreadDialog from '@/components/MessageThreadDialog'
+import ChangeRequestDialog from '@/components/patients/ChangeRequestDialog'
+import { fetchUnread } from '@/lib/messageApi'
+import { fetchAllDoctors } from '@/lib/doctorApi'
+import { transformApiDoctorToCard } from '@/lib/dataTransformers'
+import { initials, locationLine, specialtyLabel } from '@/lib/doctorDisplay'
+import { whatsappUrl } from '@/lib/phone'
+import DoctorCard from '@/components/patients/DoctorCard'
+import SelectMenu from '@/components/ui/SelectMenu'
+import CityPicker from '@/components/CityPicker'
 
-// Mock Data for "Your Doctors"
-const consultedDoctors = [
-    {
-        id: '1',
-        name: 'Dr. Sarah Wilson',
-        specialty: 'Audiologist',
-        image: null,
-        lastConsult: '2 days ago'
-    },
-    {
-        id: '2',
-        name: 'Dr. James Carter',
-        specialty: 'Speech Therapist',
-        image: null,
-        lastConsult: '1 month ago'
-    }
+const CONCERN_OPTIONS = [
+  { value: '', label: 'Any concern' },
+  { value: 'AUDIOLOGIST', label: 'Hearing loss or hearing test' },
+  { value: 'SPEECH_THERAPIST', label: 'Speech and communication' },
+  { value: 'CHILD_SPEECH', label: "Child's speech development" },
+  { value: 'ADULT_SPEECH', label: 'Adult speech difficulty' },
 ]
 
-// Mock Data for Appointments - integrated into calendar
-const upcomingAppointments = [
-    {
-        id: 1,
-        doctorName: 'Dr. Sarah Wilson',
-        specialty: 'Audiologist',
-        date: new Date(2024, 3, 22), // April 22, 2024
-        time: '11:00 AM',
-        mode: 'ONLINE',
-        status: 'CONFIRMED',
-    },
-    {
-        id: 2,
-        doctorName: 'Dr. James Carter',
-        specialty: 'Speech Therapist',
-        date: new Date(2024, 3, 25), // April 25, 2024
-        time: '2:00 PM',
-        mode: 'CLINIC',
-        clinicAddress: 'Health Plus Clinic, Indiranagar',
-        status: 'CONFIRMED',
-    }
-]
+// What the patient picked as "What issues are you facing?" when they signed up
+const CONCERN_FROM_SIGNUP = {
+  hearing: 'AUDIOLOGIST',
+  'speech & communication': 'SPEECH_THERAPIST',
+  'child-related': 'CHILD_SPEECH',
+  'adult / age-related': 'ADULT_SPEECH',
+}
 
+const withTitle = (name = '') => (/^(dr|prof)\.?\s/i.test(name.trim()) ? name.trim() : `Dr. ${name.trim()}`)
 
+const timeAgo = (iso) => {
+  const days = Math.floor((Date.now() - new Date(iso).getTime()) / 86400000)
+  if (days <= 0) return 'today'
+  if (days === 1) return 'yesterday'
+  if (days < 14) return `${days} days ago`
+  return `${Math.floor(days / 7)} weeks ago`
+}
+
+const dayAndTime = (iso) => {
+  const d = new Date(iso)
+  return {
+    day: d.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'short' }),
+    time: d.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' }),
+  }
+}
+
+const untilText = (startIso, endIso) => {
+  const now = Date.now()
+  const start = new Date(startIso).getTime()
+  const end = new Date(endIso || startIso).getTime()
+  if (now >= start && now < end) return 'In progress now'
+  const minutes = Math.round((start - now) / 60000)
+  if (minutes < 60) return `Starts in ${minutes} ${minutes === 1 ? 'minute' : 'minutes'}`
+  const hours = Math.round(minutes / 60)
+  if (hours < 24) return `Starts in ${hours} ${hours === 1 ? 'hour' : 'hours'}`
+  const days = Math.round(hours / 24)
+  return `In ${days} ${days === 1 ? 'day' : 'days'}`
+}
+
+const secondaryButton =
+  'inline-flex min-h-[44px] items-center justify-center gap-2 rounded-control border border-line-strong bg-surface px-4 text-[14px] font-semibold text-ink transition-colors hover:bg-subtle'
+const primaryButton =
+  'inline-flex min-h-[44px] items-center justify-center gap-2 rounded-control bg-primary px-5 text-[14px] font-semibold text-white transition-colors hover:bg-primary-hover active:bg-primary-pressed'
+const iconButton = 'flex h-11 w-11 shrink-0 items-center justify-center rounded-control border border-line-strong bg-surface transition-colors'
+
+/**
+ * The patient's home. It shows only what applies to them, in the order they are most likely to want it:
+ * the next appointment, doctors they are waiting to hear from, doctors they saved, then past visits.
+ * A patient with none of those sees one thing: a search for a doctor, pre-filled from their sign-up details.
+ */
 export default function DashboardOverview() {
-    const patientProfile = usePatientStore((state) => state.patientProfile)
-    const userName = patientProfile?.name || 'Patient'
-    const router = useRouter()
+  const router = useRouter()
+  const patientProfile = usePatientStore((state) => state.patientProfile)
+  const patientId = patientProfile?.patientId
+  const setActiveTab = usePatientStore((state) => state.setActiveTab)
+  const openProfileDrawer = usePatientStore((state) => state.openProfileDrawer)
+  const openRequestDialog = usePatientStore((state) => state.openRequestDialog)
+  const setSelectedConcern = usePatientStore((state) => state.setSelectedConcern)
+  const setSelectedCity = usePatientStore((state) => state.setSelectedCity)
 
-    const [currentDate, setCurrentDate] = useState(new Date())
+  const { loading, profile, stage, appointments, requests, saved: savedRaw } = usePatientActivity()
+  // The doctor whose notes are open, and which doctors have replied since the patient last looked
+  const [thread, setThread] = useState(null)
+  const [changeFor, setChangeFor] = useState(null)
+  const { data: unread = [] } = useQuery({
+    queryKey: ['unreadNotes', 'patient'],
+    queryFn: () => fetchUnread({ asPatient: true }),
+    select: (r) => r?.data || [],
+    refetchInterval: 60000,
+  })
+  const hasReply = (doctorId) => unread.some((u) => u.otherId === doctorId)
+  const firstName = (profile?.name || patientProfile?.name || '').trim().split(/\s+/)[0]
 
-    // Fetch appointments
-    const { data: appointmentsResponse, isLoading: isAptsLoading } = useQuery({
-        queryKey: ['patientAppointments'],
-        queryFn: () => fetchPatientAppointments(1, 100), // Fetch up to 100 appointments
-        select: (data) => data?.data || [],
-        refetchInterval: 30000,
-    })
-
-    // Fetch saved doctors
-    const { data: savedDoctorsResponse, isLoading: isSavedLoading } = useQuery({
-        queryKey: ['savedDoctors', patientProfile?.patientId],
-        queryFn: () => fetchSavedDoctors(patientProfile?.patientId),
-        enabled: !!patientProfile?.patientId,
-        select: (data) => data?.data || [],
-    })
-
-    const isLoading = isAptsLoading || isSavedLoading
-
-    // Transform appointments for calendar and list
-    const appointments = useMemo(() => (appointmentsResponse || []).map(apt => ({
-        id: apt.id,
-        doctorName: apt.doctor?.name || 'Unknown Doctor',
-        specialty: apt.doctor?.specialty || 'General',
-        date: new Date(apt.scheduledAt),
-        scheduledEnd: apt.scheduledEnd ? new Date(apt.scheduledEnd) : null,
-        time: new Date(apt.scheduledAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-        mode: 'ONLINE', // All app-scheduled meetings are video calls
-        status: apt.status,
-    })), [appointmentsResponse])
-
-    // Filter upcoming/ongoing appointments (not yet ended)
-    const upcomingAppointments = useMemo(() => appointments.filter(apt => {
-        const endTime = apt.scheduledEnd || apt.date
-        return endTime >= new Date()
-    }).sort((a, b) => a.date - b.date), [appointments])
-
-    // Saved doctors for display
-    const savedDoctors = useMemo(() => {
-        return (savedDoctorsResponse || []).map(doc => ({
-            id: doc.id,
-            name: doc.name,
-            specialty: doc.specialty,
-            image: doc.profileImage,
-            experience: doc.experienceYears
-        })).slice(0, 4);
-    }, [savedDoctorsResponse])
-
-
-    const daysInMonth = (date) => new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate()
-    const firstDayOfMonth = (date) => new Date(date.getFullYear(), date.getMonth(), 1).getDay()
-
-    const prevMonth = () => {
-        setCurrentDate(new Date(currentDate.getFullYear(), currentDate.getMonth() - 1, 1))
+  const { upcoming, past } = useMemo(() => {
+    const now = Date.now()
+    const live = appointments.filter((a) => a.status !== 'CANCELLED')
+    const end = (a) => new Date(a.scheduledEnd || a.scheduledAt).getTime()
+    return {
+      upcoming: live.filter((a) => end(a) > now).sort((a, b) => new Date(a.scheduledAt) - new Date(b.scheduledAt)),
+      past: live.filter((a) => end(a) <= now).sort((a, b) => new Date(b.scheduledAt) - new Date(a.scheduledAt)),
     }
+  }, [appointments])
 
-    const nextMonth = () => {
-        setCurrentDate(new Date(currentDate.getFullYear(), currentDate.getMonth() + 1, 1))
-    }
+  // A request is answered once that doctor has scheduled an appointment after it
+  const waiting = useMemo(
+    () => requests.filter((r) => !appointments.some((a) => a.doctorId === r.doctor?.id && new Date(a.createdAt) >= new Date(r.requestedAt))),
+    [requests, appointments],
+  )
+  const saved = useMemo(() => savedRaw.map(transformApiDoctorToCard).filter(Boolean), [savedRaw])
 
-    const renderCalendar = () => {
-        const totalDays = daysInMonth(currentDate)
-        const startDay = firstDayOfMonth(currentDate)
-        const days = []
+  // NEW patients have never had an appointment: the page is the search. ACTIVE patients get the full dashboard.
+  const isNew = stage !== 'ACTIVE'
+  const hasActivity = !isNew && upcoming.length + waiting.length + saved.length + past.length > 0
 
-        // Empty cells for days before start of month
-        for (let i = 0; i < startDay; i++) {
-            days.push(<div key={`empty-${i}`} className="h-24 bg-gray-50/30 border border-gray-100 rounded-lg"></div>)
-        }
-
-        // Days of the month
-        for (let i = 1; i <= totalDays; i++) {
-            const currentDayDate = new Date(currentDate.getFullYear(), currentDate.getMonth(), i)
-            const appointmentsForDay = upcomingAppointments.filter(apt =>
-                apt.date.getDate() === i &&
-                apt.date.getMonth() === currentDate.getMonth() &&
-                apt.date.getFullYear() === currentDate.getFullYear()
-            )
-
-            days.push(
-                <div key={i} className={`h-24 border border-gray-100 rounded-lg p-2 relative ${appointmentsForDay.length > 0 ? 'bg-blue-50/30' : 'bg-white'}`}>
-                    <span className={`text-sm font-medium ${new Date().toDateString() === currentDayDate.toDateString()
-                        ? 'bg-primary-blue text-white w-6 h-6 flex items-center justify-center rounded-full'
-                        : 'text-gray-700'
-                        }`}>{i}</span>
-
-                    {appointmentsForDay.map(apt => (
-                        <div
-                            key={apt.id}
-                            onClick={() => router.push(`/meeting/${apt.id}`)}
-                            className="mt-1 p-1 bg-white border border-blue-100 rounded text-[10px] shadow-sm truncate border-l-2 border-l-primary-blue cursor-pointer hover:bg-blue-50 transition-colors"
-                            title={`${apt.time} - ${apt.doctorName} (click to join)`}
-                        >
-                            {apt.time} - {apt.doctorName}
-                        </div>
-                    ))}
-                </div>
-            )
-        }
-        return days
-    }
-
-    if (isLoading) {
-        return (
-            <div className="p-4 sm:p-6 max-w-7xl mx-auto space-y-8 flex items-center justify-center min-h-[50vh]">
-                <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-primary-blue"></div>
-            </div>
-        )
-    }
-
-    return (
-        <div className="p-4 sm:p-6 max-w-7xl mx-auto space-y-10 animate-in fade-in duration-700">
-            {/* Header with Background Gradient */}
-            <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-primary-blue to-blue-600 p-8 sm:p-12 text-white shadow-xl shadow-blue-200/50">
-                <div className="absolute top-0 right-0 -transtion-y-1/2 translate-x-1/2 w-64 h-64 bg-white/10 rounded-full blur-3xl"></div>
-                <div className="absolute bottom-0 left-0 transtion-y-1/2 -translate-x-1/2 w-48 h-48 bg-blue-400/20 rounded-full blur-2xl"></div>
-
-                <div className="relative z-10">
-                    <h1 className="text-3xl sm:text-4xl font-bold tracking-tight">
-                        Welcome back, {userName}
-                    </h1>
-                    <p className="text-blue-100 mt-2 text-lg font-medium opacity-90">
-                        {upcomingAppointments.length > 0
-                            ? `You have ${upcomingAppointments.length} upcoming appointments. Keep it up!`
-                            : "Your health journey is looking good today."}
-                    </p>
-
-                    <div className="mt-8 flex flex-wrap gap-4">
-                        <button
-                            onClick={() => usePatientStore.getState().setActiveTab('FIND_SPECIALIST')}
-                            className="bg-white text-primary-blue px-6 py-2.5 rounded-full font-semibold hover:bg-blue-50 transition-all shadow-lg hover:shadow-xl active:scale-95 flex items-center gap-2"
-                        >
-                            <Calendar className="w-4 h-4" />
-                            Book Appointment
-                        </button>
-                        <button
-                            onClick={() => usePatientStore.getState().setActiveTab('CHAT_AI')}
-                            className="bg-blue-500/30 backdrop-blur-md border border-white/30 text-white px-6 py-2.5 rounded-full font-semibold hover:bg-blue-500/40 transition-all active:scale-95 flex items-center gap-2"
-                        >
-                            <Video className="w-4 h-4" />
-                            AI Health Chat
-                        </button>
+  const waitingSection =
+    waiting.length > 0 ? (
+            <section aria-labelledby="waiting-title">
+              <h2 id="waiting-title" className="text-[20px] font-semibold text-ink">
+                Waiting for a reply
+              </h2>
+              <ul className="mt-3 divide-y divide-line rounded-card border border-line bg-surface">
+                {waiting.map((r) => (
+                  <li key={r.id} className="flex flex-wrap items-center gap-x-4 gap-y-3 p-4 sm:px-5">
+                    <Avatar name={r.doctor.name} />
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-[16px] font-semibold text-ink">{withTitle(r.doctor.name || '')}</p>
+                      <p className="text-[14px] text-body">Asked {timeAgo(r.requestedAt)}</p>
                     </div>
-                </div>
-            </div>
-
-            {/* Saved Doctors Section */}
-            <section>
-                <h2 className="text-lg font-semibold text-gray-900 mb-4 flex items-center gap-2">
-                    Saved Doctors
-                    <span className="text-xs font-normal text-gray-500 bg-gray-100 px-2 py-0.5 rounded-full">{savedDoctors.length} Saved</span>
-                </h2>
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                    {savedDoctors.length > 0 ? savedDoctors.map((doctor) => (
-                        <div
-                            key={doctor.id}
-                            onClick={() => usePatientStore.getState().openProfileDrawer(doctor.id)}
-                            className="bg-white border border-gray-200 rounded-xl p-4 flex flex-col items-center text-center gap-3 shadow-sm hover:shadow-md transition-all cursor-pointer group border-b-4 border-b-transparent hover:border-b-primary-blue"
-                        >
-                            <div className="w-16 h-16 bg-gradient-to-br from-blue-100 to-blue-50 rounded-full flex items-center justify-center text-primary-blue font-bold text-xl group-hover:scale-110 transition-transform relative overflow-hidden">
-                                {doctor.image ? (
-                                    <Image src={doctor.image} alt={doctor.name} fill className="object-cover" />
-                                ) : (
-                                    <span>{doctor.name.startsWith('Dr. ') ? doctor.name.charAt(4) : doctor.name.charAt(0)}</span>
-                                )}
-                            </div>
-                            <div>
-                                <h3 className="font-semibold text-gray-900 group-hover:text-primary-blue transition-colors text-sm">{doctor.name}</h3>
-                                <p className="text-[10px] text-gray-500 uppercase tracking-wider">{doctor.specialty}</p>
-                                {doctor.experience && (
-                                    <p className="text-[10px] text-gray-400 mt-1">{doctor.experience} yrs experience</p>
-                                )}
-                            </div>
-                        </div>
-                    )) : (
-                        <div className="col-span-full sm:col-span-2 lg:col-span-3 text-center py-8 bg-gray-50 rounded-xl border border-dashed border-gray-200">
-                            <p className="text-gray-500 text-sm">You haven't saved any doctors yet.</p>
-                        </div>
-                    )}
-                    <div
-                        onClick={() => usePatientStore.getState().setActiveTab('FIND_SPECIALIST')}
-                        className="bg-primary-blue/5 border-2 border-dashed border-primary-blue/20 rounded-xl p-4 flex flex-col items-center justify-center gap-2 text-primary-blue hover:bg-primary-blue/10 transition-colors cursor-pointer min-h-[140px]"
-                    >
-                        <div className="w-10 h-10 rounded-full bg-white flex items-center justify-center shadow-sm">
-                            <span className="text-xl">+</span>
-                        </div>
-                        <span className="text-xs font-semibold">Find Doctors</span>
+                    <div className="flex w-full items-center gap-2 sm:w-auto">
+                      <a href={`tel:${r.doctor.contactNumber}`} className={`${iconButton} text-primary hover:border-primary hover:bg-primary-light`} aria-label={`Call ${r.doctor.name}`} title="Call">
+                        <Phone className="h-5 w-5" aria-hidden="true" />
+                      </a>
+                      <a
+                        href={whatsappUrl(r.doctor.whatsappNumber || r.doctor.contactNumber)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className={`${iconButton} text-success hover:border-success hover:bg-success-light`}
+                        aria-label={`Message ${r.doctor.name} on WhatsApp`}
+                        title="WhatsApp"
+                      >
+                        <MessageCircle className="h-5 w-5" aria-hidden="true" />
+                      </a>
+                      <button type="button" onClick={() => setThread({ id: r.doctor.id, name: withTitle(r.doctor.name || '') })} className={secondaryButton}>
+                        {hasReply(r.doctor.id) ? 'New reply' : 'Send a note'}
+                      </button>
+                      <button type="button" onClick={() => openProfileDrawer(r.doctor.id)} className={secondaryButton}>
+                        View profile
+                      </button>
                     </div>
-                </div>
+                  </li>
+                ))}
+              </ul>
             </section>
+          
+    ) : null
 
-            {/* Upcoming Appointments Calendar */}
-            <section>
-                <div className="flex items-center justify-between mb-4">
-                    <h2 className="text-lg font-semibold text-gray-900">Upcoming Appointments</h2>
-                    <div className="flex items-center gap-2 bg-white rounded-lg border border-gray-200 p-1">
-                        <button onClick={prevMonth} className="p-1 hover:bg-gray-100 rounded-md text-gray-600">
-                            <ChevronLeft className="w-5 h-5" />
-                        </button>
-                        <span className="text-sm font-medium w-32 text-center">
-                            {currentDate.toLocaleString('default', { month: 'long', year: 'numeric' })}
-                        </span>
-                        <button onClick={nextMonth} className="p-1 hover:bg-gray-100 rounded-md text-gray-600">
-                            <ChevronRight className="w-5 h-5" />
-                        </button>
-                    </div>
-                </div>
+  const findDoctors = (concern = '', city = '') => {
+    setSelectedConcern(concern)
+    setSelectedCity(city)
+    setActiveTab('FIND_SPECIALIST')
+  }
 
-                <div className="bg-white border border-gray-100 rounded-3xl shadow-xl shadow-gray-100/50 overflow-hidden transition-all hover:shadow-2xl hover:shadow-gray-200/50 group">
-                    {/* Day Headers */}
-                    <div className="grid grid-cols-7 bg-gray-50/50 backdrop-blur-sm border-b border-gray-100">
-                        {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(day => (
-                            <div key={day} className="py-4 text-center text-xs font-bold text-gray-400 uppercase tracking-widest">
-                                {day}
-                            </div>
-                        ))}
-                    </div>
+  return (
+    <div className="mx-auto max-w-[920px] px-4 pb-16 pt-8 sm:px-6 lg:px-8">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-[28px] font-bold leading-[1.2] text-ink sm:text-[32px]">{firstName ? `Hello, ${firstName}` : 'Hello'}</h1>
+        {!loading && hasActivity && (
+          <button type="button" onClick={() => findDoctors()} className={primaryButton}>
+            <Search className="h-4 w-4" aria-hidden="true" />
+            Find a doctor
+          </button>
+        )}
+      </div>
 
-                    {/* Calendar Grid */}
-                    <div className="grid grid-cols-7 gap-px bg-gray-100 p-px">
-                        {renderCalendar()}
-                    </div>
-                </div>
-
-                {/* List View for Mobile / Quick Access */}
-                <div className="mt-6 space-y-3">
-                    <h3 className="text-sm font-medium text-gray-900">Next Up</h3>
-                    {upcomingAppointments.length > 0 ? upcomingAppointments.map(apt => {
-                        const isOngoing = apt.date <= new Date()
-                        return (
-                        <div key={apt.id} className="bg-white border border-gray-200 rounded-lg p-4 flex items-start gap-4 shadow-sm">
-                            <div className="bg-blue-50 text-primary-blue p-3 rounded-lg flex flex-col items-center justify-center min-w-[60px]">
-                                <span className="text-xs font-bold uppercase">{apt.date.toLocaleString('default', { month: 'short' })}</span>
-                                <span className="text-xl font-bold">{apt.date.getDate()}</span>
-                            </div>
-                            <div className="flex-1">
-                                <div className="flex justify-between items-start">
-                                    <div>
-                                        <h4 className="font-semibold text-gray-900">{apt.doctorName}</h4>
-                                        <p className="text-xs text-gray-500">{apt.specialty}</p>
-                                    </div>
-                                    {isOngoing ? (
-                                        <span className="px-2 py-1 text-[10px] font-medium rounded-full bg-green-100 text-green-700 animate-pulse">
-                                            Live
-                                        </span>
-                                    ) : (
-                                        <span className={`px-2 py-1 text-[10px] font-medium rounded-full ${apt.status === 'CONFIRMED' ? 'bg-green-100 text-green-700' : 'bg-yellow-100 text-yellow-700'}`}>
-                                            {apt.status}
-                                        </span>
-                                    )}
-                                </div>
-                                <div className="mt-2 flex items-center gap-4 text-xs text-gray-600">
-                                    <div className="flex items-center gap-1">
-                                        <Clock className="w-3.5 h-3.5" />
-                                        {apt.time}
-                                    </div>
-                                    <div className="flex items-center gap-1">
-                                        <Video className="w-3.5 h-3.5" />
-                                        Video Call
-                                    </div>
-                                </div>
-                                <button
-                                    onClick={() => router.push(`/meeting/${apt.id}`)}
-                                    className={`mt-3 w-full flex items-center justify-center gap-2 py-2 rounded-lg text-xs font-semibold transition-colors ${isOngoing
-                                        ? 'bg-green-500 hover:bg-green-600 text-white'
-                                        : 'bg-primary-blue hover:bg-blue-700 text-white'
-                                    }`}
-                                >
-                                    <Video className="w-3.5 h-3.5" />
-                                    {isOngoing ? 'Join Now' : 'Join Call'}
-                                </button>
-                            </div>
-                        </div>
-                        )
-                    }) : (
-                        <p className="text-gray-500 text-sm">No upcoming appointments.</p>
-                    )}
-                </div>
-            </section>
+      {loading ? (
+        <div className="mt-8 space-y-4" aria-busy="true" aria-label="Loading">
+          <div className="h-[170px] animate-pulse rounded-card border border-line bg-subtle" />
+          <div className="h-[120px] animate-pulse rounded-card border border-line bg-subtle" />
         </div>
-    )
+      ) : isNew || !hasActivity ? (
+        <>
+          {waitingSection && <div className="mt-8">{waitingSection}</div>}
+          <FindFirstDoctor profile={profile} onSearch={findDoctors} />
+        </>
+      ) : (
+        <div className="mt-8 space-y-10">
+          {upcoming.length > 0 && <NextAppointment appointment={upcoming[0]} others={upcoming.slice(1)} onJoin={(id) => router.push(`/meeting/${id}`)} onNote={(doctorId, name, tab) => setThread({ id: doctorId, name, tab })} hasReply={hasReply} onChange={setChangeFor} />}
+
+          {waitingSection}
+
+          {saved.length > 0 && (
+            <section aria-labelledby="saved-title">
+              <div className="flex items-center justify-between gap-4">
+                <h2 id="saved-title" className="text-[20px] font-semibold text-ink">
+                  Saved doctors
+                </h2>
+                <Link href="/patients/saved" className="inline-flex min-h-[44px] items-center rounded-control px-2 text-[14px] font-semibold text-primary hover:text-primary-hover">
+                  See all
+                </Link>
+              </div>
+              <ul className="mt-1 divide-y divide-line rounded-card border border-line bg-surface">
+                {saved.slice(0, 3).map((d) => (
+                  <li key={d.id} className="flex flex-wrap items-center gap-x-4 gap-y-3 p-4 sm:px-5">
+                    <Avatar name={d.name} />
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-[16px] font-semibold text-ink">{d.name}</p>
+                      <p className="truncate text-[14px] text-body">{[specialtyLabel(d.specialty), locationLine(d)].filter(Boolean).join(' · ')}</p>
+                    </div>
+                    <div className="flex w-full items-center gap-2 sm:w-auto">
+                      <button type="button" onClick={() => openProfileDrawer(d.id)} className={secondaryButton}>
+                        View profile
+                      </button>
+                      <button type="button" onClick={() => openRequestDialog(d.id)} className="inline-flex min-h-[44px] items-center justify-center rounded-control border border-primary bg-surface px-4 text-[14px] font-semibold text-primary transition-colors hover:bg-primary-light">
+                        Request appointment
+                      </button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
+          {past.length > 0 && (
+            <section aria-labelledby="past-title">
+              <div className="flex items-center justify-between gap-4">
+                <h2 id="past-title" className="text-[20px] font-semibold text-ink">
+                  Past appointments
+                </h2>
+                <button type="button" onClick={() => setActiveTab('APPOINTMENTS')} className="min-h-[44px] rounded-control px-2 text-[14px] font-semibold text-primary hover:text-primary-hover">
+                  See all
+                </button>
+              </div>
+              <ul className="mt-1 divide-y divide-line rounded-card border border-line bg-surface">
+                {past.slice(0, 3).map((a) => {
+                  const { day, time } = dayAndTime(a.scheduledAt)
+                  return (
+                    <li key={a.id} className="flex flex-wrap items-center justify-between gap-2 p-4 sm:px-5">
+                      <div>
+                        <p className="text-[15px] font-semibold text-ink">{withTitle(a.doctor?.name || 'your doctor')}</p>
+                        <p className="text-[14px] text-body tabular">
+                          {day}, {time}
+                        </p>
+                      </div>
+                      <span className="rounded-sm bg-subtle px-2 py-0.5 text-[12px] font-semibold text-body">Completed</span>
+                    </li>
+                  )
+                })}
+              </ul>
+            </section>
+          )}
+        </div>
+      )}
+      {changeFor && <ChangeRequestDialog appointment={changeFor} doctorName={withTitle(changeFor.doctor?.name || 'your doctor')} onClose={() => setChangeFor(null)} />}
+      {thread && <MessageThreadDialog otherId={thread.id} otherName={thread.name} initialTab={thread.tab} asPatient onClose={() => setThread(null)} />}
+    </div>
+  )
+}
+
+function Avatar({ name }) {
+  return (
+    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-primary-light font-heading text-[15px] font-semibold text-primary" aria-hidden="true">
+      {initials(name)}
+    </span>
+  )
+}
+
+/** The next appointment, with the one thing to do about it. */
+function NextAppointment({ appointment, others, onJoin, onNote, hasReply, onChange }) {
+  const { day, time } = dayAndTime(appointment.scheduledAt)
+  const minutesToStart = (new Date(appointment.scheduledAt).getTime() - Date.now()) / 60000
+  const canJoinNow = minutesToStart <= 10 // the meeting page opens 10 minutes before the start
+
+  return (
+    <section aria-labelledby="next-title" className="rounded-card border border-line bg-surface p-5 sm:p-6">
+      <p className="text-[13px] font-medium text-muted">Your next appointment</p>
+      <h2 id="next-title" className="mt-1 text-[24px] font-bold leading-[1.25] text-ink tabular">
+        {day}, {time}
+      </h2>
+      <p className="mt-1 text-[15px] text-body">
+        with {withTitle(appointment.doctor?.name || 'your doctor')}
+        {appointment.meetingName ? ` · ${appointment.meetingName}` : ''}
+      </p>
+      <p className="mt-3 text-[14px] font-semibold text-success-text">{untilText(appointment.scheduledAt, appointment.scheduledEnd)}</p>
+      {appointment.changeRequestType && (
+        <p className="mt-3 rounded-control bg-warning-light px-3 py-2 text-[14px] text-warning-text" role="status">
+          {appointment.changeRequestType === 'CANCEL' ? 'You asked to cancel this appointment.' : 'You asked to reschedule this appointment.'} Waiting for the doctor to confirm.
+        </p>
+      )}
+
+      <div className="mt-5 flex flex-wrap items-center gap-3">
+        <button type="button" onClick={() => onJoin(appointment.id)} className={canJoinNow ? primaryButton : secondaryButton}>
+          <Video className="h-4 w-4" aria-hidden="true" />
+          Join video call
+        </button>
+        <button type="button" onClick={() => onNote(appointment.doctorId, withTitle(appointment.doctor?.name || 'your doctor'))} className={secondaryButton}>
+          {hasReply(appointment.doctorId) ? 'New reply' : 'Send a note'}
+        </button>
+        <button type="button" onClick={() => onNote(appointment.doctorId, withTitle(appointment.doctor?.name || 'your doctor'), 'files')} className={secondaryButton}>
+          Upload reports
+        </button>
+        {!appointment.changeRequestType && new Date(appointment.scheduledAt).getTime() > Date.now() && (
+          <button type="button" onClick={() => onChange(appointment)} className="min-h-[44px] rounded-control px-3 text-[14px] font-semibold text-primary hover:text-primary-hover">
+            Request a change
+          </button>
+        )}
+        {!canJoinNow && <span className="w-full text-[13px] text-muted">You can join 10 minutes before it starts.</span>}
+      </div>
+
+      {others.length > 0 && (
+        <p className="mt-5 border-t border-line pt-4 text-[14px] text-body">
+          Also coming up:{' '}
+          {others.slice(0, 2).map((a, i) => {
+            const t = dayAndTime(a.scheduledAt)
+            return (
+              <span key={a.id} className="tabular">
+                {i > 0 ? '; ' : ''}
+                {t.day}, {t.time}
+              </span>
+            )
+          })}
+          {others.length > 2 ? ` and ${others.length - 2} more` : ''}
+        </p>
+      )}
+    </section>
+  )
+}
+
+/** A patient with no doctors yet: the whole page is the search, already filled in from what they told us at sign-up. */
+function FindFirstDoctor({ profile, onSearch }) {
+  const signupIssue = (profile?.issues?.[0] || '').toLowerCase()
+  const startConcern = CONCERN_FROM_SIGNUP[signupIssue] || ''
+  const startCity = profile?.city || ''
+
+  // The form reads its starting values from the profile once it has loaded
+  return <SearchPanel key={`${startConcern}|${startCity}`} startConcern={startConcern} startCity={startCity} onSearch={onSearch} />
+}
+
+function SearchPanel({ startConcern, startCity, onSearch }) {
+  const [concern, setConcern] = useStateValue(startConcern)
+  const [city, setCity] = useStateValue(startCity)
+
+  const { data: suggestions = [], isLoading } = useQuery({
+    queryKey: ['dashboardSuggestions', startConcern, startCity],
+    queryFn: async () => {
+      const ask = (searchCity) =>
+        fetchAllDoctors({ page: 1, limit: 3, specialty: startConcern || undefined, search: searchCity || undefined, usePatientToken: true })
+      let response = await ask(startCity)
+      // Nobody in their city: show doctors from anywhere instead of nothing
+      if (startCity && !(response?.data || []).length) response = await ask('')
+      return (response?.data || []).map(transformApiDoctorToCard).filter(Boolean)
+    },
+  })
+
+  return (
+    <div className="mt-8">
+      <section aria-labelledby="find-title" className="rounded-card border border-line bg-surface p-5 sm:p-6">
+        <h2 id="find-title" className="text-[22px] font-bold leading-[1.25] text-ink">
+          Find a doctor
+        </h2>
+        <p className="mt-1 text-[15px] text-body">Choose what you need help with and where you are.</p>
+
+        <form
+          onSubmit={(e) => {
+            e.preventDefault()
+            onSearch(concern, city)
+          }}
+          className="mt-5 grid gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end"
+        >
+          <div>
+            <label htmlFor="dash-concern" className="mb-1.5 block text-[13px] font-medium text-ink">
+              Concern
+            </label>
+            <SelectMenu id="dash-concern" value={concern} onChange={setConcern} options={CONCERN_OPTIONS} />
+          </div>
+          <div>
+            <label htmlFor="dash-city" className="mb-1.5 block text-[13px] font-medium text-ink">
+              City
+            </label>
+            <CityPicker
+              id="dash-city"
+              value={city}
+              allowAdd={false}
+              onSelect={({ name }) => setCity(name)}
+              onClear={() => setCity('')}
+              placeholder="Any city"
+              className="w-full min-h-[48px] rounded-control border border-line-input bg-surface px-3 text-[16px] text-ink hover:border-muted focus-visible:border-primary"
+            />
+          </div>
+          <button type="submit" className="min-h-[48px] rounded-control bg-primary px-8 text-[14px] font-semibold text-white transition-colors hover:bg-primary-hover active:bg-primary-pressed">
+            Search
+          </button>
+        </form>
+      </section>
+
+      {(isLoading || suggestions.length > 0) && (
+        <section aria-labelledby="suggested-title" className="mt-10">
+          <h2 id="suggested-title" className="text-[20px] font-semibold text-ink">
+            Doctors you may want to see
+          </h2>
+          <div className="mt-4 space-y-4">
+            {isLoading
+              ? [1, 2].map((i) => <div key={i} className="h-[200px] animate-pulse rounded-card border border-line bg-subtle" />)
+              : suggestions.map((d) => <DoctorCard key={d.id} doctor={d} />)}
+          </div>
+        </section>
+      )}
+    </div>
+  )
+}
+
+// Tiny helper: state seeded from a prop
+function useStateValue(initial) {
+  const [value, setValue] = useState(initial)
+  return [value, setValue]
 }

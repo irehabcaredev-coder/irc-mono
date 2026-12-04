@@ -1,9 +1,10 @@
 
 import prisma from '../config/prisma';
 import { AppError } from '../utils/AppError';
-import { NOT_FOUND, INTERNAL_SERVER_ERROR } from '../utils/httpStatusCodes';
+import { BAD_REQUEST, NOT_FOUND, INTERNAL_SERVER_ERROR } from '../utils/httpStatusCodes';
 import * as emailService from '../email-service/email.service';
 import * as aiService from '../ai-service/ai.service';
+import { withDoctorTitle } from '../utils/names';
 
 const escapeHtml = (v: string) => v.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
@@ -73,6 +74,61 @@ export const registerProfileView = async (doctorId: string, patientId: string) =
     }
 };
 
+const REQUEST_REPEAT_MS = 24 * 60 * 60 * 1000
+
+/**
+ * A patient asks a doctor for an appointment. This is the patient's explicit choice to share their name, phone
+ * number and note with this doctor. The doctor is told by email (no patient details in the email) and sees the
+ * request, with those details, in their leads. Asking again within a day does not send a second email.
+ */
+export const requestAppointment = async (doctorId: string, patientId: string, note?: string) => {
+    const [doctor, patient] = await Promise.all([
+        prisma.doctor.findUnique({ where: { id: doctorId }, select: { id: true, name: true, email: true, onboardingStep: true, deletedAt: true } }),
+        prisma.patient.findUnique({ where: { id: patientId }, select: { id: true, name: true, email: true, phone: true, deletedAt: true } }),
+    ]);
+    if (!doctor || doctor.deletedAt || doctor.onboardingStep !== 'COMPLETE') throw new AppError('Doctor not found', NOT_FOUND);
+    if (!patient || patient.deletedAt) throw new AppError('Patient not found', NOT_FOUND);
+    // The doctor needs a way to reach the patient
+    if (!patient.name || !patient.phone) {
+        throw new AppError('Add your name and phone number to your account first, so the doctor can contact you.', BAD_REQUEST);
+    }
+
+    const cleanNote = note?.trim().slice(0, 300) || null;
+    const existing = await prisma.lead.findUnique({ where: { doctorId_patientId: { doctorId, patientId } } });
+    const now = new Date();
+    const alreadyRequested = !!existing?.requestedAt && now.getTime() - existing.requestedAt.getTime() < REQUEST_REPEAT_MS;
+
+    if (alreadyRequested) return { alreadyRequested: true, requestedAt: existing!.requestedAt };
+
+    await prisma.lead.upsert({
+        where: { doctorId_patientId: { doctorId, patientId } },
+        create: { doctorId, patientId, viewedAt: now, requestedAt: now, requestNote: cleanNote },
+        update: { viewedAt: now, requestedAt: now, requestNote: cleanNote },
+    });
+
+    const dashboard = `${escapeHtml(process.env.FRONTEND_URL || '#')}/dashboard/leads`;
+    void emailService.sendEmail(
+        doctor.email,
+        'A patient asked for an appointment',
+        `<div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+            <p>Hello ${escapeHtml(withDoctorTitle(doctor.name))},</p>
+            <p>A patient has asked for an appointment with you on iRehabCare. Sign in to see who they are and how to reach them.</p>
+            <p><a href="${dashboard}" style="background:#285AE8;color:#fff;padding:10px 20px;text-decoration:none;border-radius:8px;font-weight:bold;">View the request</a></p>
+        </div>`,
+    ).catch(() => undefined);
+    void emailService.sendEmail(
+        patient.email,
+        'Your appointment request was sent',
+        `<div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+            <p>Hello ${escapeHtml(patient.name)},</p>
+            <p>We have sent your appointment request to ${escapeHtml(withDoctorTitle(doctor.name))}. They can see your name and phone number and will contact you.</p>
+            <p>If you do not hear back, you can also call or message them on WhatsApp from their profile.</p>
+        </div>`,
+    ).catch(() => undefined);
+
+    return { alreadyRequested: false, requestedAt: now };
+};
+
 export const getLeadsForDoctor = async (doctorId: string, page: number = 1, limit: number = 10) => {
     try {
         const skip = (page - 1) * limit;
@@ -91,7 +147,8 @@ export const getLeadsForDoctor = async (doctorId: string, page: number = 1, limi
         // Name, phone and health concerns are shown only when the patient explicitly agreed to share them
         const data = leads.map((lead) => {
             const { shareContactWithDoctors, ...patient } = lead.patient;
-            const shared = shareContactWithDoctors === true;
+            // Details are shared when the patient asked this doctor for an appointment, or opted in generally
+            const shared = !!lead.requestedAt || shareContactWithDoctors === true;
             return {
                 ...lead,
                 patient: shared

@@ -6,6 +6,9 @@ import Sidebar from '@/components/patients/Sidebar'
 import DoctorCard from '@/components/patients/DoctorCard'
 import AuthModal from '@/components/patients/AuthModal'
 import DoctorProfile from '@/components/patients/DoctorProfile'
+import RequestAppointmentDialog from '@/components/patients/RequestAppointmentDialog'
+import { useRouter } from 'next/navigation'
+import { usePatientActivity } from '@/hooks/usePatientActivity'
 import { usePatientStore } from '@/store/usePatientStore'
 import { fetchSavedDoctors } from '@/lib/patientApi'
 import { fetchAllDoctors } from '@/lib/doctorApi'
@@ -15,6 +18,9 @@ export default function SavedDoctorsPage() {
   const { isAuthed, patientProfile } = usePatientStore()
   const viewedDoctors = usePatientStore((state) => state.viewedDoctors)
   const patientId = patientProfile?.patientId
+  const router = useRouter()
+  const setActiveTab = usePatientStore((state) => state.setActiveTab)
+  const { stage } = usePatientActivity()
 
   // Fetch saved doctors from API (only if patient is authenticated)
   const { data: savedDoctorsResponse, isLoading: isLoadingSaved } = useQuery({
@@ -31,7 +37,7 @@ export default function SavedDoctorsPage() {
   const { data: apiDoctorsResponse, isLoading: isLoadingAll } = useQuery({
     queryKey: ['allDoctors'],
     queryFn: async () => {
-      const response = await fetchAllDoctors()
+      const response = await fetchAllDoctors({ limit: 50 })
       return response.data || []
     },
   })
@@ -45,33 +51,38 @@ export default function SavedDoctorsPage() {
 
   const isLoading = isLoadingSaved || isLoadingAll
 
+  const empty = (text, cta) => (
+    <div className="rounded-card border border-line bg-surface p-6 text-center sm:p-8">
+      <p className="text-[15px] text-body">{text}</p>
+      {cta}
+    </div>
+  )
+
+  const skeleton = (
+    <div className="space-y-4" aria-busy="true" aria-label="Loading">
+      {[1, 2].map((i) => (
+        <div key={i} className="h-[200px] animate-pulse rounded-card border border-line bg-subtle" />
+      ))}
+    </div>
+  )
+
   return (
-    <div className="min-h-screen bg-paper">
+    <div className="min-h-screen bg-page">
       <Header />
       <Sidebar />
       <AuthModal />
       <DoctorProfile />
+      <RequestAppointmentDialog />
 
-      {/* Main Content Area */}
-      <main className="lg:pl-56 pt-[120px] lg:pt-16">
-        <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-          <div className="bg-white border border-gray-200 rounded-sm shadow-sm min-h-[calc(100vh-8rem)] p-6 sm:p-8">
-            {/* Saved Doctors Section */}
-            <div className="mb-8">
-              <h1 className="text-2xl font-semibold text-gray-900 mb-6">Saved Doctors</h1>
+      <main className="pb-28 pt-16 lg:pb-0 lg:pl-64">
+        <div className="mx-auto max-w-[920px] px-4 pb-16 pt-8 sm:px-6 lg:px-8">
+          <section aria-labelledby="saved-title">
+            <h1 id="saved-title" className="text-[28px] font-bold leading-[1.2] text-ink sm:text-[32px]">
+              Saved doctors
+            </h1>
+            <div className="mt-6">
               {isLoading ? (
-                <div className="space-y-4">
-                  {[1, 2, 3].map((i) => (
-                    <div
-                      key={i}
-                      className="bg-gray-100 border border-gray-200 rounded-md p-5 animate-pulse"
-                    >
-                      <div className="h-6 bg-gray-200 rounded w-1/3 mb-2"></div>
-                      <div className="h-4 bg-gray-200 rounded w-1/2 mb-4"></div>
-                      <div className="h-10 bg-gray-200 rounded"></div>
-                    </div>
-                  ))}
-                </div>
+                skeleton
               ) : savedDoctors.length > 0 ? (
                 <div className="space-y-4">
                   {savedDoctors.map((doctor) => (
@@ -79,47 +90,43 @@ export default function SavedDoctorsPage() {
                   ))}
                 </div>
               ) : (
-                <div className="text-center py-12">
-                  <p className="text-gray-600">No saved doctors yet.</p>
-                </div>
+                empty(
+                  'You have not saved any doctors yet. Tap the bookmark on a doctor to keep them here.',
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveTab(stage === 'ACTIVE' ? 'FIND_SPECIALIST' : 'DASHBOARD')
+                      router.push('/patients')
+                    }}
+                    className="mt-4 min-h-[48px] rounded-control bg-primary px-6 text-[14px] font-semibold text-white transition-colors hover:bg-primary-hover active:bg-primary-pressed"
+                  >
+                    Find a doctor
+                  </button>,
+                )
               )}
             </div>
+          </section>
 
-            {/* Divider */}
-            <div className="border-t border-gray-200 my-8"></div>
-
-            {/* Recently Viewed Section */}
-            <div>
-              <h2 className="text-xl font-semibold text-gray-900 mb-6">Recently Viewed</h2>
-              {isLoading ? (
-                <div className="space-y-4">
-                  {[1, 2, 3].map((i) => (
-                    <div
-                      key={i}
-                      className="bg-gray-100 border border-gray-200 rounded-md p-5 animate-pulse"
-                    >
-                      <div className="h-6 bg-gray-200 rounded w-1/3 mb-2"></div>
-                      <div className="h-4 bg-gray-200 rounded w-1/2 mb-4"></div>
-                      <div className="h-10 bg-gray-200 rounded"></div>
-                    </div>
-                  ))}
-                </div>
-              ) : viewedDoctorsList.length > 0 ? (
-                <div className="space-y-4">
-                  {viewedDoctorsList.map((doctor) => (
-                    <DoctorCard key={doctor.id} doctor={doctor} />
-                  ))}
-                </div>
-              ) : (
-                <div className="text-center py-12">
-                  <p className="text-gray-600">No viewed doctors yet.</p>
-                </div>
-              )}
-            </div>
-          </div>
+          {(isLoading || viewedDoctorsList.length > 0) && (
+            <section aria-labelledby="viewed-title" className="mt-12">
+              <h2 id="viewed-title" className="text-[20px] font-semibold text-ink">
+                Recently viewed
+              </h2>
+              <div className="mt-4">
+                {isLoading ? (
+                  skeleton
+                ) : (
+                  <div className="space-y-4">
+                    {viewedDoctorsList.map((doctor) => (
+                      <DoctorCard key={doctor.id} doctor={doctor} />
+                    ))}
+                  </div>
+                )}
+              </div>
+            </section>
+          )}
         </div>
       </main>
     </div>
   )
 }
-

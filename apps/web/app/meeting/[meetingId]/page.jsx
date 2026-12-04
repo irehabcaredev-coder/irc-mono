@@ -15,10 +15,10 @@ const EARLY_JOIN_MS = 10 * 60 * 1000;
 const WebRTCVideoCall = nextDynamic(() => import('@/components/video/WebRTCVideoCall'), {
   ssr: false,
   loading: () => (
-    <div className="flex items-center justify-center min-h-screen bg-gray-900 text-white">
-      <div className="text-center">
-        <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-primary-blue mb-4"></div>
-        <p>Initializing secure video call...</p>
+    <div className="flex min-h-screen items-center justify-center bg-ink text-white">
+      <div className="text-center" role="status">
+        <div className="mx-auto mb-4 h-8 w-8 animate-spin rounded-full border-2 border-white/30 border-t-white" aria-hidden="true" />
+        <p className="text-[15px]">Starting the call...</p>
       </div>
     </div>
   ),
@@ -90,9 +90,17 @@ export default function MeetingPage() {
     setAuthChecked(true);
   }, [isDoctorAuthed, doctorAuth, doctorProfile, isPatientAuthed, patientProfile]);
 
+  // From a screen that never reached the call (ended, not allowed, not started): back to where the person works
+  const goBack = () => {
+    if (role === 'doctor' || isDoctorAuthed) router.push('/dashboard');
+    else if (role === 'patient' || isPatientAuthed) router.push('/patients');
+    else router.push('/');
+  };
+
   const handleLeave = () => {
     if (role === 'doctor' || isDoctorAuthed) {
-      router.push('/dashboard');
+      // The notes are fresh: go straight to the write-up form for this call
+      router.push(`/dashboard/appointments?summary=${meetingId}`);
     } else if (role === 'patient' || isPatientAuthed) {
       router.push('/patients');
     } else {
@@ -161,120 +169,93 @@ export default function MeetingPage() {
     };
   }, [isJoinReady, uid, tooEarly, connection, joinError, loadingDetails, meetingId, role]);
 
-  if (loadingDetails) {
-    return (
-      <div className="flex items-center justify-center min-h-screen bg-gray-900 text-white">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary-blue mb-4"></div>
+  const back = `/meeting/${meetingId}`;
+  const primaryBtn =
+    'flex min-h-[48px] w-full items-center justify-center rounded-control bg-primary px-4 text-[14px] font-semibold text-white transition-colors hover:bg-primary-hover active:bg-primary-pressed';
+  const secondaryBtn =
+    'flex min-h-[48px] w-full items-center justify-center rounded-control border border-line-strong bg-surface px-4 text-[14px] font-semibold text-ink transition-colors hover:bg-subtle';
+  const card = (children) => (
+    <div className="flex min-h-screen items-center justify-center bg-page px-4">
+      <div className="w-full max-w-md rounded-card border border-line bg-surface p-6 sm:p-8">{children}</div>
+    </div>
+  );
+  const darkLoading = (text) => (
+    <div className="flex min-h-screen items-center justify-center bg-ink text-white">
+      <div className="text-center" role="status">
+        <div className="mx-auto mb-4 h-8 w-8 animate-spin rounded-full border-2 border-white/30 border-t-white" aria-hidden="true" />
+        {text && <p className="text-[15px]">{text}</p>}
       </div>
-    );
-  }
+    </div>
+  );
+
+  if (loadingDetails) return darkLoading('');
 
   if (joinError) {
-    return (
-      <div className="flex items-center justify-center min-h-screen bg-gray-50">
-        <div className="max-w-md w-full bg-white rounded-xl shadow-lg p-8 text-center">
-          <h2 className="text-2xl font-bold text-gray-900 mb-2">
-            {joinError.code === 'MEETING_ENDED' ? 'Meeting Ended' : "Can't Join Meeting"}
-          </h2>
-          <p className="text-gray-600 mb-6">{joinError.message}</p>
-          <button
-            onClick={handleLeave}
-            className="w-full bg-gray-100 text-gray-700 font-semibold py-3 rounded-lg hover:bg-gray-200 transition-colors"
-          >
-            Go Back
-          </button>
-        </div>
-      </div>
+    return card(
+      <>
+        <h1 className="text-[24px] font-bold leading-[1.2] text-ink">{joinError.code === 'MEETING_ENDED' ? 'This meeting has ended' : 'You cannot join this meeting'}</h1>
+        <p className="mt-2 text-[15px] leading-[1.55] text-body">{joinError.message}</p>
+        <button type="button" onClick={goBack} className={`${secondaryBtn} mt-6`}>
+          Go back
+        </button>
+      </>,
     );
   }
 
   if (tooEarly && meetingDetails) {
     const scheduledDate = new Date(meetingDetails.scheduledAt);
-    return (
-      <div className="flex items-center justify-center min-h-screen bg-gray-50">
-        <div className="max-w-md w-full bg-white rounded-xl shadow-lg p-8 text-center">
-          <div className="w-16 h-16 bg-yellow-100 rounded-full flex items-center justify-center mx-auto mb-4">
-            <svg className="w-8 h-8 text-yellow-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"
-              />
-            </svg>
-          </div>
-          <h2 className="text-2xl font-bold text-gray-900 mb-2">Meeting Not Started</h2>
-          <p className="text-gray-600 mb-6">
-            The meeting <strong>"{meetingDetails.meetingName}"</strong> is scheduled for:
-            <br />
-            <span className="font-semibold text-gray-800">{scheduledDate.toLocaleString()}</span>
-          </p>
-          <div className="bg-blue-50 text-blue-800 px-4 py-3 rounded-lg text-sm mb-6">
-            You can join 10 minutes before the scheduled time. This page will let you in
-            automatically.
-          </div>
-          <button
-            onClick={() => window.location.reload()}
-            className="w-full bg-gray-100 text-gray-700 font-semibold py-3 rounded-lg hover:bg-gray-200 transition-colors"
-          >
-            Refresh Page
-          </button>
-        </div>
-      </div>
+    return card(
+      <>
+        <h1 className="text-[24px] font-bold leading-[1.2] text-ink">Not time yet</h1>
+        <p className="mt-2 text-[15px] leading-[1.55] text-body">
+          {meetingDetails.meetingName ? `${meetingDetails.meetingName} is` : 'Your appointment is'} scheduled for
+        </p>
+        <p className="mt-1 text-[20px] font-semibold text-ink tabular">
+          {scheduledDate.toLocaleString('en-IN', { weekday: 'long', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}
+        </p>
+        <p className="mt-4 rounded-control bg-primary-light px-3 py-2.5 text-[14px] leading-[1.5] text-ink">
+          You can join 10 minutes before the start. This page lets you in automatically.
+        </p>
+        <button type="button" onClick={() => window.location.reload()} className={`${secondaryBtn} mt-6`}>
+          Check again
+        </button>
+      </>,
     );
   }
 
   // Not signed in: only the doctor and patient of this appointment can join
   if (!uid || !isJoinReady) {
-    return (
-      <div className="flex items-center justify-center min-h-screen bg-gray-50">
-        <div className="w-full max-w-md bg-white rounded-xl shadow-lg p-8 text-center">
-          <h1 className="text-2xl font-bold text-gray-900">Sign in to join</h1>
-          <p className="text-gray-600 mt-2 mb-6">
-            For your privacy, video consultations are open only to the doctor and the patient of the appointment.
-            Please sign in with the account that booked it.
-          </p>
-          <div className="space-y-3">
-            <a
-              href="/patients"
-              className="block w-full bg-primary-blue text-white py-3 rounded-lg font-semibold hover:bg-blue-700 transition-colors"
-            >
-              Sign in as patient
-            </a>
-            <a
-              href="/auth"
-              className="block w-full bg-gray-100 text-gray-700 py-3 rounded-lg font-semibold hover:bg-gray-200 transition-colors"
-            >
-              Sign in as doctor
-            </a>
-          </div>
-          <p className="text-xs text-center text-gray-500 mt-4">
-            By joining, you agree to allow camera and microphone access.
-          </p>
+    return card(
+      <>
+        <h1 className="text-[24px] font-bold leading-[1.2] text-ink">Log in to join</h1>
+        <p className="mt-2 text-[15px] leading-[1.55] text-body">
+          For your privacy, video consultations are open only to the doctor and the patient of the appointment. Log in with the account that booked it.
+        </p>
+        <div className="mt-6 space-y-3">
+          <a href={`/login?next=${encodeURIComponent(back)}`} className={primaryBtn}>
+            Log in as a patient
+          </a>
+          <a href={`/auth?next=${encodeURIComponent(back)}`} className={secondaryBtn}>
+            Log in as a doctor
+          </a>
         </div>
-      </div>
+        <p className="mt-4 text-center text-[12px] text-muted">By joining, you allow this site to use your camera and microphone.</p>
+      </>,
     );
   }
 
-  if (!connection) {
-    return (
-      <div className="flex items-center justify-center min-h-screen bg-gray-900 text-white">
-        <div className="text-center">
-          <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-primary-blue mb-4"></div>
-          <p>Joining meeting...</p>
-        </div>
-      </div>
-    );
-  }
+  if (!connection) return darkLoading('Joining...');
 
   return (
-    <div className="min-h-screen bg-gray-950">
+    <div className="min-h-screen bg-ink">
       <WebRTCVideoCall
         token={connection.token}
         roomName={connection.roomName}
         identity={connection.identity}
         name={connection.name}
         iceServers={connection.iceServers}
+        role={role}
+        meeting={meetingDetails}
         onLeave={handleLeave}
       />
     </div>

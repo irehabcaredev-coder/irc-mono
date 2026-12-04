@@ -1,21 +1,31 @@
 'use client'
 
 import { useState } from 'react'
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { Search, Stethoscope, MapPin } from 'lucide-react'
 import Header from '@/components/doctor/Header'
 import LandingFooter from '@/components/LandingFooter'
 import BestDoctors from '@/components/landing/BestDoctors'
-import Testimonials from '@/components/landing/Testimonials'
 import CityPicker from '@/components/CityPicker'
+import SelectMenu from '@/components/ui/SelectMenu'
 
-const ISSUE_OPTIONS = [
+const CONCERNS = [
   { value: '', label: 'Any concern' },
   { value: 'AUDIOLOGIST', label: 'Hearing loss or hearing test' },
-  { value: 'SPEECH_THERAPIST', label: 'Speech & communication' },
+  { value: 'SPEECH_THERAPIST', label: 'Speech and communication' },
   { value: 'CHILD_SPEECH', label: "Child's speech development" },
   { value: 'ADULT_SPEECH', label: 'Adult speech difficulty' },
 ]
+
+const STEPS = [
+  { title: 'Search', text: 'Choose your concern and your city. You can narrow the results by language.' },
+  { title: 'Compare', text: 'Read each doctor’s profile: their qualification, years of experience and the languages they speak.' },
+  { title: 'Get in touch', text: 'Call the doctor, message them on WhatsApp, or arrange an online consultation.' },
+]
+
+const fieldLabel = 'mb-1.5 block text-[13px] font-medium text-ink'
+const fieldControl =
+  'w-full min-h-[48px] rounded-control border border-line-input bg-surface px-3 text-[16px] text-ink hover:border-muted focus-visible:border-primary'
 
 export default function LandingPage() {
   const router = useRouter()
@@ -32,70 +42,93 @@ export default function LandingPage() {
   }
 
   return (
-    <div className="min-h-screen bg-white font-sans text-gray-900">
+    <div className="min-h-screen bg-surface font-sans text-ink">
       <Header />
 
-      {/* Hero Section */}
-      <section className="pt-20 pb-16 px-4 sm:px-6 lg:px-8 bg-gradient-to-b from-blue-50/50 to-white overflow-hidden relative">
-        {/* Abstract Background Shapes */}
-        <div className="absolute top-0 right-0 -mr-32 -mt-32 w-96 h-96 rounded-full bg-blue-100/50 blur-3xl opacity-50 z-0 pointer-events-none"></div>
-        <div className="absolute bottom-0 left-0 -ml-32 -mb-32 w-96 h-96 rounded-full bg-blue-50/50 blur-3xl opacity-50 z-0 pointer-events-none"></div>
+      <main>
+        {/* Hero: one short message and the search. Nothing else. */}
+        <section className="border-b border-line bg-page px-4 pb-16 pt-32 sm:px-6 lg:px-8 lg:pb-24 lg:pt-40">
+          <div className="mx-auto max-w-[820px] text-center">
+            <h1 className="text-[32px] font-bold leading-[1.12] text-ink sm:text-[40px] lg:text-[48px]">
+              <span className="block">Find the right doctor</span>
+              <span className="block text-primary">for your hearing and speech</span>
+            </h1>
 
-        <div className="max-w-2xl mx-auto relative z-10 text-center space-y-6 sm:space-y-8">
-          <h1 className="text-2xl sm:text-3xl md:text-4xl lg:text-5xl font-extrabold text-gray-900 tracking-tight leading-tight text-balance">
-            Get the <span className="text-transparent bg-clip-text bg-gradient-to-r from-blue-600 to-cyan-500">expert hearing and speech care</span> you deserve
-          </h1>
+            <form
+              onSubmit={handleSearch}
+              className="mx-auto mt-10 grid max-w-[760px] gap-4 text-left sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end"
+              aria-label="Find a doctor"
+            >
+              <div>
+                <label htmlFor="concern" className={fieldLabel}>
+                  Concern
+                </label>
+                <SelectMenu id="concern" value={issue} onChange={setIssue} options={CONCERNS} />
+              </div>
 
-          <form
-            onSubmit={handleSearch}
-            className="flex flex-col sm:flex-row sm:items-stretch gap-2 sm:gap-0 p-2 bg-white rounded-2xl sm:rounded-full shadow-xl shadow-gray-200/60 border border-gray-100 max-w-2xl mx-auto"
-          >
-            <label className="relative flex-1 flex items-center gap-3 px-4 py-3 sm:pr-6 text-left rounded-xl sm:rounded-full hover:bg-gray-50 transition-colors cursor-pointer">
-              <Stethoscope className="w-5 h-5 text-blue-500 shrink-0" />
-              <span className="flex-grow min-w-0">
-                <span className="block text-xs font-semibold text-gray-500">What's the concern?</span>
-                <select
-                  value={issue}
-                  onChange={(e) => setIssue(e.target.value)}
-                  className="w-full bg-transparent text-gray-900 font-medium focus:outline-none appearance-none cursor-pointer truncate"
-                >
-                  {ISSUE_OPTIONS.map((opt) => (
-                    <option key={opt.value} value={opt.value}>{opt.label}</option>
-                  ))}
-                </select>
-              </span>
-            </label>
-
-            <div className="hidden sm:block w-px bg-gray-200 my-2"></div>
-
-            <div className="relative flex-1 flex items-center gap-3 px-4 py-3 sm:pl-6 text-left rounded-xl sm:rounded-full hover:bg-gray-50 transition-colors">
-              <MapPin className="w-5 h-5 text-blue-500 shrink-0" />
-              <div className="flex-grow min-w-0">
-                <span className="block text-xs font-semibold text-gray-500">City</span>
+              <div>
+                <label htmlFor="city" className={fieldLabel}>
+                  City
+                </label>
                 <CityPicker
+                  id="city"
                   value={city}
                   allowAdd={false}
                   onSelect={({ name }) => setCity(name)}
                   onClear={() => setCity('')}
                   placeholder="Any city"
-                  className="w-full bg-transparent text-gray-900 font-medium focus:outline-none truncate"
+                  className={fieldControl}
                 />
               </div>
+
+              <button
+                type="submit"
+                className="min-h-[48px] rounded-control bg-primary px-8 text-[14px] font-semibold text-white transition-colors hover:bg-primary-hover active:bg-primary-pressed"
+              >
+                Search
+              </button>
+            </form>
+          </div>
+        </section>
+
+        <BestDoctors />
+
+        {/* How it works: a real sequence, so the numbers are earned */}
+        <section className="bg-surface px-4 pb-14 sm:px-6 lg:px-8 lg:pb-20" aria-labelledby="how-it-works">
+          <div className="mx-auto max-w-[1160px] border-t border-line pt-14 lg:pt-16">
+            <h2 id="how-it-works" className="text-[24px] font-semibold leading-[1.3] text-ink">
+              How it works
+            </h2>
+            <ol className="mt-8 grid gap-8 md:grid-cols-3 md:gap-10">
+              {STEPS.map((step, index) => (
+                <li key={step.title} className="border-t border-line-strong pt-5">
+                  <span className="font-heading text-[14px] font-semibold text-primary tabular">Step {index + 1}</span>
+                  <h3 className="mt-2 text-[18px] font-semibold leading-[1.35] text-ink">{step.title}</h3>
+                  <p className="mt-2 text-[15px] leading-[1.55] text-body">{step.text}</p>
+                </li>
+              ))}
+            </ol>
+          </div>
+        </section>
+
+        {/* For doctors: a plain invitation, no invented praise */}
+        <section className="border-t border-line bg-page px-4 py-14 sm:px-6 lg:px-8 lg:py-16">
+          <div className="mx-auto flex max-w-[1160px] flex-col gap-6 md:flex-row md:items-center md:justify-between">
+            <div className="max-w-[40rem]">
+              <h2 className="text-[24px] font-semibold leading-[1.3] text-ink">Are you an audiologist or speech therapist?</h2>
+              <p className="mt-2 text-[16px] leading-[1.6] text-body">
+                List your practice on iRehabCare so patients searching in your city can find you.
+              </p>
             </div>
-
-            <button
-              type="submit"
-              className="inline-flex items-center justify-center gap-2 px-6 py-3.5 bg-gray-900 text-white rounded-xl sm:rounded-full font-semibold hover:bg-gray-800 transition-colors shrink-0"
+            <Link
+              href="/for-doctors"
+              className="inline-flex min-h-[48px] shrink-0 items-center justify-center rounded-control border border-line-strong bg-surface px-6 text-[14px] font-semibold text-ink transition-colors hover:bg-subtle"
             >
-              <Search className="w-5 h-5" />
-              Search
-            </button>
-          </form>
-        </div>
-      </section>
-
-      <BestDoctors />
-      <Testimonials />
+              See how it works for doctors
+            </Link>
+          </div>
+        </section>
+      </main>
 
       <LandingFooter />
     </div>

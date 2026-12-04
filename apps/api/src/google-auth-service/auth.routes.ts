@@ -16,7 +16,7 @@ declare module 'express-session' {
 }
 
 const startGoogle = (type: 'doctor' | 'patient') => (req: any, res: any, next: any) => {
-    req.session.oauth = { type, consent: type === 'patient' && req.query.consent === 'true' };
+    req.session.oauth = { type, consent: req.query.consent === 'true' };
     passport.authenticate('google', { scope: ['profile', 'email'] })(req, res, next);
 };
 router.get('/google/doctor', startGoogle('doctor'));
@@ -26,6 +26,7 @@ router.get('/google/patient', startGoogle('patient'));
 router.get('/google/callback', 
     passport.authenticate('google', { session: false, failureRedirect: `${FRONTEND_URL}/patients?auth_error=google_failed` }),
     (req: any, res) => {
+        const oauthType = req.session.oauth?.type;
         delete req.session.oauth;
         const result = req.user;
         if (result && result.success) {
@@ -40,7 +41,8 @@ router.get('/google/callback',
             
             res.redirect(redirectUrl);
         } else {
-            res.redirect(`${FRONTEND_URL}/patients?auth_error=${result?.reason || 'google_failed'}`);
+            const reason = result?.reason || 'google_failed';
+            res.redirect(oauthType === 'doctor' ? `${DOCTORS_FRONTEND_URL}/auth?auth_error=${reason}` : `${FRONTEND_URL}/patients?auth_error=${reason}`);
         }
     }
 );

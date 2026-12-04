@@ -1,11 +1,14 @@
 
 import { PrismaClient, Doctor, OnboardingStep, DayOfWeek, Gender } from '@prisma/client';
 import prisma from '../config/prisma';
+import { CONCERNS_FOR_FILTER } from './concerns';
+import * as fileService from '../file-service/file.service';
 import bcrypt from 'bcrypt';
 import { AppError } from '../utils/AppError';
 import { BAD_REQUEST, NOT_FOUND, UNAUTHORIZED, CONFLICT, INTERNAL_SERVER_ERROR } from '../utils/httpStatusCodes';
 import * as emailService from '../email-service/email.service';
 import { generateToken } from '../google-auth-service/auth.service';
+import { PRIVACY_POLICY_VERSION } from '../config/retention';
 import { generateOTP, hashOtp, otpMatches } from '../utils/otp';
 import { startComplianceGraceIfNeeded } from './rci.service';
 import { presentDoctor } from './doctorPrivacy';
@@ -14,6 +17,7 @@ import { RCI_REQUIRED } from './rci.service';
 export const createDoctor = async (data: any) => {
     try {
         const { email, password } = data;
+        const consent = { privacyConsentAt: new Date(), privacyConsentVersion: PRIVACY_POLICY_VERSION };
         const existingDoctor = await prisma.doctor.findUnique({ where: { email } });
         
         if (existingDoctor) {
@@ -23,7 +27,7 @@ export const createDoctor = async (data: any) => {
                  const hashedPassword = await bcrypt.hash(password, 10);
                  const updated = await prisma.doctor.update({
                     where: { email },
-                    data: { password: hashedPassword, otp: hashOtp(otp), otpExpiry, onboardingStep: OnboardingStep.EMAIL_VERIFIED }
+                    data: { password: hashedPassword, otp: hashOtp(otp), otpExpiry, onboardingStep: OnboardingStep.EMAIL_VERIFIED, ...consent }
                 });
                 await emailService.sendEmail(email, 'Your Verification Code', `<p>Your OTP is ${otp}</p>`);
                 return { doctor: updated, otp };
@@ -41,7 +45,8 @@ export const createDoctor = async (data: any) => {
                 password: hashedPassword,
                 otp: hashOtp(otp),
                 otpExpiry,
-                onboardingStep: OnboardingStep.EMAIL_VERIFIED
+                onboardingStep: OnboardingStep.EMAIL_VERIFIED,
+                ...consent
             }
         });
 
@@ -148,7 +153,7 @@ const buildSearchFilter = (search: string) => {
                 { address: contains },
                 { specialty: contains },
                 RCI_REQUIRED
-                    ? { AND: [{ name: contains }, { OR: [{ rciRegistrationId: { not: null } }, { rciCardVerifiedAt: { not: null } }] }] }
+                    ? { AND: [{ name: contains }, { OR: [{ rciRegistrationId: { not: null } }, { rciCardVerifiedAt: { not: null } }, { certificationVerifiedAt: { not: null } }] }] }
                     : { name: contains },
             ],
         };
@@ -165,30 +170,93 @@ const specialtiesForFilter = (specialty: string): string[] | null => {
     return null;
 };
 
+// Doctors' specialties are stored as typed by the sign-up form ("Audiologist", "Speech Therapist", "Both"), so
+// matching has to ignore case and treat a space and an underscore alike. (It used to compare capitals exactly, and
+// every concern filter returned nothing.)
+const SPECIALTY_SPELLINGS: Record<string, string[]> = {
+    AUDIOLOGIST: ['audiologist'],
+    SPEECH_THERAPIST: ['speech therapist', 'speech_therapist'],
+    BOTH: ['both'],
+};
+const specialtyIn = (keys: string[]) => ({
+    OR: keys.flatMap((k) => SPECIALTY_SPELLINGS[k] ?? []).map((v) => ({ specialty: { equals: v, mode: 'insensitive' as const } })),
+});
+
+/** Exactly this kind of doctor: only audiologists, only speech therapists, or only those who are both. */
+const doctorTypeFilter = (type: string) => {
+    const key = type.trim().toUpperCase().replace(/[\s-]+/g, '_');
+    return SPECIALTY_SPELLINGS[key] ? specialtyIn([key]) : null;
+};
+
 export type DoctorListFilters = {
     language?: string;
+    doctorType?: string; // AUDIOLOGIST | SPEECH_THERAPIST | BOTH
+    verifiedOnly?: boolean; // only doctors whose registration was verified
     savedOnly?: boolean;
     patientId?: string | null; // viewer, used by savedOnly
 };
+
+// A doctor is verified once their registration matched the RCI register or an admin approved their card
+const VERIFIED = { OR: [{ rciRegistrationId: { not: null } }, { rciCardVerifiedAt: { not: null } }, { certificationVerifiedAt: { not: null } }] };
+const NOT_VERIFIED = { AND: [{ rciRegistrationId: null }, { rciCardVerifiedAt: null }, { certificationVerifiedAt: null }] };
+
+const LIST_SELECT = {
+    id: true,
+    name: true,
+    specialty: true,
+    city: true,
+    locality: true,
+    country: true,
+    address: true,
+    latestQualification: true,
+    yearsOfExperience: true,
+    languages: true,
+    contactNumber: true,
+    whatsappNumber: true,
+    availableDays: true,
+    availableTiming: true,
+    state: true,
+    timezone: true,
+    viewCount: true,
+    rciRegistrationId: true,
+    rciCardVerifiedAt: true,
+    certificationVerifiedAt: true,
+} as const;
 
 export const getAllDoctors = async (page: number = 1, limit: number = 10, specialty?: string, sortBy?: string, search?: string, verifiedOnly?: boolean, filters: DoctorListFilters = {}) => {
     try {
         const skip = (page - 1) * limit;
         // Only doctors who finished onboarding are listed
         const where: any = { onboardingStep: OnboardingStep.COMPLETE };
+        const and: any[] = [];
 
         if (search && search.trim()) {
-            where.AND = buildSearchFilter(search);
+            and.push(...buildSearchFilter(search));
         }
 
         if (verifiedOnly && RCI_REQUIRED) {
-            where.OR = [{ rciRegistrationId: { not: null } }, { rciCardVerifiedAt: { not: null } }];
+            where.OR = [{ rciRegistrationId: { not: null } }, { rciCardVerifiedAt: { not: null } }, { certificationVerifiedAt: { not: null } }];
         }
 
         if (specialty) {
             const allowed = specialtiesForFilter(specialty);
-            where.specialty = allowed ? { in: allowed } : { contains: specialty, mode: 'insensitive' };
+            const wanted = CONCERNS_FOR_FILTER[specialty.trim().toUpperCase().replace(/[\s-]+/g, '_')];
+            if (allowed && wanted) {
+                // Doctors who ticked a matching concern, plus doctors who have not ticked any yet and fit by specialty
+                and.push({ OR: [{ concerns: { hasSome: wanted } }, { AND: [{ concerns: { isEmpty: true } }, specialtyIn(allowed)] }] });
+            } else {
+                and.push(allowed ? specialtyIn(allowed) : { specialty: { contains: specialty, mode: 'insensitive' } });
+            }
         }
+
+        if (filters.doctorType) {
+            const typeFilter = doctorTypeFilter(filters.doctorType);
+            if (typeFilter) and.push(typeFilter);
+        }
+
+        if (filters.verifiedOnly) and.push(VERIFIED);
+
+        if (and.length) where.AND = and;
 
         if (filters.language) {
             where.languages = { has: filters.language };
@@ -199,33 +267,23 @@ export const getAllDoctors = async (page: number = 1, limit: number = 10, specia
             where.savedByPatients = { some: { id: filters.patientId ?? '' } };
         }
 
-        const [doctors, total] = await Promise.all([
-            prisma.doctor.findMany({
-                where,
-                skip,
-                take: limit,
-                orderBy: buildDoctorOrderBy(sortBy),
-                select: {
-                    id: true,
-                    name: true,
-                    specialty: true,
-                    city: true,
-                    locality: true,
-                    country: true,
-                    address: true,
-                    latestQualification: true,
-                    yearsOfExperience: true,
-                    languages: true,
-                    contactNumber: true,
-                    whatsappNumber: true,
-                    availableDays: true,
-                    viewCount: true,
-                    rciRegistrationId: true,
-                    rciCardVerifiedAt: true,
-                }
-            }),
-            prisma.doctor.count({ where })
+        // Verified doctors always come first, then everyone else, each group in the order the patient chose.
+        // The two groups are paged as one list: the first page is filled from the verified group, and once it runs
+        // out the page carries on into the rest, so no doctor is skipped or repeated from one page to the next.
+        const orderBy: any = buildDoctorOrderBy(sortBy);
+        const find = (extra: any, from: number, count: number) =>
+            prisma.doctor.findMany({ where: { AND: [where, extra] }, skip: from, take: count, orderBy, select: LIST_SELECT });
+
+        const [total, verifiedTotal] = await Promise.all([
+            prisma.doctor.count({ where }),
+            prisma.doctor.count({ where: { AND: [where, VERIFIED] } }),
         ]);
+
+        const doctors: any[] = [];
+        if (skip < verifiedTotal) doctors.push(...(await find(VERIFIED, skip, Math.min(limit, verifiedTotal - skip))));
+        if (doctors.length < limit && skip + doctors.length < total) {
+            doctors.push(...(await find(NOT_VERIFIED, Math.max(0, skip - verifiedTotal), limit - doctors.length)));
+        }
 
         return {
             data: doctors.map((d) => presentDoctor(d)),
@@ -313,9 +371,12 @@ export const deleteDoctorAccount = async (doctorId: string) => {
     });
     if (upcoming > 0) throw new AppError('You have upcoming appointments. Complete or cancel them before deleting your account.', CONFLICT);
 
+    await fileService.deleteFilesFor({ doctorId });
+
     await prisma.$transaction([
         prisma.lead.deleteMany({ where: { doctorId } }),
         prisma.rciCardSubmission.deleteMany({ where: { doctorId } }),
+        prisma.doctorBankAccount.deleteMany({ where: { doctorId } }),
         prisma.aiChat.deleteMany({ where: { userType: 'doctor', userId: doctorId } }),
         prisma.aiSession.deleteMany({ where: { userType: 'doctor', userId: doctorId } }),
         prisma.doctor.update({
@@ -348,6 +409,10 @@ export const deleteDoctorAccount = async (doctorId: string) => {
                 otpExpiry: null,
                 rciRegistrationId: null,
                 rciCardVerifiedAt: null,
+                certificationNumber: null,
+                certificationVerifiedAt: null,
+                stateLicenseNumber: null,
+                postalCode: null,
                 complianceDeadline: null,
                 contactConsentAt: null,
                 deletedAt: new Date(),
@@ -357,3 +422,7 @@ export const deleteDoctorAccount = async (doctorId: string) => {
         }),
     ]);
 };
+
+/** One finished, live doctor for their public page (the same fields the public list shows). */
+export const getPublicDoctor = async (id: string) =>
+    prisma.doctor.findFirst({ where: { id, deletedAt: null, onboardingStep: 'COMPLETE' }, select: LIST_SELECT });

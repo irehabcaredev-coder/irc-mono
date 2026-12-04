@@ -1,12 +1,12 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { Mail, Lock, ArrowRight } from 'lucide-react'
 import { useDoctorStore } from '@/store/useDoctorStore'
 import { createDoctorAccount, verifyOTP, loginDoctor } from '@/lib/doctorApi'
 import { ApiError } from '@/lib/apiClient'
-import Header from '@/components/doctor/Header'
+import Link from 'next/link'
+import BrandWordmark from '@/components/BrandWordmark'
 import { BRAND_NAME } from '@/lib/brand'
 
 export default function AuthPage() {
@@ -15,12 +15,26 @@ export default function AuthPage() {
   const doctorAuth = useDoctorStore((state) => state.doctorAuth)
 
   const [mode, setMode] = useState('login') // 'login' | 'register'
+
+  // The doctors' landing page links here with ?mode=register so "Join as a doctor" opens the sign-up form
+  // ...and Google sign-in sends people back with ?auth_error=consent_required when a new account did not accept the policy
+  const [consentError, setConsentError] = useState('')
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search)
+    if (params.get('mode') === 'register') setMode('register')
+    if (params.get('auth_error') === 'consent_required') {
+      setMode('register')
+      setConsentError('Please accept the Privacy Policy to create your account, then continue with Google again.')
+    } else if (params.get('auth_error')) {
+      setError('Google sign-in could not be completed. Please try again.')
+    }
+  }, [])
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [otpSent, setOtpSent] = useState(false)
   const [otp, setOtp] = useState('')
   const [doctorId, setDoctorId] = useState(null)
-  const [mockOtp, setMockOtp] = useState(null) // For dev mode
+  const [consent, setConsent] = useState(false) // Privacy Policy and Terms accepted
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
@@ -57,8 +71,10 @@ export default function AuthPage() {
         setSuccess('Login successful!')
         setTimeout(() => {
           // Route based on onboarding step
+          const next = new URLSearchParams(window.location.search).get('next')
+          const safeNext = next && next.startsWith('/') && !next.startsWith('//') ? next : null
           if (onboardingStep === 'COMPLETE') {
-            router.push('/dashboard')
+            router.push(safeNext || '/dashboard')
           } else {
             router.push('/onboarding')
           }
@@ -94,6 +110,11 @@ export default function AuthPage() {
       return
     }
 
+    if (!consent) {
+      setConsentError('Please accept the Privacy Policy to create an account')
+      return
+    }
+
     // Validate password requirements
     const hasUpperCase = /[A-Z]/.test(password)
     const hasLowerCase = /[a-z]/.test(password)
@@ -106,16 +127,10 @@ export default function AuthPage() {
 
     setLoading(true)
     try {
-      const result = await createDoctorAccount(email, password)
+      const result = await createDoctorAccount(email, password, consent)
       if (result.success && result.data) {
         setDoctorId(result.data.doctorId)
-        // In dev mode, API may return mockOtp
-        if (result.data.mockOtp) {
-          setMockOtp(result.data.mockOtp)
-          setSuccess(`Account created! OTP: ${result.data.mockOtp} (dev mode)`)
-        } else {
-          setSuccess('Account created! Check your email for the verification code.')
-        }
+        setSuccess('Account created! Check your email for the verification code.')
         setOtpSent(true)
       }
     } catch (err) {
@@ -184,246 +199,223 @@ export default function AuthPage() {
 
   const handleGoogleSignIn = () => {
     setError('')
+    if (mode === 'register' && !consent) {
+      setConsentError('Please accept the Privacy Policy to create an account')
+      return
+    }
     // Redirect to backend Google OAuth endpoint using NEXT_PUBLIC_BASE_ENDPOINT
     const baseEndpoint = (process.env.NEXT_PUBLIC_BASE_ENDPOINT || 'http://localhost:3000').replace(/\/$/, '')
-    window.location.href = `${baseEndpoint}/auth/google/doctor`
+    window.location.href = `${baseEndpoint}/auth/google/doctor${consent ? '?consent=true' : ''}`
   }
 
+  const switchMode = (next) => {
+    setMode(next)
+    setOtpSent(false)
+    setOtp('')
+    setEmail('')
+    setPassword('')
+    setDoctorId(null)
+    setError('')
+    setSuccess('')
+    setConsentError('')
+  }
+
+  const isLogin = mode === 'login'
+  const inputCls = 'w-full min-h-[48px] rounded-control border border-line-input bg-surface px-3 text-[16px] text-ink hover:border-muted'
+  const primaryBtn =
+    'w-full min-h-[48px] rounded-control bg-primary px-4 text-[14px] font-semibold text-white transition-colors hover:bg-primary-hover active:bg-primary-pressed disabled:cursor-not-allowed disabled:bg-disabled-bg disabled:text-disabled-text'
+  const linkBtn = 'font-semibold text-primary hover:text-primary-hover'
+  const heading = otpSent ? 'Check your email' : isLogin ? 'Doctor log in' : `Join ${BRAND_NAME}`
+
   return (
-    <div className="min-h-screen bg-paper">
-      <Header />
-      <div className="pt-32 pb-20 px-4 sm:px-6 lg:px-8">
-        <div className="max-w-md mx-auto">
-          <div className="bg-white rounded-2xl shadow-lg border border-gray-200 p-8">
-            <div className="text-center mb-8">
-              <h1 className="text-3xl font-bold text-gray-900 mb-2">
-                {mode === 'login' ? 'Welcome back' : `Join ${BRAND_NAME}`}
-              </h1>
-              <p className="text-gray-600">
-                {mode === 'login'
-                  ? 'Sign in to your doctor account'
-                  : 'Create your doctor account to get started'}
-              </p>
-            </div>
+    <div className="min-h-screen bg-page px-4 pb-16 pt-6 sm:px-6">
+      <header className="mx-auto flex h-12 max-w-[1160px] items-center">
+        <Link href="/" className="rounded-control" aria-label="iRehabCare home">
+          <BrandWordmark size="lg" />
+        </Link>
+      </header>
 
-            {error && (
-              <div className="mb-4 p-3 bg-red-50 border border-red-200 text-red-700 rounded-lg text-sm">
-                {error}
-              </div>
-            )}
+      <main className="mx-auto mt-8 flex justify-center sm:mt-12">
+        <div className="w-full max-w-[440px] rounded-card border border-line bg-surface p-6 sm:p-8">
+          <h1 className="text-[26px] font-bold leading-[1.2] text-ink">{heading}</h1>
+          {!otpSent && !isLogin && <p className="mt-2 text-[15px] text-body">Create your doctor account to get started.</p>}
 
-            {success && (
-              <div className="mb-4 p-3 bg-green-50 border border-green-200 text-green-700 rounded-lg text-sm">
-                {success}
-              </div>
-            )}
+          {error && (
+            <p role="alert" className="mt-5 rounded-control bg-error-light p-3 text-[14px] text-error">
+              {error}
+            </p>
+          )}
+          {success && (
+            <p role="status" className="mt-5 rounded-control bg-success-light p-3 text-[14px] text-success-text">
+              {success}
+            </p>
+          )}
 
-            {!otpSent ? (
-              <form onSubmit={mode === 'login' ? handleLogin : handleCreateAccount} className="space-y-6">
+          {!otpSent ? (
+            <div className="mt-6">
+              <form onSubmit={isLogin ? handleLogin : handleCreateAccount} noValidate className="space-y-5">
                 <div>
-                  <label htmlFor="email" className="block text-sm font-medium text-gray-700 mb-2">
-                    Email address
+                  <label htmlFor="email" className="mb-1.5 block text-[13px] font-medium text-ink">
+                    Email
                   </label>
-                  <div className="relative">
-                    <Mail className="absolute left-3 top-1/2 transform -translate-y-1/2 w-5 h-5 text-gray-400" />
-                    <input
-                      id="email"
-                      type="email"
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      placeholder="doctor@example.com"
-                      className="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-blue focus:border-transparent"
-                      required
-                    />
-                  </div>
+                  <input
+                    id="email"
+                    type="email"
+                    inputMode="email"
+                    autoComplete="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    className={inputCls}
+                  />
                 </div>
 
                 <div>
-                  <label htmlFor="password" className="block text-sm font-medium text-gray-700 mb-2">
+                  <label htmlFor="password" className="mb-1.5 block text-[13px] font-medium text-ink">
                     Password
                   </label>
-                  <div className="relative">
-                    <Lock className="absolute left-3 top-1/2 transform -translate-y-1/2 w-5 h-5 text-gray-400" />
-                    <input
-                      id="password"
-                      type="password"
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      placeholder="SecurePass123"
-                      className="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-blue focus:border-transparent"
-                      required
-                    />
-                  </div>
-                  {mode === 'register' && (
-                    <p className="mt-1 text-xs text-gray-500">
-                      Must be at least 8 characters with uppercase, lowercase, and number
+                  <input
+                    id="password"
+                    type="password"
+                    autoComplete={isLogin ? 'current-password' : 'new-password'}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    aria-describedby={!isLogin ? 'password-hint' : undefined}
+                    className={inputCls}
+                  />
+                  {!isLogin && (
+                    <p id="password-hint" className="mt-1.5 text-[13px] text-muted">
+                      At least 8 characters, with an uppercase letter, a lowercase letter and a number.
                     </p>
                   )}
                 </div>
 
-                <button
-                  type="submit"
-                  disabled={loading}
-                  className="w-full bg-primary-blue text-white py-3 rounded-lg font-semibold hover:bg-[#155a7a] transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center"
-                >
-                  {loading
-                    ? mode === 'login'
-                      ? 'Signing in...'
-                      : 'Creating account...'
-                    : mode === 'login'
-                      ? 'Sign In'
-                      : 'Create Account'}
-                  {!loading && <ArrowRight className="ml-2 w-5 h-5" />}
-                </button>
-              </form>
-            ) : (
-              <form onSubmit={handleVerifyOTP} className="space-y-6">
-                <div>
-                  <label htmlFor="otp" className="block text-sm font-medium text-gray-700 mb-2">
-                    Enter OTP
-                  </label>
-                  <div className="relative">
-                    <Lock className="absolute left-3 top-1/2 transform -translate-y-1/2 w-5 h-5 text-gray-400" />
-                    <input
-                      id="otp"
-                      type="text"
-                      value={otp}
-                      onChange={(e) => setOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                      placeholder="123456"
-                      maxLength={6}
-                      className="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-blue focus:border-transparent text-center text-2xl tracking-widest"
-                      required
-                    />
-                  </div>
-                  <p className="mt-2 text-xs text-gray-500">
-                    Enter the 6-digit code sent to {email}
-                    {mockOtp && (
-                      <span className="block mt-1 font-semibold text-primary-blue">
-                        Dev mode OTP: {mockOtp}
+                {!isLogin && (
+                  <div>
+                    <label className="flex min-h-[44px] items-start gap-3 text-[14px] leading-[1.5] text-body">
+                      <input
+                        type="checkbox"
+                        checked={consent}
+                        onChange={(e) => {
+                          setConsent(e.target.checked)
+                          setConsentError('')
+                        }}
+                        className="mt-1 h-4 w-4 shrink-0"
+                        aria-describedby={consentError ? 'consent-error' : undefined}
+                      />
+                      <span>
+                        I agree to the{' '}
+                        <a href="/privacy-policy" target="_blank" rel="noopener noreferrer" className="text-primary underline">
+                          Privacy Policy
+                        </a>{' '}
+                        and{' '}
+                        <a href="/terms-and-conditions" target="_blank" rel="noopener noreferrer" className="text-primary underline">
+                          Terms
+                        </a>
+                        , including how my professional details are processed and shown to patients.
                       </span>
+                    </label>
+                    {consentError && (
+                      <p id="consent-error" className="mt-1 text-[13px] text-error">
+                        {consentError}
+                      </p>
                     )}
-                  </p>
-                </div>
+                  </div>
+                )}
 
-                <button
-                  type="submit"
-                  disabled={loading}
-                  className="w-full bg-primary-blue text-white py-3 rounded-lg font-semibold hover:bg-[#155a7a] transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center"
-                >
-                  {loading ? 'Verifying...' : 'Verify OTP'}
-                  {!loading && <ArrowRight className="ml-2 w-5 h-5" />}
+                <button type="submit" disabled={loading} className={primaryBtn}>
+                  {loading ? (isLogin ? 'Logging in...' : 'Creating account...') : isLogin ? 'Log in' : 'Create account'}
                 </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setOtpSent(false)
-                    setOtp('')
-                    setDoctorId(null)
-                    setMockOtp(null)
-                    setError('')
-                    setSuccess('')
-                  }}
-                  className="w-full text-primary-blue py-2 text-sm font-medium hover:underline"
-                >
-                  Change email
-                </button>
+                {!isLogin && <p className="-mt-2 text-center text-[13px] text-muted">We'll email you a one-time code to confirm your address.</p>}
               </form>
-            )}
 
-            <div className="mt-6">
-              <div className="relative">
-                <div className="absolute inset-0 flex items-center">
-                  <div className="w-full border-t border-gray-300"></div>
-                </div>
-                <div className="relative flex justify-center text-sm">
-                  <span className="px-2 bg-white text-gray-500">Or continue with</span>
-                </div>
+              <div className="my-6 flex items-center gap-3 text-[13px] text-muted" aria-hidden="true">
+                <span className="h-px flex-1 bg-line-strong" />
+                or
+                <span className="h-px flex-1 bg-line-strong" />
               </div>
 
               <button
+                type="button"
                 onClick={handleGoogleSignIn}
                 disabled={loading}
-                className="mt-4 w-full flex items-center justify-center px-4 py-3 border border-gray-300 rounded-lg font-medium text-gray-700 bg-white hover:bg-gray-50 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-control border border-line-strong bg-surface px-4 text-[14px] font-semibold text-ink transition-colors hover:bg-subtle disabled:cursor-not-allowed disabled:opacity-60"
               >
-                <svg className="w-5 h-5 mr-2" viewBox="0 0 24 24">
-                  <path
-                    fill="#4285F4"
-                    d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
-                  />
-                  <path
-                    fill="#34A853"
-                    d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
-                  />
-                  <path
-                    fill="#FBBC05"
-                    d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"
-                  />
-                  <path
-                    fill="#EA4335"
-                    d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"
-                  />
+                <svg className="h-5 w-5" viewBox="0 0 24 24" aria-hidden="true">
+                  <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
+                  <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" />
+                  <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" />
+                  <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" />
                 </svg>
-                Sign in with Google
+                Continue with Google
               </button>
-            </div>
 
-            <div className="mt-6 text-center text-sm">
-              {mode === 'login' ? (
-                <p className="text-gray-600">
-                  Don't have an account?{' '}
-                  <button
-                    onClick={() => {
-                      setMode('register')
-                      setOtpSent(false)
-                      setOtp('')
-                      setEmail('')
-                      setPassword('')
-                      setDoctorId(null)
-                      setMockOtp(null)
-                      setError('')
-                      setSuccess('')
-                    }}
-                    className="text-primary-blue font-semibold hover:underline"
-                  >
-                    Register
-                  </button>
-                </p>
-              ) : (
-                <p className="text-gray-600">
-                  Already have an account?{' '}
-                  <button
-                    onClick={() => {
-                      setMode('login')
-                      setOtpSent(false)
-                      setOtp('')
-                      setEmail('')
-                      setPassword('')
-                      setDoctorId(null)
-                      setMockOtp(null)
-                      setError('')
-                      setSuccess('')
-                    }}
-                    className="text-primary-blue font-semibold hover:underline"
-                  >
-                    Sign in
-                  </button>
-                </p>
-              )}
-            </div>
-
-            <div className="mt-6 pt-6 border-t border-gray-100 text-center">
-              <p className="text-sm text-gray-500">
+              <p className="mt-8 text-center text-[14px] text-body">
+                {isLogin ? (
+                  <>
+                    New to {BRAND_NAME}?{' '}
+                    <button type="button" onClick={() => switchMode('register')} className={linkBtn}>
+                      Create a doctor account
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    Already have an account?{' '}
+                    <button type="button" onClick={() => switchMode('login')} className={linkBtn}>
+                      Log in
+                    </button>
+                  </>
+                )}
+              </p>
+              <p className="mt-3 text-center text-[14px] text-body">
                 Are you a patient?{' '}
-                <a href="/patients?action=login" className="text-primary-blue font-medium hover:underline">
-                  Go to Patient Login
-                </a>
+                <Link href="/login" className={linkBtn}>
+                  Log in as a patient
+                </Link>
               </p>
             </div>
-          </div>
+          ) : (
+            <form onSubmit={handleVerifyOTP} noValidate className="mt-6 space-y-5">
+              <div>
+                <label htmlFor="otp" className="mb-1.5 block text-[13px] font-medium text-ink">
+                  Enter the 6-digit code
+                </label>
+                <input
+                  id="otp"
+                  type="text"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  value={otp}
+                  onChange={(e) => setOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                  maxLength={6}
+                  aria-describedby="otp-hint"
+                  className={`${inputCls} text-center text-[24px] tracking-[0.4em] tabular`}
+                />
+                <p id="otp-hint" className="mt-1.5 text-[13px] text-muted">
+                  We sent a code to {email}.
+                </p>
+              </div>
+
+              <button type="submit" disabled={loading} className={primaryBtn}>
+                {loading ? 'Verifying...' : 'Verify and continue'}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setOtpSent(false)
+                  setOtp('')
+                  setDoctorId(null)
+                  setError('')
+                  setSuccess('')
+                }}
+                className="min-h-[44px] w-full text-[14px] font-semibold text-primary hover:text-primary-hover"
+              >
+                Use a different email
+              </button>
+            </form>
+          )}
         </div>
-      </div>
+      </main>
     </div>
   )
 }
-

@@ -1,187 +1,153 @@
 'use client'
 
-import { useEffect, useState } from 'react'
-import { useRouter } from 'next/navigation'
-import { useQuery } from '@tanstack/react-query'
+import { Suspense, useEffect, useMemo, useState } from 'react'
+import { useRouter, useSearchParams } from 'next/navigation'
 import { useDoctorStore } from '@/store/useDoctorStore'
-import { getDoctorAppointments } from '@/lib/doctorApi'
-import DashboardSidebar, { MobileMenuButton } from '@/components/doctor/DashboardSidebar'
+import { useDoctorDashboard } from '@/hooks/useDoctorDashboard'
+import DashboardSidebar from '@/components/doctor/DashboardSidebar'
+import DoctorCalendar from '@/components/doctor/DoctorCalendar'
+import DoctorAppointmentCard from '@/components/doctor/DoctorAppointmentCard'
+import { useAppointmentActions } from '@/hooks/useAppointmentActions'
 
-import { Calendar, Clock, Video, User } from 'lucide-react'
-import Link from 'next/link'
+const startOfDay = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate())
+const sameDay = (a, b) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate()
 
-export default function AppointmentsPage() {
+function AppointmentsContent() {
   const router = useRouter()
+  const searchParams = useSearchParams()
   const doctorAuth = useDoctorStore((state) => state.doctorAuth)
-  const [sidebarOpen, setSidebarOpen] = useState(false)
   const [isHydrated, setIsHydrated] = useState(false)
+  const [selected, setSelected] = useState(startOfDay(new Date()))
+  const { cardProps, host, error, openSummary } = useAppointmentActions()
+  const { appointments, appointmentsLoading } = useDoctorDashboard('month')
 
-  useEffect(() => {
-    setIsHydrated(true)
-  }, [])
-
+  useEffect(() => setIsHydrated(true), [])
   useEffect(() => {
     if (!isHydrated) return
-
-    if (!doctorAuth.isAuthed) {
-      router.push('/auth')
-    } else if (!doctorAuth.isOnboarded) {
-      router.push('/onboarding')
-    }
+    if (!doctorAuth.isAuthed) router.push('/auth')
+    else if (!doctorAuth.isOnboarded) router.push('/onboarding')
   }, [doctorAuth, router, isHydrated])
 
-  const { data: appointments = [], isLoading } = useQuery({
-    queryKey: ['doctorAppointments', doctorAuth.doctorId],
-    queryFn: async () => {
-      const response = await getDoctorAppointments({ page: 1, limit: 100 }) // Fetch all for now
-      // Normalize response
-      if (Array.isArray(response)) return response
-      if (response.data && Array.isArray(response.data)) return response.data
-      return []
-    },
-    enabled: !!doctorAuth.doctorId,
-  })
+  // Arriving from the dashboard's "write a summary" row: jump to that day and open the summary
+  const wantedSummary = searchParams.get('summary')
+  useEffect(() => {
+    if (!wantedSummary || appointments.length === 0) return
+    const target = appointments.find((a) => a.id === wantedSummary)
+    if (target) {
+      setSelected(startOfDay(new Date(target.scheduledAt)))
+      openSummary(target)
+      router.replace('/dashboard/appointments')
+    }
+  }, [wantedSummary, appointments, router])
 
-  // Helper to check if meeting is active (e.g. within 10 mins before start time or currently ongoing)
-  // For now, simpler logic: just check if it's "today" or future
-  const isMeetingJoinable = (startTime) => {
-    // You can add logic here to only enable button X minutes before meeting
-    return true
-  }
+  const dayList = useMemo(
+    () => appointments.filter((a) => sameDay(new Date(a.scheduledAt), selected)).sort((a, b) => new Date(a.scheduledAt) - new Date(b.scheduledAt)),
+    [appointments, selected],
+  )
 
-  const formatDate = (dateString) => {
-    return new Date(dateString).toLocaleDateString('en-US', {
-      weekday: 'long',
-      year: 'numeric',
-      month: 'long',
-      day: 'numeric',
-    })
-  }
+  // Finished calls from the last two weeks that still have no summary
+  const needSummary = useMemo(() => {
+    const now = Date.now()
+    return appointments
+      .filter((a) => a.status !== 'CANCELLED' && !a.summaryUpdatedAt && new Date(a.scheduledEnd).getTime() < now && now - new Date(a.scheduledEnd).getTime() < 14 * 86400000)
+      .sort((a, b) => new Date(b.scheduledAt) - new Date(a.scheduledAt))
+  }, [appointments])
 
-  const formatTime = (dateString) => {
-    return new Date(dateString).toLocaleTimeString('en-US', {
-      hour: '2-digit',
-      minute: '2-digit',
-    })
-  }
+  if (!isHydrated || !doctorAuth.isAuthed) return null
 
-  if (!isHydrated) {
-    return (
-      <div className="min-h-screen bg-paper flex items-center justify-center">
-        <div className="text-center">
-          <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-primary-blue mb-4"></div>
-          <p className="text-gray-600">Loading...</p>
-        </div>
-      </div>
-    )
-  }
-
-  if (!doctorAuth.isAuthed || !doctorAuth.isOnboarded) {
-    return null
-  }
+  const isToday = sameDay(selected, new Date())
+  const heading = selected.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' })
 
   return (
-    <div className="min-h-screen bg-paper relative">
-      <MobileMenuButton onClick={() => setSidebarOpen(true)} isOpen={sidebarOpen} />
-      <DashboardSidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
+    <div className="mx-auto max-w-[1180px] px-4 pb-16 pt-4 sm:px-6 lg:px-8 lg:pt-8">
+      <h1 className="text-[24px] font-bold leading-[1.2] text-ink sm:text-[28px] lg:text-[32px]">Appointments</h1>
+      <p className="mt-1 text-[15px] text-body">Pick a day to see its appointments.</p>
 
+      {needSummary.length > 0 && (
+        <div className="mt-4 rounded-card border border-line bg-warning-light p-4" role="status">
+          <p className="text-[14px] font-semibold text-warning-text">
+            {needSummary.length} finished {needSummary.length === 1 ? 'call has' : 'calls have'} no summary yet
+          </p>
+          <ul className="mt-2 hidden flex-wrap gap-2 sm:flex">
+            {needSummary.slice(0, 4).map((a) => (
+              <li key={a.id}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelected(startOfDay(new Date(a.scheduledAt)))
+                    openSummary(a)
+                  }}
+                  className="min-h-[44px] rounded-control border border-line-strong bg-surface px-3 text-[14px] font-semibold text-ink hover:bg-subtle"
+                >
+                  {a.patient?.name || 'Patient'} · {new Date(a.scheduledAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}
+                </button>
+              </li>
+            ))}
+          </ul>
+          <button
+            type="button"
+            onClick={() => {
+              const a = needSummary[0]
+              setSelected(startOfDay(new Date(a.scheduledAt)))
+              openSummary(a)
+            }}
+            className="mt-1 min-h-[44px] rounded-control border border-line-strong bg-surface px-3 text-[14px] font-semibold text-ink hover:bg-subtle sm:hidden"
+          >
+            Write up the latest
+          </button>
 
-      <div className="lg:ml-64 min-h-screen">
-        <div className="p-4 sm:p-6 lg:p-8 pt-4 sm:pt-6 lg:pt-8">
-          <div className="mb-6 sm:mb-8">
-            <div className="flex items-center justify-between">
-              <div>
-                <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 mb-2">My Appointments</h1>
-                <p className="text-sm sm:text-base text-gray-600">Manage your upcoming consultations</p>
-              </div>
-              {/* <button className="bg-primary-blue text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-primary-blue/90 transition-colors">
-                    Add Availability
-                </button> */}
-            </div>
-          </div>
+        </div>
+      )}
 
-          <div className="space-y-4">
-            {isLoading ? (
-              <div className="text-center py-12">
-                <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-primary-blue"></div>
-                <p className="mt-4 text-gray-600">Loading appointments...</p>
-              </div>
-            ) : appointments.length > 0 ? (
-              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                {appointments.map((appointment) => {
-                  // Determine status logic if needed (upcoming vs past)
-                  const isPast = new Date(appointment.scheduledEnd) < new Date()
+      <div className="mt-4 grid gap-4 lg:mt-6 lg:grid-cols-[minmax(0,1fr)_360px] lg:gap-6">
+        <div className="order-2 lg:order-1">
+          <h2 className="text-[18px] font-semibold text-ink">
+            {isToday ? 'Today' : heading}
+            <span className="ml-2 text-[14px] font-normal text-muted tabular">
+              {dayList.length} {dayList.length === 1 ? 'appointment' : 'appointments'}
+            </span>
+          </h2>
+          {isToday && <p className="text-[13px] text-muted">{heading}</p>}
 
-                  const isOngoing = !isPast && new Date(appointment.scheduledAt) <= new Date()
-                  return (
-                    <div key={appointment.id} className={`bg-white rounded-xl border ${isPast ? 'border-gray-200 bg-gray-50' : isOngoing ? 'border-green-200 shadow-sm' : 'border-gray-200 shadow-sm'} p-5 flex flex-col h-full`}>
-                      <div className="flex justify-between items-start mb-4">
-                        <div className="flex items-center space-x-3">
-                          <div className={`w-10 h-10 rounded-full flex items-center justify-center ${isOngoing ? 'bg-green-50 text-green-600' : 'bg-blue-50 text-primary-blue'}`}>
-                            <Calendar className="w-5 h-5" />
-                          </div>
-                          <div>
-                            <h3 className="font-semibold text-gray-900 line-clamp-1">{appointment.meetingName || 'Consultation'}</h3>
-                            <div className="flex items-center text-xs text-gray-500 mt-1">
-                              <Clock className="w-3 h-3 mr-1" />
-                              <span>{formatTime(appointment.scheduledAt)} - {formatTime(appointment.scheduledEnd)}</span>
-                            </div>
-                          </div>
-                        </div>
-                        {/* Status Badge */}
-                        {isOngoing ? (
-                          <span className="px-2 py-1 rounded text-xs font-medium bg-green-100 text-green-700 animate-pulse">
-                            Live Now
-                          </span>
-                        ) : (
-                          <span className={`px-2 py-1 rounded text-xs font-medium ${isPast ? 'bg-gray-200 text-gray-600' : 'bg-blue-100 text-blue-700'}`}>
-                            {isPast ? 'Completed' : 'Upcoming'}
-                          </span>
-                        )}
-                      </div>
+          {error && (
+            <p role="alert" className="mt-3 rounded-control bg-error-light p-3 text-[14px] text-error">
+              {error}
+            </p>
+          )}
 
-                      <div className="border-t border-gray-100 pt-4 mt-auto">
-                        <div className="flex items-center mb-4">
-                          <div className="w-8 h-8 rounded-full bg-gray-200 flex items-center justify-center text-gray-500 mr-3">
-                            <User className="w-4 h-4" />
-                          </div>
-                          <div>
-                            <p className="text-sm font-medium text-gray-900">{appointment.patient?.name || 'Unknown Patient'}</p>
-                            <p className="text-xs text-gray-500">{formatDate(appointment.scheduledAt)}</p>
-                          </div>
-                        </div>
-
-                        {!isPast && (
-                          <Link
-                            href={`/meeting/${appointment.id}`}
-                            className={`w-full flex items-center justify-center space-x-2 py-2 rounded-lg text-sm font-medium transition-colors ${isOngoing
-                              ? 'bg-green-500 hover:bg-green-600 text-white'
-                              : 'bg-primary-blue hover:bg-blue-700 text-white'
-                            }`}
-                          >
-                            <Video className="w-4 h-4" />
-                            <span>{isOngoing ? 'Join Now' : 'Join Call'}</span>
-                          </Link>
-                        )}
-                        {isPast && (
-                          <button disabled className="w-full flex items-center justify-center space-x-2 bg-gray-100 text-gray-400 py-2 rounded-lg text-sm font-medium cursor-not-allowed">
-                            <span>Ended</span>
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  )
-                })}
+          <div className="mt-3 space-y-4">
+            {appointmentsLoading ? (
+              [1, 2].map((i) => <div key={i} className="h-[170px] animate-pulse rounded-card border border-line bg-subtle" aria-busy="true" aria-label="Loading" />)
+            ) : dayList.length === 0 ? (
+              <div className="rounded-card border border-line bg-surface p-6 text-center">
+                <p className="text-[15px] text-body">No appointments on this day.</p>
               </div>
             ) : (
-              <div className="text-center py-16 bg-white rounded-xl border border-gray-200">
-                <Calendar className="w-12 h-12 text-gray-300 mx-auto mb-4" />
-                <h3 className="text-lg font-medium text-gray-900">No appointments found</h3>
-                <p className="text-gray-500 mt-2">Scheduled meetings will appear here.</p>
-              </div>
+              dayList.map((a) => (
+                <DoctorAppointmentCard key={a.id} appointment={a} {...cardProps} />
+              ))
             )}
           </div>
         </div>
+
+        <div className="order-1 lg:order-2 lg:sticky lg:top-6 lg:self-start">
+          <DoctorCalendar appointments={appointments} selected={selected} onSelect={setSelected} hideList />
+        </div>
+      </div>
+
+      {host}
+    </div>
+  )
+}
+
+export default function AppointmentsPage() {
+  return (
+    <div className="min-h-screen bg-page">
+      <DashboardSidebar />
+      <div className="min-h-screen lg:ml-64">
+        <Suspense fallback={null}>
+          <AppointmentsContent />
+        </Suspense>
       </div>
     </div>
   )
