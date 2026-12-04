@@ -77,7 +77,7 @@ Rules:
 - The interface stays blue (`#285AE8`). Burgundy is **not** used for buttons, links or the active state, and it never replaces red for errors.
 - The logo is shown as the supplied image (`BrandWordmark`). Do not recolour, stretch or redraw it. On dark backgrounds it sits in a white pill, with no shadow.
 - Burgundy shades may be introduced later, but only as a deliberate, documented decision: add the full scale here (base, hover, pressed, light) with checked contrast, and say which jobs it takes (for example brand moments, illustrations or a secondary emphasis). Until then, do not use burgundy anywhere except the logo.
-- Keep burgundy visibly different from the error red (`#C62828`) so a burgundy accent is never read as an error. Colour is still never the only signal.
+- Keep burgundy visibly different from the error red (`#C93636`) so a burgundy accent is never read as an error. Colour is still never the only signal.
 
 ### Neutral colours
 
