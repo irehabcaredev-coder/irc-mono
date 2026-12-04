@@ -42,7 +42,7 @@ export default function CallHeader({ title, live, startedAt, now, scheduledEnd, 
     <header className="flex min-h-[56px] items-center justify-between gap-3 bg-ink px-4 text-white sm:px-6">
       <div className="flex min-w-0 items-center gap-4">
         <span className="hidden shrink-0 rounded-control bg-white px-2 py-1 sm:block">
-          <BrandWordmark size="sm" />
+          <BrandWordmark size="sm" variant="dark" />
         </span>
         <h1 className="truncate text-[15px] font-semibold sm:text-[17px]">{title}</h1>
       </div>

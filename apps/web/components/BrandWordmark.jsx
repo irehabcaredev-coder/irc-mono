@@ -23,7 +23,7 @@ export default function BrandWordmark({
 
   if (variant === 'dark') {
     return (
-      <span className={`inline-flex items-center rounded-lg bg-white px-3.5 py-2 shadow-sm ${className}`}>
+      <span className={`inline-flex items-center rounded-lg bg-white px-3.5 py-2 ${className}`}>
         <img
           src="/logo.png"
           alt={BRAND_NAME}
