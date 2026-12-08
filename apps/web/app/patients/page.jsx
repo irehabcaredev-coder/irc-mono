@@ -20,6 +20,7 @@ import CityPicker from '@/components/CityPicker'
 import DoctorCard from '@/components/patients/DoctorCard'
 import DashboardOverview from '@/components/patients/DashboardOverview'
 import ChatInterface from '@/components/patients/ChatInterface'
+import PatientAITools from '@/components/patients/PatientAITools'
 import { usePatientStore } from '@/store/usePatientStore'
 import { fetchAllDoctors } from '@/lib/doctorApi'
 import { transformApiDoctorToCard } from '@/lib/dataTransformers'
@@ -72,6 +73,9 @@ function PatientsContent() {
   const verifiedOnly = usePatientStore((state) => state.verifiedOnly)
   const setVerifiedOnly = usePatientStore((state) => state.setVerifiedOnly)
   const [filtersOpen, setFiltersOpen] = useState(false)
+  const [aiMode, setAiMode] = useState('chat') // 'chat' | 'tools'
+  const [aiTool, setAiTool] = useState('intake') // 'intake' | 'report' | 'practice' | 'screening'
+  const [practicePrefill, setPracticePrefill] = useState(null)
   const setAuthSuccess = usePatientStore((state) => state.setAuthSuccess)
   const isAuthed = usePatientStore((state) => state.isAuthed)
   const openAuthModal = usePatientStore((state) => state.openAuthModal)
@@ -266,7 +270,47 @@ function PatientsContent() {
     }
 
     if (activeTab === 'CHAT_AI' && isAuthed) {
-      return <ChatInterface />
+      return (
+        <div>
+          <div className="mx-auto flex max-w-[920px] flex-wrap items-center justify-between gap-3 px-4 pt-4 sm:px-6 lg:px-8">
+            <h1 className="text-[22px] font-bold leading-[1.2] text-ink">Ask AI</h1>
+            <div role="tablist" aria-label="AI workspace mode" className="inline-flex rounded-control border border-line bg-surface p-1">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={aiMode === 'chat'}
+                onClick={() => setAiMode('chat')}
+                className={`min-h-[36px] rounded-control px-3.5 text-[13px] font-semibold transition-colors ${
+                  aiMode === 'chat' ? 'bg-primary-light text-primary' : 'text-ink hover:bg-subtle'
+                }`}
+              >
+                Chat
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={aiMode === 'tools'}
+                onClick={() => setAiMode('tools')}
+                className={`min-h-[36px] rounded-control px-3.5 text-[13px] font-semibold transition-colors ${
+                  aiMode === 'tools' ? 'bg-primary-light text-primary' : 'text-ink hover:bg-subtle'
+                }`}
+              >
+                Care tools
+              </button>
+            </div>
+          </div>
+          {aiMode === 'tools' ? (
+            <PatientAITools
+              key={practicePrefill ? 'practice-prefill' : aiTool}
+              initialTool={practicePrefill ? 'practice' : aiTool}
+              prefillPractice={practicePrefill}
+              onConsumePrefill={() => setPracticePrefill(null)}
+            />
+          ) : (
+            <ChatInterface />
+          )}
+        </div>
+      )
     }
 
     if (activeTab === 'APPOINTMENTS') {
@@ -274,7 +318,20 @@ function PatientsContent() {
         <div className="mx-auto max-w-[920px] px-4 pb-16 pt-8 sm:px-6 lg:px-8">
           <h1 className="text-[28px] font-bold leading-[1.2] text-ink sm:text-[32px]">My appointments</h1>
           <div className="mt-6">
-            <PatientAppointments openAuthModal={openAuthModal} isAuthed={isAuthed} />
+            <PatientAppointments
+              openAuthModal={openAuthModal}
+              isAuthed={isAuthed}
+              onAskAiPlan={(apt) => {
+                const plan = [
+                  apt.summary && `Summary: ${apt.summary}`,
+                  apt.prescription && `Prescription / exercises: ${apt.prescription}`,
+                  apt.medicines && `Medicines: ${apt.medicines}`,
+                ].filter(Boolean).join('\n\n')
+                setPracticePrefill({ plan, doctorName: withTitle(apt.doctor?.name || 'your doctor') })
+                setAiMode('tools')
+                setActiveTab('CHAT_AI')
+              }}
+            />
           </div>
         </div>
       )
@@ -299,7 +356,23 @@ function PatientsContent() {
 
     return (
       <div className="mx-auto max-w-[920px] px-4 pb-16 pt-8 sm:px-6 lg:px-8">
-        <h1 className="text-[28px] font-bold leading-[1.2] text-ink sm:text-[32px]">Find a doctor</h1>
+        <div className="flex flex-wrap items-baseline justify-between gap-3">
+          <h1 className="text-[28px] font-bold leading-[1.2] text-ink sm:text-[32px]">Find a doctor</h1>
+          {isAuthed && (
+            <button
+              type="button"
+              onClick={() => {
+                setAiTool('screening')
+                setAiMode('tools')
+                setActiveTab('CHAT_AI')
+              }}
+              className="inline-flex min-h-[44px] items-center gap-1.5 text-[14px] font-semibold text-primary hover:text-primary-hover"
+            >
+              <Sparkles className="h-4 w-4" aria-hidden="true" />
+              Not sure who to see? Quick self-check
+            </button>
+          )}
+        </div>
 
         {/* The two things most people filter by sit in the row; everything else is behind the Filters button */}
         <form
@@ -488,7 +561,7 @@ export default function PatientsPage() {
 }
 
 
-function PatientAppointments({ isAuthed, openAuthModal }) {
+function PatientAppointments({ isAuthed, openAuthModal, onAskAiPlan }) {
   const router = useRouter()
   const setActiveTab = usePatientStore((state) => state.setActiveTab)
   const { stage } = usePatientActivity()
@@ -583,6 +656,7 @@ function PatientAppointments({ isAuthed, openAuthModal }) {
                   onJoin={(id) => router.push(`/meeting/${id}`)}
                   onNote={(a, tab) => setThread({ id: a.doctorId, name: withTitle(a.doctor?.name || 'your doctor'), tab })}
                   onChange={setChangeFor}
+                  onAskAiPlan={onAskAiPlan}
                 />
               ))}
             </div>

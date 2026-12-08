@@ -1,6 +1,6 @@
 'use client'
 
-import { CalendarDays, Clock, Video } from 'lucide-react'
+import { CalendarDays, Clock, Sparkles, Video } from 'lucide-react'
 
 const withTitle = (name = '') => (/^(dr|prof)\.?\s/i.test(name.trim()) ? name.trim() : `Dr. ${name.trim()}`)
 
@@ -13,7 +13,7 @@ const primary =
  * One appointment in the patient's list. What can be done depends on where it is in time:
  * still to come (join, write to the doctor, upload reports, ask to change it), or finished.
  */
-export default function AppointmentCard({ appointment, onJoin, onNote, onChange }) {
+export default function AppointmentCard({ appointment, onJoin, onNote, onChange, onAskAiPlan }) {
   const now = Date.now()
   const start = new Date(appointment.scheduledAt).getTime()
   const end = new Date(appointment.scheduledEnd || appointment.scheduledAt).getTime()
@@ -75,6 +75,16 @@ export default function AppointmentCard({ appointment, onJoin, onNote, onChange 
               ))}
           </dl>
           <p className="mt-3 text-[12px] leading-[1.5] text-muted">Follow your doctor&apos;s advice. For anything urgent or unclear, send them a note or call your local emergency number.</p>
+          {onAskAiPlan && (
+            <button
+              type="button"
+              onClick={() => onAskAiPlan(appointment)}
+              className="mt-3 inline-flex min-h-[36px] items-center gap-1.5 rounded-control border border-line-strong bg-surface px-3 text-[13px] font-semibold text-ink transition-colors hover:bg-primary-light hover:text-primary"
+            >
+              <Sparkles className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+              Ask AI about this plan
+            </button>
+          )}
         </div>
       )}
 

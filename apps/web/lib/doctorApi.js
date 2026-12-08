@@ -707,3 +707,25 @@ export const removeBank = async (unlockToken) => {
     throw new ApiError('Failed to remove bank details', 0, 'UNKNOWN_ERROR')
   }
 }
+
+export async function forgotDoctorPassword(email) {
+  try {
+    return await apiPost('/doctors/forgot-password', { email: email.trim() }, { skipAuth: true })
+  } catch (error) {
+    if (error instanceof ApiError) throw error
+    throw new ApiError('Could not send reset code', 0, 'UNKNOWN_ERROR')
+  }
+}
+
+export async function resetDoctorPassword(email, otp, newPassword) {
+  try {
+    return await apiPost(
+      '/doctors/reset-password',
+      { email: email.trim(), otp: otp.trim(), newPassword },
+      { skipAuth: true }
+    )
+  } catch (error) {
+    if (error instanceof ApiError) throw error
+    throw new ApiError('Could not reset password', 0, 'UNKNOWN_ERROR')
+  }
+}

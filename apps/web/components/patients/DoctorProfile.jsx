@@ -5,7 +5,7 @@ import { useQuery } from '@tanstack/react-query'
 import { BadgeCheck, Clock, Globe, GraduationCap, MapPin, MessageCircle, Phone, X } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import { usePatientStore } from '@/store/usePatientStore'
-import { fetchDoctorProfile } from '@/lib/doctorApi'
+import { fetchDoctorProfile, fetchPublicDoctor } from '@/lib/doctorApi'
 import { transformApiDoctorToCard } from '@/lib/dataTransformers'
 import { whatsappUrl } from '@/lib/phone'
 import { describeAvailability } from '@/lib/availability'
@@ -17,8 +17,11 @@ export default function DoctorProfile() {
     usePatientStore()
 
   const { data: apiDoctor, isLoading } = useQuery({
-    queryKey: ['doctor', selectedDoctorId],
-    queryFn: () => fetchDoctorProfile(selectedDoctorId, { usePatientToken: true }),
+    queryKey: ['doctor', selectedDoctorId, isAuthed ? 'authed' : 'public'],
+    queryFn: () =>
+      isAuthed
+        ? fetchDoctorProfile(selectedDoctorId, { usePatientToken: true })
+        : fetchPublicDoctor(selectedDoctorId),
     enabled: !!selectedDoctorId && profileDrawerOpen,
   })
 

@@ -2,8 +2,9 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { X } from 'lucide-react'
+import { Loader2, Sparkles, X } from 'lucide-react'
 import { fetchThread, sendThreadMessage } from '@/lib/messageApi'
+import { assistMessaging } from '@/lib/ircAiApi'
 import { ApiError } from '@/lib/apiClient'
 import FilesPanel from '@/components/FilesPanel'
 
@@ -22,6 +23,8 @@ export default function MessageThreadDialog({ otherId, otherName, asPatient, onC
   const [text, setText] = useState('')
   const [sending, setSending] = useState(false)
   const [error, setError] = useState('')
+  const [suggesting, setSuggesting] = useState(false)
+  const [suggestions, setSuggestions] = useState([])
   const closeRef = useRef(null)
   const listRef = useRef(null)
 
@@ -61,11 +64,37 @@ export default function MessageThreadDialog({ otherId, otherName, asPatient, onC
     try {
       await sendThreadMessage(otherId, body, { asPatient })
       setText('')
+      setSuggestions([])
       await queryClient.invalidateQueries({ queryKey: ['thread', asPatient ? 'patient' : 'doctor', otherId] })
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Something went wrong. Please try again.')
     } finally {
       setSending(false)
+    }
+  }
+
+  const handleSuggestReplies = async () => {
+    if (asPatient || messages.length === 0 || suggesting) return
+    setSuggesting(true)
+    setError('')
+    try {
+      const threadPayload = messages.slice(-15).map((m) => ({
+        sender: m.fromMe ? 'doctor' : 'patient',
+        content: m.body,
+        sent_at: m.createdAt,
+      }))
+      const res = await assistMessaging({
+        mode: 'suggest_replies',
+        messages: threadPayload,
+        patient_name: otherName || null,
+        tone: 'warm',
+      })
+      const list = res?.data?.suggested_replies || res?.suggested_replies || []
+      setSuggestions(list)
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Could not suggest replies right now.')
+    } finally {
+      setSuggesting(false)
     }
   }
 
@@ -139,6 +168,37 @@ export default function MessageThreadDialog({ otherId, otherName, asPatient, onC
             <p className="text-[14px] leading-[1.5] text-body">You have sent a few notes already. You can write again once the doctor replies.</p>
           ) : (
             <>
+              {!asPatient && messages.length > 0 && (
+                <div className="mb-2.5">
+                  <button
+                    type="button"
+                    onClick={handleSuggestReplies}
+                    disabled={suggesting || sending}
+                    className="inline-flex min-h-[36px] items-center gap-1.5 rounded-control border border-line-strong bg-surface px-3 text-[13px] font-semibold text-ink transition-colors hover:bg-subtle disabled:opacity-50"
+                  >
+                    {suggesting ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" /> : <Sparkles className="h-3.5 w-3.5 text-primary" aria-hidden="true" />}
+                    {suggesting ? 'Drafting replies...' : 'Suggest reply'}
+                  </button>
+                  {suggestions.length > 0 && (
+                    <div className="mt-2 space-y-1.5 rounded-control border border-line bg-subtle p-2.5">
+                      <p className="text-[12px] font-medium text-muted">Click a draft to edit before sending:</p>
+                      {suggestions.map((reply, idx) => (
+                        <button
+                          key={idx}
+                          type="button"
+                          onClick={() => {
+                            setText(reply.slice(0, LIMIT))
+                            setSuggestions([])
+                          }}
+                          className="block w-full rounded-control border border-line bg-surface px-3 py-2 text-left text-[13px] leading-[1.45] text-ink transition-colors hover:bg-primary-light hover:text-primary"
+                        >
+                          {reply}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
               <label htmlFor="thread-text" className="sr-only">
                 Your note
               </label>

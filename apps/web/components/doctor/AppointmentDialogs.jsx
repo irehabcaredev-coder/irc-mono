@@ -1,8 +1,9 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { X } from 'lucide-react'
+import { Loader2, Sparkles, X } from 'lucide-react'
 import { cancelAppointment, rescheduleAppointment, saveAppointmentSummary } from '@/lib/appointmentApi'
+import { extractFollowUps, generatePatientSummary, generateSoapNotes } from '@/lib/ircAiApi'
 import { ApiError } from '@/lib/apiClient'
 
 const field = 'w-full rounded-control border border-line-input bg-surface px-3 py-2.5 text-[16px] text-ink hover:border-muted'
@@ -48,6 +49,56 @@ export function SummaryDialog({ appointment, onClose, onSaved, onAttachPdf }) {
   const [medicines, setMedicines] = useState(appointment.medicines || '')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
+  const [aiBusy, setAiBusy] = useState('') // '' | 'soap' | 'patient' | 'followups'
+  const [aiHint, setAiHint] = useState('')
+  const [followUpPreview, setFollowUpPreview] = useState(null)
+
+  const runAiAssist = async (mode) => {
+    const sourceText = summary.trim() || prescription.trim()
+    if (sourceText.length < 5) {
+      setAiHint('Write a few quick notes in Call summary first, then use AI to structure or simplify them.')
+      return
+    }
+    setAiBusy(mode)
+    setAiHint('')
+    setError('')
+    try {
+      const patientCtx = {
+        name: appointment.patient?.name || null,
+        age: appointment.patient?.age || null,
+        preferred_language: 'English',
+      }
+      if (mode === 'soap') {
+        const res = await generateSoapNotes({ raw_notes: sourceText, patient: patientCtx })
+        const d = res?.data || res
+        const formatted = [
+          d.subjective && `Subjective: ${d.subjective}`,
+          d.objective && `Objective: ${d.objective}`,
+          d.assessment && `Assessment: ${d.assessment}`,
+          d.plan && `Plan: ${d.plan}`,
+        ].filter(Boolean).join('\n\n')
+        if (formatted) setSummary(formatted.slice(0, 4000))
+        setAiHint('SOAP draft added below. Review and edit before saving.')
+      } else if (mode === 'patient') {
+        const res = await generatePatientSummary({ clinical_notes: sourceText, patient: patientCtx })
+        const d = res?.data || res
+        const summaryText = [d.visit_summary, ...(d.key_takeaways || []).map((t) => `- ${t}`)].filter(Boolean).join('\n')
+        if (summaryText) setSummary(summaryText.slice(0, 4000))
+        if (d.home_exercises?.length) {
+          const exercisesText = d.home_exercises.map((ex) => `${ex.title} (${ex.frequency}): ${ex.instructions}`).join('\n\n')
+          setPrescription((prev) => (prev.trim() ? `${prev.trim()}\n\n${exercisesText}` : exercisesText).slice(0, 3000))
+        }
+        setAiHint('Patient-friendly draft ready below. Review before saving.')
+      } else if (mode === 'followups') {
+        const res = await extractFollowUps({ clinical_notes: sourceText })
+        setFollowUpPreview(res?.data || res)
+      }
+    } catch (err) {
+      setError(errText(err))
+    } finally {
+      setAiBusy('')
+    }
+  }
 
   const save = async (e) => {
     e.preventDefault()
@@ -77,9 +128,46 @@ export function SummaryDialog({ appointment, onClose, onSaved, onAttachPdf }) {
     </div>
   )
 
+  const aiChipBtn =
+    'inline-flex min-h-[36px] items-center gap-1.5 rounded-control border border-line-strong bg-surface px-3 text-[13px] font-semibold text-ink transition-colors hover:bg-subtle disabled:cursor-not-allowed disabled:opacity-50'
+
   return (
     <Frame titleId="summary-title" title={appointment.summaryUpdatedAt ? 'Edit the summary' : 'Write up this call'} subtitle={`${patientName(appointment)} · ${whenText(appointment.scheduledAt)}`} onClose={onClose}>
       <form onSubmit={save} noValidate>
+        <div className="mt-4 rounded-control border border-line bg-subtle p-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-muted">
+              <Sparkles className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+              AI draft assist
+            </span>
+            <button type="button" disabled={!!aiBusy} onClick={() => runAiAssist('soap')} className={aiChipBtn}>
+              {aiBusy === 'soap' && <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />}
+              Draft SOAP
+            </button>
+            <button type="button" disabled={!!aiBusy} onClick={() => runAiAssist('patient')} className={aiChipBtn}>
+              {aiBusy === 'patient' && <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />}
+              Patient-friendly
+            </button>
+            <button type="button" disabled={!!aiBusy} onClick={() => runAiAssist('followups')} className={aiChipBtn}>
+              {aiBusy === 'followups' && <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />}
+              Follow-ups
+            </button>
+          </div>
+          {aiHint && <p className="mt-2 text-[12px] text-body">{aiHint}</p>}
+          {followUpPreview && (
+            <div className="mt-2.5 rounded-control border border-line bg-surface p-2.5 text-[13px] text-body">
+              {followUpPreview.follow_up_recommended_in_days && (
+                <p className="font-semibold text-ink">Suggested follow-up: in {followUpPreview.follow_up_recommended_in_days} days</p>
+              )}
+              {followUpPreview.patient_tasks?.length > 0 && (
+                <ul className="mt-1 list-disc space-y-0.5 pl-4">
+                  {followUpPreview.patient_tasks.map((task, idx) => <li key={idx}>{task}</li>)}
+                </ul>
+              )}
+            </div>
+          )}
+        </div>
+
         {area('sum-summary', 'Call summary', summary, setSummary, 4000, 5, 'What was discussed and found.')}
         {area('sum-rx', 'Prescription', prescription, setPrescription, 3000, 3, 'Therapy, exercises or tests advised.')}
         {area('sum-meds', 'Medicines suggested', medicines, setMedicines, 3000, 3, 'Name, dose and how long, if any.')}
