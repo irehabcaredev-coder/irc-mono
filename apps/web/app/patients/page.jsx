@@ -316,7 +316,20 @@ function PatientsContent() {
         <div className="mx-auto max-w-[920px] px-4 pb-16 pt-8 sm:px-6 lg:px-8">
           <h1 className="text-[28px] font-bold leading-[1.2] text-ink sm:text-[32px]">My appointments</h1>
           <div className="mt-6">
-            <PatientAppointments openAuthModal={openAuthModal} isAuthed={isAuthed} />
+            <PatientAppointments
+              openAuthModal={openAuthModal}
+              isAuthed={isAuthed}
+              onAskAiPlan={(apt) => {
+                const plan = [
+                  apt.summary && `Summary: ${apt.summary}`,
+                  apt.prescription && `Prescription / exercises: ${apt.prescription}`,
+                  apt.medicines && `Medicines: ${apt.medicines}`,
+                ].filter(Boolean).join('\n\n')
+                setPracticePrefill({ plan, doctorName: withTitle(apt.doctor?.name || 'your doctor') })
+                setAiMode('tools')
+                setActiveTab('CHAT_AI')
+              }}
+            />
           </div>
         </div>
       )
@@ -530,7 +543,7 @@ export default function PatientsPage() {
 }
 
 
-function PatientAppointments({ isAuthed, openAuthModal }) {
+function PatientAppointments({ isAuthed, openAuthModal, onAskAiPlan }) {
   const router = useRouter()
   const setActiveTab = usePatientStore((state) => state.setActiveTab)
   const { stage } = usePatientActivity()
@@ -625,6 +638,7 @@ function PatientAppointments({ isAuthed, openAuthModal }) {
                   onJoin={(id) => router.push(`/meeting/${id}`)}
                   onNote={(a, tab) => setThread({ id: a.doctorId, name: withTitle(a.doctor?.name || 'your doctor'), tab })}
                   onChange={setChangeFor}
+                  onAskAiPlan={onAskAiPlan}
                 />
               ))}
             </div>
