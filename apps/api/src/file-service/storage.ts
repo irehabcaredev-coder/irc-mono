@@ -43,6 +43,26 @@ export const deleteObject = async (key: string) => {
     await fs.rm(path.join(localDir(), key), { force: true });
 };
 
+export const getObject = async (key: string): Promise<{ body: Buffer; contentType?: string } | null> => {
+    if (r2Configured()) {
+        try {
+            const out = await r2().send(new GetObjectCommand({ Bucket: process.env.R2_BUCKET!, Key: key }));
+            if (!out.Body) return null;
+            const bytes = await out.Body.transformToByteArray();
+            return { body: Buffer.from(bytes), contentType: out.ContentType };
+        } catch {
+            return null;
+        }
+    }
+    if (!localAllowed()) return null;
+    try {
+        const body = await fs.readFile(path.join(localDir(), key));
+        return { body };
+    } catch {
+        return null;
+    }
+};
+
 const localSecret = () => process.env.JWT_SECRET || 'local';
 const sign = (payload: string) => crypto.createHmac('sha256', localSecret()).update(payload).digest('base64url');
 
