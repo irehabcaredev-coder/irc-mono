@@ -1,5 +1,6 @@
 'use client'
 
+import { useEffect, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import Header from '@/components/patients/Header'
 import Sidebar from '@/components/patients/Sidebar'
@@ -17,10 +18,18 @@ import { transformApiDoctorToCard } from '@/lib/dataTransformers'
 export default function SavedDoctorsPage() {
   const { isAuthed, patientProfile } = usePatientStore()
   const viewedDoctors = usePatientStore((state) => state.viewedDoctors)
+  const setSavedDoctorIds = usePatientStore((state) => state.setSavedDoctorIds)
   const patientId = patientProfile?.patientId
   const router = useRouter()
   const setActiveTab = usePatientStore((state) => state.setActiveTab)
   const { stage } = usePatientActivity()
+  const [hydrated, setHydrated] = useState(false)
+
+  useEffect(() => setHydrated(true), [])
+  useEffect(() => {
+    if (!hydrated) return
+    if (!isAuthed) router.push('/login')
+  }, [hydrated, isAuthed, router])
 
   // Fetch saved doctors from API (only if patient is authenticated)
   const { data: savedDoctorsResponse, isLoading: isLoadingSaved } = useQuery({
@@ -44,6 +53,15 @@ export default function SavedDoctorsPage() {
 
   // Transform saved doctors from API to card format
   const savedDoctors = (savedDoctorsResponse?.data || []).map(transformApiDoctorToCard).filter(Boolean)
+
+  useEffect(() => {
+    if (Array.isArray(savedDoctorsResponse?.data)) {
+      setSavedDoctorIds(savedDoctors.map((d) => d.id))
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [savedDoctorsResponse])
+
+  if (!hydrated || !isAuthed) return null
 
   // Transform all doctors for recently viewed
   const allDoctors = (apiDoctorsResponse || []).map(transformApiDoctorToCard).filter(Boolean)

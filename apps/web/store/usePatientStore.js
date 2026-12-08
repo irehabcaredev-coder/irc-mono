@@ -82,6 +82,8 @@ export const usePatientStore = create(
           requestedDoctorIds: state.requestedDoctorIds.includes(doctorId) ? state.requestedDoctorIds : [...state.requestedDoctorIds, doctorId],
         })),
 
+      setSavedDoctorIds: (ids) => set({ savedDoctorIds: Array.isArray(ids) ? ids : [] }),
+
       toggleSavedDoctor: async (doctorId) => {
         const state = get()
         const isSaved = state.savedDoctorIds.includes(doctorId)
