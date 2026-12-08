@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Camera, Loader2, Trash2 } from 'lucide-react'
 import Avatar from '@/components/Avatar'
 
-const MAX_BYTES = 10 * 1024 * 1024
+const MAX_BYTES = 30 * 1024 * 1024
 const ACCEPTED = ['image/jpeg', 'image/png', 'image/webp']
 
 /**
@@ -15,7 +15,7 @@ export default function AvatarUpload({
   name = '',
   fallback = 'U',
   src = null,
-  hint = 'JPG, PNG or WebP, up to 10 MB.',
+  hint = 'JPG, PNG or WebP, up to 30 MB.',
   onUpload,
   onRemove,
   onChanged,
@@ -47,7 +47,7 @@ export default function AvatarUpload({
       return
     }
     if (file.size > MAX_BYTES) {
-      setError('Photo must be 10 MB or smaller.')
+      setError('Photo must be 30 MB or smaller.')
       return
     }
 

@@ -201,7 +201,7 @@ export default function SettingsPage() {
               name={name || 'Patient'}
               fallback="P"
               src={profileImageUrl}
-              hint="Optional. Only you and the doctors you consult can see this. JPG, PNG or WebP, up to 10 MB."
+              hint="Optional. Only you and the doctors you consult can see this. JPG, PNG or WebP, up to 30 MB."
               onUpload={uploadPatientAvatar}
               onRemove={removePatientAvatar}
               onChanged={(nextUrl) => {

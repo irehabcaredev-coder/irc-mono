@@ -8,11 +8,11 @@ import { sessionSecret } from '../config/secrets';
 import { BAD_REQUEST, SERVICE_UNAVAILABLE } from '../utils/httpStatusCodes';
 import { deleteObject, getObject, putObject, storageReady } from './storage';
 
-// Photos are accepted up to 10 MB and always shrunk before they are stored (see compressAvatar)
-export const AVATAR_MAX_BYTES = 10 * 1024 * 1024;
+// Photos are accepted up to 30 MB (a big phone photo) and always shrunk before they are stored (see compressAvatar)
+export const AVATAR_MAX_BYTES = 30 * 1024 * 1024;
 const AVATAR_MAX_SIDE = 512; // px, longest side. The biggest place a photo is shown is 80 px, so this is sharp on any screen
 const AVATAR_QUALITY = 80;
-const AVATAR_MAX_PIXELS = 40_000_000; // refuse decompression bombs: a small file that unpacks into a huge image
+const AVATAR_MAX_PIXELS = 120_000_000; // refuse decompression bombs: a small file that unpacks into a huge image
 const PATIENT_LINK_HOURS = 1;
 const ALLOWED_MIMES = ['image/jpeg', 'image/png', 'image/webp'];
 
@@ -37,7 +37,7 @@ export const uploadAvatarMiddleware = (req: Request, res: Response, next: NextFu
         if (err instanceof multer.MulterError) {
             return next(
                 new AppError(
-                    err.code === 'LIMIT_FILE_SIZE' ? 'Photo must be 10 MB or smaller.' : err.message,
+                    err.code === 'LIMIT_FILE_SIZE' ? 'Photo must be 30 MB or smaller.' : err.message,
                     err.code === 'LIMIT_FILE_SIZE' ? 413 : BAD_REQUEST
                 )
             );
@@ -127,7 +127,7 @@ export async function saveAvatar(
         throw new AppError('Please choose a photo to upload.', BAD_REQUEST);
     }
     if (buffer.length > AVATAR_MAX_BYTES) {
-        throw new AppError('Photo must be 10 MB or smaller.', 413);
+        throw new AppError('Photo must be 30 MB or smaller.', 413);
     }
     const detected = detectImageType(buffer);
     if (!detected) {

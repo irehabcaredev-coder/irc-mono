@@ -149,7 +149,7 @@ export default function ProfilePage() {
                       name={profile.name || 'Doctor'}
                       fallback="DR"
                       src={profile.profileImageUrl || null}
-                      hint="A clear, friendly photo helps patients recognize you. JPG, PNG or WebP, up to 10 MB."
+                      hint="A clear, friendly photo helps patients recognize you. JPG, PNG or WebP, up to 30 MB."
                       onUpload={uploadDoctorAvatar}
                       onRemove={removeDoctorAvatar}
                       onChanged={async () => {
