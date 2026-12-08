@@ -1,6 +1,7 @@
 import prisma from '../config/prisma';
 import { AppError } from '../utils/AppError';
 import { NOT_FOUND } from '../utils/httpStatusCodes';
+import { avatarUrlFor } from '../file-service/avatar.service';
 
 /**
  * A doctor's patients: people who asked this doctor for an appointment or have an appointment with them. Someone who only
@@ -9,7 +10,7 @@ import { NOT_FOUND } from '../utils/httpStatusCodes';
  */
 const phoneVisible = (lead: { requestedAt: Date | null }, patient: { shareContactWithDoctors: boolean | null }) => !!lead.requestedAt || patient.shareContactWithDoctors === true;
 
-const PATIENT_FIELDS = { id: true, name: true, phone: true, age: true, gender: true, city: true, state: true, issues: true, shareContactWithDoctors: true, deletedAt: true } as const;
+const PATIENT_FIELDS = { id: true, name: true, profileImageKey: true, phone: true, age: true, gender: true, city: true, state: true, issues: true, shareContactWithDoctors: true, deletedAt: true } as const;
 
 export const listPatients = async (doctorId: string) => {
     const now = new Date();
@@ -41,6 +42,7 @@ export const listPatients = async (doctorId: string) => {
         return {
             patientId: l.patient.id,
             name: l.patient.name,
+            profileImageUrl: avatarUrlFor('patient', l.patient.id, l.patient.profileImageKey),
             phone: showPhone ? l.patient.phone : null,
             age: l.patient.age,
             gender: l.patient.gender,
@@ -74,7 +76,16 @@ export const getPatient = async (doctorId: string, patientId: string) => {
     if (!lead || lead.patient.deletedAt || (!lead.requestedAt && appointments.length === 0)) throw new AppError('Patient not found', NOT_FOUND);
 
     const p = lead.patient;
-    const shown = { id: p.id, name: p.name, age: p.age, gender: p.gender, city: p.city, state: p.state, issues: p.issues };
+    const shown = {
+        id: p.id,
+        name: p.name,
+        profileImageUrl: avatarUrlFor('patient', p.id, p.profileImageKey),
+        age: p.age,
+        gender: p.gender,
+        city: p.city,
+        state: p.state,
+        issues: p.issues,
+    };
     return {
         patient: { ...shown, phone: phoneVisible(lead, p) ? p.phone : null },
         request: lead.requestedAt

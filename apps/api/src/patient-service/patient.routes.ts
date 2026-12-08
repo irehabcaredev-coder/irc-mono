@@ -8,7 +8,8 @@ import * as patientService from './patient.service';
 import { patientSignupSchema, loginSchema, verifyOtpSchema, forgotPasswordSchema, resetPasswordSchema } from '../google-auth-service/auth.schema';
 import { authenticateJWT, AuthenticatedRequest } from '../middlewares/auth.middleware';
 import { authLimiter, otpLimiter } from '../middlewares/rateLimit';
-import { FORBIDDEN, NOT_FOUND } from '../utils/httpStatusCodes';
+import { BAD_REQUEST, FORBIDDEN, NOT_FOUND } from '../utils/httpStatusCodes';
+import { readAvatar, removeAvatar, saveAvatar, uploadAvatarMiddleware } from '../file-service/avatar.service';
 
 const router = Router();
 
@@ -121,6 +122,39 @@ router.get('/:patientId/saved-doctors', authenticateJWT, asyncHandler(async (req
 // The doctors this patient has asked for an appointment
 router.get('/me/requests', authenticateJWT, asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
     res.json({ success: true, data: await patientService.getMyRequests(requirePatient(req)) });
+}));
+
+// Profile photo upload / remove for the signed-in patient
+router.put('/me/avatar', authenticateJWT, uploadAvatarMiddleware, asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+    const patientId = requirePatient(req);
+    if (!req.file) throw new AppError('Please choose a photo to upload.', BAD_REQUEST);
+    const current = await patientService.findPatientById(patientId);
+    if (!current) throw new AppError('Patient not found', NOT_FOUND);
+    const { key, url } = await saveAvatar('patient', patientId, req.file.buffer, current.profileImageKey);
+    await patientService.updatePatientProfile(patientId, { profileImageKey: key });
+    res.json({ success: true, data: { profileImageUrl: url } });
+}));
+
+router.delete('/me/avatar', authenticateJWT, asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+    const patientId = requirePatient(req);
+    const current = await patientService.findPatientById(patientId);
+    if (!current) throw new AppError('Patient not found', NOT_FOUND);
+    await removeAvatar(current.profileImageKey);
+    await patientService.updatePatientProfile(patientId, { profileImageKey: null });
+    res.json({ success: true, data: { profileImageUrl: null } });
+}));
+
+// Serve a patient's profile photo only when the unguessable ?v=<filename> token matches
+router.get('/:id/avatar', asyncHandler(async (req: Request, res: Response) => {
+    const version = typeof req.query.v === 'string' ? req.query.v : '';
+    const patient = await patientService.findPatientById(req.params.id as string);
+    if (!patient || patient.deletedAt || !patient.profileImageKey) throw new AppError('Avatar not found', NOT_FOUND);
+    const img = await readAvatar(patient.profileImageKey, version);
+    if (!img) throw new AppError('Avatar not found', NOT_FOUND);
+    res.setHeader('Content-Type', img.contentType);
+    res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+    res.setHeader('Cache-Control', 'private, max-age=86400');
+    res.send(img.body);
 }));
 
 // A patient can read only their own record
