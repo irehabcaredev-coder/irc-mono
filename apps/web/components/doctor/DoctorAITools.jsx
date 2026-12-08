@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import {
   Check,
   ClipboardList,
@@ -11,11 +11,13 @@ import {
   ListChecks,
   Loader2,
   MessageSquare,
+  Sparkles,
   Stethoscope,
   TrendingUp,
   Upload,
   UserCheck,
   Users,
+  X,
 } from 'lucide-react'
 import { useDoctorStore } from '@/store/useDoctorStore'
 import {
@@ -33,14 +35,14 @@ import {
 } from '@/lib/ircAiApi'
 
 const TOOLS = [
+  { id: 'brief', label: 'Pre-visit brief', icon: Users, desc: 'Concise brief built from this patient’s profile, request note, and prior sessions.' },
   { id: 'soap', label: 'SOAP notes', icon: Stethoscope, desc: 'Turn rough consultation notes into structured SOAP sections.' },
   { id: 'summary', label: 'Patient summary', icon: ClipboardList, desc: 'Plain-language visit summary and home exercise plan.' },
-  { id: 'followups', label: 'Follow-ups', icon: ListChecks, desc: 'Extract patient tasks, doctor actions, and next visit window.' },
+  { id: 'followups', label: 'Follow-ups', icon: ListChecks, desc: 'Extract patient tasks, clinician actions, and next visit timing.' },
   { id: 'careplan', label: 'Care plan & referral', icon: FileText, desc: 'Draft a therapy plan, hearing aid checklist, or ENT referral.' },
   { id: 'report', label: 'Explain report', icon: FileSearch, desc: 'Upload an audiogram or clinical PDF/image for a structured breakdown.' },
-  { id: 'progress', label: 'Progress PDF', icon: TrendingUp, desc: 'Compile multi-session notes into a branded progress report PDF.' },
-  { id: 'brief', label: 'Pre-visit brief', icon: Users, desc: 'Prepare a concise brief from patient history and intake notes.' },
-  { id: 'lead', label: 'Qualify request', icon: UserCheck, desc: 'Assess fit, priority, and specialty match for a patient request.' },
+  { id: 'progress', label: 'Progress PDF', icon: TrendingUp, desc: 'Compile this patient’s sessions into a branded progress report PDF.' },
+  { id: 'lead', label: 'Qualify request', icon: UserCheck, desc: 'Assess fit, priority, and missing details for this patient’s request.' },
   { id: 'reply', label: 'Reply assist', icon: MessageSquare, desc: 'Summarize a message thread and draft warm, clinical replies.' },
 ]
 
@@ -72,7 +74,7 @@ function CopyButton({ text, label = 'Copy' }) {
 function DraftNotice() {
   return (
     <p className="mt-4 text-[12px] leading-[1.5] text-muted">
-      AI-generated draft. Review and edit every clinical detail before saving or sharing with a patient.
+      AI-generated draft. Review and edit every clinical detail before saving or sharing with the patient.
     </p>
   )
 }
@@ -93,73 +95,92 @@ function splitList(text) {
     .filter(Boolean)
 }
 
-export default function DoctorAITools({ initialTool = 'soap' }) {
+/**
+ * Patient-scoped AI clinical tools, mounted inside /dashboard/patients/[id].
+ * Automatically pre-fills patient info, request note, and past session summaries so the doctor
+ * never has to re-type patient details.
+ */
+export default function DoctorAITools({ patient, request = null, appointments = [] }) {
   const doctorAuth = useDoctorStore((s) => s.doctorAuth)
   const doctorProfile = useDoctorStore((s) => s.doctorProfile)
   const doctorName = doctorProfile?.basic?.name || 'Doctor'
   const doctorSpecialty = doctorProfile?.professional?.specialty || 'Audiology & Speech Therapy'
 
-  const validInitial = TOOLS.some((t) => t.id === initialTool) ? initialTool : 'soap'
-  const [activeTool, setActiveTool] = useState(validInitial)
+  const pastSummaries = useMemo(
+    () =>
+      (appointments || [])
+        .filter((a) => (a.summary || a.prescription || '').trim().length >= 3)
+        .map((a) => ({
+          session_date: new Date(a.scheduledAt).toISOString().slice(0, 10),
+          summary: [a.summary, a.prescription && `Prescription: ${a.prescription}`].filter(Boolean).join('\n'),
+        })),
+    [appointments]
+  )
+
+  const latestNotes = pastSummaries[0]?.summary || ''
+  const issuesText = (patient?.issues || []).join(', ')
+
+  // Collapsed by default so the patient page stays scannable; clicking any tool pill expands it
+  const [activeTool, setActiveTool] = useState(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
-
-  // Shared clinical notes state
-  const [patientName, setPatientName] = useState('')
-  const [patientAge, setPatientAge] = useState('')
   const [patientLanguage, setPatientLanguage] = useState('English')
-  const [rawNotes, setRawNotes] = useState('')
+
+  // 1. Pre-visit brief
+  const [briefIssues, setBriefIssues] = useState(issuesText)
+  const [briefRequestNote, setBriefRequestNote] = useState(request?.note || '')
+  const [briefPriorSummary, setBriefPriorSummary] = useState(latestNotes)
+  const [briefResult, setBriefResult] = useState(null)
+
+  // 2. SOAP notes
+  const [rawNotes, setRawNotes] = useState(latestNotes)
   const [soapResult, setSoapResult] = useState(null)
 
-  const [summaryNotes, setSummaryNotes] = useState('')
+  // 3. Patient summary
+  const [summaryNotes, setSummaryNotes] = useState(latestNotes)
   const [summaryResult, setSummaryResult] = useState(null)
 
-  const [followUpNotes, setFollowUpNotes] = useState('')
+  // 4. Follow-ups
+  const [followUpNotes, setFollowUpNotes] = useState(latestNotes)
   const [followUpResult, setFollowUpResult] = useState(null)
 
+  // 5. Care plan & referral
   const [carePlanType, setCarePlanType] = useState('therapy_plan')
   const [carePlanWeeks, setCarePlanWeeks] = useState('8')
-  const [carePlanNotes, setCarePlanNotes] = useState('')
+  const [carePlanNotes, setCarePlanNotes] = useState(latestNotes)
   const [carePlanResult, setCarePlanResult] = useState(null)
 
-  // Report explainer
+  // 6. Report explainer
   const [reportAudience, setReportAudience] = useState('both')
   const [reportText, setReportText] = useState('')
   const [reportFile, setReportFile] = useState(null)
   const [reportResult, setReportResult] = useState(null)
 
-  // Progress report PDF
-  const [progressPatient, setProgressPatient] = useState('')
-  const [progressAge, setProgressAge] = useState('')
+  // 7. Progress PDF
   const [progressPeriod, setProgressPeriod] = useState('')
-  const [progressGoals, setProgressGoals] = useState('')
-  const [progressSessions, setProgressSessions] = useState([
-    { session_date: new Date().toISOString().slice(0, 10), summary: '' },
-  ])
+  const [progressGoals, setProgressGoals] = useState(issuesText)
+  const [progressSessions, setProgressSessions] = useState(
+    pastSummaries.length > 0
+      ? pastSummaries
+      : [{ session_date: new Date().toISOString().slice(0, 10), summary: '' }]
+  )
   const [progressPreview, setProgressPreview] = useState(null)
   const [pdfDownloading, setPdfDownloading] = useState(false)
 
-  // Pre-visit brief
-  const [briefIssues, setBriefIssues] = useState('')
-  const [briefRequestNote, setBriefRequestNote] = useState('')
-  const [briefPriorSummary, setBriefPriorSummary] = useState('')
-  const [briefResult, setBriefResult] = useState(null)
-
-  // Lead qualification
-  const [leadIssues, setLeadIssues] = useState('')
-  const [leadNote, setLeadNote] = useState('')
-  const [leadCity, setLeadCity] = useState('')
+  // 8. Qualify request
+  const [leadIssues, setLeadIssues] = useState(issuesText)
+  const [leadNote, setLeadNote] = useState(request?.note || '')
   const [leadResult, setLeadResult] = useState(null)
 
-  // Messaging assist
+  // 9. Reply assist
   const [replyTone, setReplyTone] = useState('warm')
-  const [threadText, setThreadText] = useState('')
+  const [threadText, setThreadText] = useState(request?.note ? `Patient: ${request.note}` : '')
   const [replyResult, setReplyResult] = useState(null)
 
-  const currentTool = TOOLS.find((t) => t.id === activeTool) || TOOLS[0]
+  const currentTool = TOOLS.find((t) => t.id === activeTool) || null
 
-  const switchTool = (id) => {
-    setActiveTool(id)
+  const toggleTool = (id) => {
+    setActiveTool((prev) => (prev === id ? null : id))
     setError('')
   }
 
@@ -176,12 +197,35 @@ export default function DoctorAITools({ initialTool = 'soap' }) {
   }
 
   const patientCtx = () => ({
-    name: patientName.trim() || null,
-    age: patientAge ? Number(patientAge) : null,
+    name: patient?.name || null,
+    age: patient?.age || null,
+    gender: patient?.gender || null,
     preferred_language: patientLanguage || 'English',
+    issues: patient?.issues || [],
   })
 
   // --- Handlers ---
+
+  const handlePreVisitBrief = (e) => {
+    e.preventDefault()
+    if (!briefIssues.trim() && !briefRequestNote.trim() && !briefPriorSummary.trim()) {
+      return setError('Add patient concerns, request note, or prior session notes.')
+    }
+    runAction(async () => {
+      const res = await generatePreVisitBrief({
+        patient_name: patient?.name || null,
+        patient_age: patient?.age || null,
+        patient_gender: patient?.gender || null,
+        patient_city: patient?.city || null,
+        patient_issues: splitList(briefIssues),
+        appointment_request_note: briefRequestNote.trim() || null,
+        prior_session_summaries: briefPriorSummary.trim()
+          ? [briefPriorSummary.trim()]
+          : pastSummaries.map((s) => s.summary).slice(0, 5),
+      })
+      setBriefResult(res?.data || res)
+    })
+  }
 
   const handleSoap = (e) => {
     e.preventDefault()
@@ -191,6 +235,7 @@ export default function DoctorAITools({ initialTool = 'soap' }) {
         raw_notes: rawNotes.trim(),
         specialty: doctorSpecialty,
         patient: patientCtx(),
+        prior_session_summary: pastSummaries[1]?.summary || null,
       })
       setSoapResult(res?.data || res)
     })
@@ -239,13 +284,13 @@ export default function DoctorAITools({ initialTool = 'soap' }) {
   const handleReportExplain = (e) => {
     e.preventDefault()
     if (!reportFile && !reportText.trim()) {
-      return setError('Upload a PDF or image, or paste report text to explain.')
+      return setError('Upload a PDF or image, or paste report findings to explain.')
     }
     runAction(async () => {
       const form = new FormData()
       form.append('audience', reportAudience)
       form.append('preferred_language', patientLanguage || 'English')
-      if (patientAge) form.append('patient_age', String(patientAge))
+      if (patient?.age != null) form.append('patient_age', String(patient.age))
       if (reportText.trim()) form.append('report_text', reportText.trim())
       if (reportFile) form.append('file', reportFile)
       const res = await explainReport(form, { asPatient: false })
@@ -263,8 +308,8 @@ export default function DoctorAITools({ initialTool = 'soap' }) {
         goals_addressed: [],
       }))
     return {
-      patient_name: progressPatient.trim() || patientName.trim() || 'Patient',
-      patient_age: progressAge ? Number(progressAge) : null,
+      patient_name: patient?.name || 'Patient',
+      patient_age: patient?.age || null,
       doctor_name: doctorName,
       specialty: doctorSpecialty,
       reporting_period: progressPeriod.trim() || null,
@@ -298,23 +343,6 @@ export default function DoctorAITools({ initialTool = 'soap' }) {
     }
   }
 
-  const handlePreVisitBrief = (e) => {
-    e.preventDefault()
-    if (!briefIssues.trim() && !briefRequestNote.trim() && !briefPriorSummary.trim()) {
-      return setError('Add patient concerns, intake note, or prior session notes.')
-    }
-    runAction(async () => {
-      const res = await generatePreVisitBrief({
-        patient_name: patientName.trim() || null,
-        patient_age: patientAge ? Number(patientAge) : null,
-        patient_issues: splitList(briefIssues),
-        appointment_request_note: briefRequestNote.trim() || null,
-        prior_session_summaries: briefPriorSummary.trim() ? [briefPriorSummary.trim()] : [],
-      })
-      setBriefResult(res?.data || res)
-    })
-  }
-
   const handleLeadQualify = (e) => {
     e.preventDefault()
     if (!leadIssues.trim() && !leadNote.trim()) {
@@ -330,8 +358,8 @@ export default function DoctorAITools({ initialTool = 'soap' }) {
           city: doctorProfile?.practice?.city || null,
           years_of_experience: doctorProfile?.professional?.yearsOfExperience || null,
         },
-        patient_age: patientAge ? Number(patientAge) : null,
-        patient_city: leadCity.trim() || null,
+        patient_age: patient?.age || null,
+        patient_city: patient?.city || null,
         patient_language: patientLanguage || 'English',
         patient_issues: splitList(leadIssues),
         appointment_request_note: leadNote.trim() || null,
@@ -346,7 +374,7 @@ export default function DoctorAITools({ initialTool = 'soap' }) {
       .split('\n')
       .map((l) => l.trim())
       .filter(Boolean)
-    if (lines.length === 0) return setError('Paste at least one patient message.')
+    if (lines.length === 0) return setError('Paste at least one message from the patient.')
     const messages = lines.map((line) => {
       const doctorPrefix = /^(doctor|dr\.?)\s*:/i
       const patientPrefix = /^patient\s*:/i
@@ -360,7 +388,7 @@ export default function DoctorAITools({ initialTool = 'soap' }) {
         mode: 'both',
         messages,
         doctor_name: doctorName,
-        patient_name: patientName.trim() || null,
+        patient_name: patient?.name || null,
         tone: replyTone,
       })
       setReplyResult(res?.data || res)
@@ -372,73 +400,122 @@ export default function DoctorAITools({ initialTool = 'soap' }) {
   }
 
   return (
-    <div className="mx-auto max-w-[980px] pb-24 pt-4 lg:pb-12">
-      <div className="grid gap-6 lg:grid-cols-[240px_minmax(0,1fr)] lg:items-start">
-        {/* Tool selector */}
-        <nav aria-label="Clinical AI tools" className="rounded-card border border-line bg-surface p-2">
-          <ul className="flex gap-1 overflow-x-auto lg:flex-col">
-            {TOOLS.map((tool) => {
-              const Icon = tool.icon
-              const active = activeTool === tool.id
-              return (
-                <li key={tool.id} className="shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => switchTool(tool.id)}
-                    aria-current={active ? 'page' : undefined}
-                    className={`flex min-h-[44px] w-full items-center gap-2.5 rounded-control px-3 text-left text-[14px] font-semibold transition-colors ${
-                      active ? 'bg-primary-light text-primary' : 'text-ink hover:bg-subtle'
-                    }`}
-                  >
-                    <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-                    <span className="whitespace-nowrap">{tool.label}</span>
-                  </button>
-                </li>
-              )
-            })}
-          </ul>
-        </nav>
+    <section aria-label="AI clinical tools" className="mt-6 rounded-card border border-line bg-surface p-5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <Sparkles className="h-4 w-4 text-primary" aria-hidden="true" />
+          <h2 className="text-[16px] font-semibold text-ink">
+            AI tools for {patient?.name || 'this patient'}
+          </h2>
+        </div>
+        {currentTool && (
+          <button
+            type="button"
+            onClick={() => setActiveTool(null)}
+            className="inline-flex min-h-[36px] items-center gap-1 rounded-control px-2.5 text-[13px] font-semibold text-muted hover:bg-subtle hover:text-ink"
+          >
+            <X className="h-4 w-4" aria-hidden="true" />
+            Close
+          </button>
+        )}
+      </div>
 
-        {/* Active tool workspace */}
-        <section className="rounded-card border border-line bg-surface p-5 sm:p-6">
-          <h2 className="text-[20px] font-bold leading-[1.25] text-ink">{currentTool.label}</h2>
-          <p className="mt-1 text-[14px] text-body">{currentTool.desc}</p>
+      {/* Compact tool selector pre-bound to this patient */}
+      <div className="mt-3 flex flex-wrap gap-2" role="tablist" aria-label="Patient AI tools">
+        {TOOLS.map((tool) => {
+          const Icon = tool.icon
+          const active = activeTool === tool.id
+          return (
+            <button
+              key={tool.id}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => toggleTool(tool.id)}
+              className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-control border px-3 text-[13px] font-semibold transition-colors ${
+                active
+                  ? 'border-primary bg-primary-light text-primary'
+                  : 'border-line-strong bg-surface text-ink hover:bg-subtle'
+              }`}
+            >
+              <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+              {tool.label}
+            </button>
+          )
+        })}
+      </div>
 
-          {/* Optional patient context row for tools that use it */}
-          {['soap', 'summary', 'careplan', 'report', 'brief', 'lead', 'reply'].includes(activeTool) && (
-            <div className="mt-5 grid gap-3 sm:grid-cols-3">
-              <div>
-                <label htmlFor="ai-pt-name" className={labelCls}>Patient name (optional)</label>
-                <input id="ai-pt-name" type="text" value={patientName} onChange={(e) => setPatientName(e.target.value)} placeholder="e.g. Aarav" className={fieldCls} />
-              </div>
-              <div>
-                <label htmlFor="ai-pt-age" className={labelCls}>Age (optional)</label>
-                <input id="ai-pt-age" type="number" min="0" max="120" value={patientAge} onChange={(e) => setPatientAge(e.target.value)} placeholder="e.g. 6" className={fieldCls} />
-              </div>
-              <div>
-                <label htmlFor="ai-pt-lang" className={labelCls}>Language</label>
-                <select id="ai-pt-lang" value={patientLanguage} onChange={(e) => setPatientLanguage(e.target.value)} className={fieldCls}>
+      {/* Expanded workspace for the selected tool */}
+      {currentTool && (
+        <div className="mt-5 border-t border-line pt-5">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h3 className="text-[18px] font-semibold text-ink">{currentTool.label}</h3>
+              <p className="mt-0.5 text-[14px] text-body">{currentTool.desc}</p>
+            </div>
+            {['soap', 'summary', 'careplan', 'report', 'lead'].includes(activeTool) && (
+              <div className="w-40">
+                <label htmlFor="pt-ai-lang" className="mb-1 block text-[12px] font-medium text-muted">Output language</label>
+                <select id="pt-ai-lang" value={patientLanguage} onChange={(e) => setPatientLanguage(e.target.value)} className="min-h-[40px] w-full rounded-control border border-line-input bg-surface px-2.5 text-[14px] text-ink">
                   {['English', 'Hindi', 'Bengali', 'Tamil', 'Telugu', 'Marathi', 'Gujarati', 'Kannada', 'Malayalam'].map((l) => (
                     <option key={l} value={l}>{l}</option>
                   ))}
                 </select>
               </div>
-            </div>
+            )}
+          </div>
+
+          {/* 1. Pre-visit brief */}
+          {activeTool === 'brief' && (
+            <form onSubmit={handlePreVisitBrief} className="mt-4 space-y-4">
+              <div>
+                <label htmlFor="br-issues" className={labelCls}>Patient concerns</label>
+                <input id="br-issues" type="text" value={briefIssues} onChange={(e) => setBriefIssues(e.target.value)} className={fieldCls} />
+              </div>
+              <div>
+                <label htmlFor="br-note" className={labelCls}>Appointment request note</label>
+                <textarea id="br-note" rows={2} value={briefRequestNote} onChange={(e) => setBriefRequestNote(e.target.value)} className={`${fieldCls} resize-y`} />
+              </div>
+              <div>
+                <label htmlFor="br-prior" className={labelCls}>Recent session summary</label>
+                <textarea id="br-prior" rows={3} value={briefPriorSummary} onChange={(e) => setBriefPriorSummary(e.target.value)} className={`${fieldCls} resize-y`} />
+              </div>
+              <button type="submit" disabled={loading} className={primaryBtn}>
+                {loading && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
+                {loading ? 'Preparing brief...' : 'Generate pre-visit brief'}
+              </button>
+              <ErrorBanner message={error} />
+              {briefResult && (
+                <div className="mt-5 space-y-3 rounded-control border border-line bg-subtle p-4 text-[14px]">
+                  <p className="font-semibold text-ink">{briefResult.patient_snapshot}</p>
+                  <p className="text-body"><span className="font-semibold text-ink">Reason for visit: </span>{briefResult.reason_for_visit}</p>
+                  {briefResult.suggested_focus_areas?.length > 0 && (
+                    <div>
+                      <h4 className="text-[12px] font-semibold uppercase tracking-wide text-muted">Suggested focus areas</h4>
+                      <ul className="mt-1 list-disc space-y-1 pl-5 text-body">
+                        {briefResult.suggested_focus_areas.map((f, i) => <li key={i}>{f}</li>)}
+                      </ul>
+                    </div>
+                  )}
+                  <DraftNotice />
+                </div>
+              )}
+            </form>
           )}
 
-          {/* 1. SOAP notes */}
+          {/* 2. SOAP notes */}
           {activeTool === 'soap' && (
-            <form onSubmit={handleSoap} className="mt-5">
-              <label htmlFor="soap-notes" className={labelCls}>Rough consultation notes</label>
+            <form onSubmit={handleSoap} className="mt-4">
+              <label htmlFor="soap-notes" className={labelCls}>Consultation notes</label>
               <textarea
                 id="soap-notes"
-                rows={5}
+                rows={4}
                 value={rawNotes}
                 onChange={(e) => setRawNotes(e.target.value)}
-                placeholder="Paste brief bullets from the call: chief complaint, observations, therapy tasks, next steps..."
+                placeholder="Paste or edit bullets from this patient's session..."
                 className={`${fieldCls} resize-y`}
               />
-              <div className="mt-4 flex flex-wrap gap-2">
+              <div className="mt-4">
                 <button type="submit" disabled={loading} className={primaryBtn}>
                   {loading && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
                   {loading ? 'Drafting SOAP note...' : 'Draft SOAP note'}
@@ -446,9 +523,9 @@ export default function DoctorAITools({ initialTool = 'soap' }) {
               </div>
               <ErrorBanner message={error} />
               {soapResult && (
-                <div className="mt-6 rounded-control border border-line bg-subtle p-4">
+                <div className="mt-5 rounded-control border border-line bg-subtle p-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h3 className="text-[15px] font-semibold text-ink">Draft SOAP note</h3>
+                    <h4 className="text-[15px] font-semibold text-ink">Draft SOAP note</h4>
                     <CopyButton text={soapResult.draft_markdown || `${soapResult.subjective}\n\n${soapResult.objective}\n\n${soapResult.assessment}\n\n${soapResult.plan}`} />
                   </div>
                   <dl className="mt-3 space-y-3 text-[14px]">
@@ -471,13 +548,13 @@ export default function DoctorAITools({ initialTool = 'soap' }) {
             </form>
           )}
 
-          {/* 2. Patient summary */}
+          {/* 3. Patient summary */}
           {activeTool === 'summary' && (
-            <form onSubmit={handleSummary} className="mt-5">
-              <label htmlFor="summary-notes" className={labelCls}>Clinical notes to translate for the patient</label>
+            <form onSubmit={handleSummary} className="mt-4">
+              <label htmlFor="summary-notes" className={labelCls}>Clinical notes to simplify for {patient?.name || 'the patient'}</label>
               <textarea
                 id="summary-notes"
-                rows={5}
+                rows={4}
                 value={summaryNotes}
                 onChange={(e) => setSummaryNotes(e.target.value)}
                 placeholder="Paste your clinical summary or advised exercises..."
@@ -491,9 +568,9 @@ export default function DoctorAITools({ initialTool = 'soap' }) {
               </div>
               <ErrorBanner message={error} />
               {summaryResult && (
-                <div className="mt-6 space-y-4 rounded-control border border-line bg-subtle p-4 text-[14px]">
+                <div className="mt-5 space-y-4 rounded-control border border-line bg-subtle p-4 text-[14px]">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h3 className="text-[15px] font-semibold text-ink">Patient-friendly summary</h3>
+                    <h4 className="text-[15px] font-semibold text-ink">Patient-friendly summary</h4>
                     <CopyButton
                       text={[
                         summaryResult.greeting,
@@ -504,26 +581,15 @@ export default function DoctorAITools({ initialTool = 'soap' }) {
                   </div>
                   <p className="text-body">{summaryResult.greeting}</p>
                   <p className="whitespace-pre-wrap text-body">{summaryResult.visit_summary}</p>
-                  {summaryResult.key_takeaways?.length > 0 && (
-                    <div>
-                      <h4 className="text-[12px] font-semibold uppercase tracking-wide text-muted">Key takeaways</h4>
-                      <ul className="mt-1 list-disc space-y-1 pl-5 text-body">
-                        {summaryResult.key_takeaways.map((item, i) => <li key={i}>{item}</li>)}
-                      </ul>
-                    </div>
-                  )}
                   {summaryResult.home_exercises?.length > 0 && (
-                    <div>
-                      <h4 className="text-[12px] font-semibold uppercase tracking-wide text-muted">Home exercises</h4>
-                      <div className="mt-2 space-y-2">
-                        {summaryResult.home_exercises.map((ex, i) => (
-                          <div key={i} className="rounded-control border border-line bg-surface p-3">
-                            <p className="font-semibold text-ink">{ex.title} · <span className="font-normal text-muted">{ex.frequency}</span></p>
-                            <p className="mt-1 text-body">{ex.instructions}</p>
-                            {ex.tips && <p className="mt-1 text-[13px] text-muted">Tip: {ex.tips}</p>}
-                          </div>
-                        ))}
-                      </div>
+                    <div className="space-y-2">
+                      <h5 className="text-[12px] font-semibold uppercase tracking-wide text-muted">Home exercises</h5>
+                      {summaryResult.home_exercises.map((ex, i) => (
+                        <div key={i} className="rounded-control border border-line bg-surface p-3">
+                          <p className="font-semibold text-ink">{ex.title} · <span className="font-normal text-muted">{ex.frequency}</span></p>
+                          <p className="mt-1 text-body">{ex.instructions}</p>
+                        </div>
+                      ))}
                     </div>
                   )}
                   <DraftNotice />
@@ -532,16 +598,16 @@ export default function DoctorAITools({ initialTool = 'soap' }) {
             </form>
           )}
 
-          {/* 3. Follow-ups */}
+          {/* 4. Follow-ups */}
           {activeTool === 'followups' && (
-            <form onSubmit={handleFollowUps} className="mt-5">
+            <form onSubmit={handleFollowUps} className="mt-4">
               <label htmlFor="fu-notes" className={labelCls}>Session notes</label>
               <textarea
                 id="fu-notes"
-                rows={5}
+                rows={4}
                 value={followUpNotes}
                 onChange={(e) => setFollowUpNotes(e.target.value)}
-                placeholder="Paste consultation notes to extract action items and follow-up timing..."
+                placeholder="Paste consultation notes to extract action items..."
                 className={`${fieldCls} resize-y`}
               />
               <div className="mt-4">
@@ -552,7 +618,7 @@ export default function DoctorAITools({ initialTool = 'soap' }) {
               </div>
               <ErrorBanner message={error} />
               {followUpResult && (
-                <div className="mt-6 space-y-4 rounded-control border border-line bg-subtle p-4 text-[14px]">
+                <div className="mt-5 space-y-3 rounded-control border border-line bg-subtle p-4 text-[14px]">
                   {(followUpResult.follow_up_recommended_in_days || followUpResult.suggested_date) && (
                     <p className="font-semibold text-ink">
                       Recommended follow-up: {followUpResult.follow_up_recommended_in_days ? `in ${followUpResult.follow_up_recommended_in_days} days` : ''}{' '}
@@ -575,23 +641,15 @@ export default function DoctorAITools({ initialTool = 'soap' }) {
                       </ul>
                     </div>
                   )}
-                  {followUpResult.requested_documents?.length > 0 && (
-                    <div>
-                      <h4 className="text-[12px] font-semibold uppercase tracking-wide text-muted">Documents to request</h4>
-                      <ul className="mt-1 list-disc space-y-1 pl-5 text-body">
-                        {followUpResult.requested_documents.map((d, i) => <li key={i}>{d}</li>)}
-                      </ul>
-                    </div>
-                  )}
                   <DraftNotice />
                 </div>
               )}
             </form>
           )}
 
-          {/* 4. Care plan & referral */}
+          {/* 5. Care plan & referral */}
           {activeTool === 'careplan' && (
-            <form onSubmit={handleCarePlan} className="mt-5">
+            <form onSubmit={handleCarePlan} className="mt-4 space-y-4">
               <div className="grid gap-3 sm:grid-cols-2">
                 <div>
                   <label htmlFor="cp-type" className={labelCls}>Document type</label>
@@ -606,34 +664,25 @@ export default function DoctorAITools({ initialTool = 'soap' }) {
                   <input id="cp-weeks" type="number" min="1" max="52" value={carePlanWeeks} onChange={(e) => setCarePlanWeeks(e.target.value)} className={fieldCls} />
                 </div>
               </div>
-              <div className="mt-4">
+              <div>
                 <label htmlFor="cp-notes" className={labelCls}>Clinical findings and goals</label>
-                <textarea
-                  id="cp-notes"
-                  rows={5}
-                  value={carePlanNotes}
-                  onChange={(e) => setCarePlanNotes(e.target.value)}
-                  placeholder="Enter assessment findings, therapy frequency, or reason for referral..."
-                  className={`${fieldCls} resize-y`}
-                />
+                <textarea id="cp-notes" rows={4} value={carePlanNotes} onChange={(e) => setCarePlanNotes(e.target.value)} className={`${fieldCls} resize-y`} />
               </div>
-              <div className="mt-4">
-                <button type="submit" disabled={loading} className={primaryBtn}>
-                  {loading && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
-                  {loading ? 'Drafting document...' : 'Draft document'}
-                </button>
-              </div>
+              <button type="submit" disabled={loading} className={primaryBtn}>
+                {loading && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
+                {loading ? 'Drafting document...' : 'Draft document'}
+              </button>
               <ErrorBanner message={error} />
               {carePlanResult && (
-                <div className="mt-6 space-y-4 rounded-control border border-line bg-subtle p-4 text-[14px]">
+                <div className="mt-5 space-y-3 rounded-control border border-line bg-subtle p-4 text-[14px]">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h3 className="text-[15px] font-semibold text-ink">{carePlanResult.title}</h3>
+                    <h4 className="text-[15px] font-semibold text-ink">{carePlanResult.title}</h4>
                     <CopyButton text={carePlanResult.draft_markdown || carePlanResult.summary} />
                   </div>
                   <p className="text-body">{carePlanResult.summary}</p>
                   {carePlanResult.sections?.map((sec, i) => (
                     <div key={i}>
-                      <h4 className="text-[12px] font-semibold uppercase tracking-wide text-muted">{sec.heading}</h4>
+                      <h5 className="text-[12px] font-semibold uppercase tracking-wide text-muted">{sec.heading}</h5>
                       <ul className="mt-1 list-disc space-y-1 pl-5 text-body">
                         {(sec.items || []).map((it, j) => <li key={j}>{it}</li>)}
                       </ul>
@@ -645,65 +694,39 @@ export default function DoctorAITools({ initialTool = 'soap' }) {
             </form>
           )}
 
-          {/* 5. Report explainer */}
+          {/* 6. Explain report */}
           {activeTool === 'report' && (
-            <form onSubmit={handleReportExplain} className="mt-5">
+            <form onSubmit={handleReportExplain} className="mt-4 space-y-4">
               <div className="grid gap-3 sm:grid-cols-2">
                 <div>
-                  <label htmlFor="rep-aud" className={labelCls}>Explanation audience</label>
+                  <label htmlFor="rep-aud" className={labelCls}>Audience</label>
                   <select id="rep-aud" value={reportAudience} onChange={(e) => setReportAudience(e.target.value)} className={fieldCls}>
-                    <option value="both">Both clinician digest & patient explanation</option>
+                    <option value="both">Clinician digest & patient explanation</option>
                     <option value="doctor">Clinician digest only</option>
                     <option value="patient">Patient explanation only</option>
                   </select>
                 </div>
                 <div>
-                  <label htmlFor="rep-file" className={labelCls}>Upload audiogram or report (PDF / JPG / PNG)</label>
+                  <label htmlFor="rep-file" className={labelCls}>Upload audiogram or report</label>
                   <label className="flex min-h-[44px] cursor-pointer items-center gap-2 rounded-control border border-line-input bg-surface px-3 text-[14px] text-ink hover:bg-subtle">
                     <Upload className="h-4 w-4 text-muted" aria-hidden="true" />
-                    <span className="truncate">{reportFile ? reportFile.name : 'Choose a file'}</span>
-                    <input
-                      id="rep-file"
-                      type="file"
-                      accept=".pdf,image/png,image/jpeg,image/webp"
-                      className="sr-only"
-                      onChange={(e) => setReportFile(e.target.files?.[0] || null)}
-                    />
+                    <span className="truncate">{reportFile ? reportFile.name : 'Choose PDF or image'}</span>
+                    <input id="rep-file" type="file" accept=".pdf,image/png,image/jpeg,image/webp" className="sr-only" onChange={(e) => setReportFile(e.target.files?.[0] || null)} />
                   </label>
                 </div>
               </div>
-              <div className="mt-4">
+              <div>
                 <label htmlFor="rep-text" className={labelCls}>Or paste report findings</label>
-                <textarea
-                  id="rep-text"
-                  rows={4}
-                  value={reportText}
-                  onChange={(e) => setReportText(e.target.value)}
-                  placeholder="e.g. Right ear PTA 48 dB HL, Left ear PTA 32 dB HL, bilateral Type A tympanogram..."
-                  className={`${fieldCls} resize-y`}
-                />
+                <textarea id="rep-text" rows={3} value={reportText} onChange={(e) => setReportText(e.target.value)} placeholder="e.g. Right ear PTA 48 dB HL, Left ear PTA 32 dB HL..." className={`${fieldCls} resize-y`} />
               </div>
-              <div className="mt-4">
-                <button type="submit" disabled={loading} className={primaryBtn}>
-                  {loading && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
-                  {loading ? 'Analyzing report...' : 'Explain report'}
-                </button>
-              </div>
+              <button type="submit" disabled={loading} className={primaryBtn}>
+                {loading && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
+                {loading ? 'Analyzing report...' : 'Explain report'}
+              </button>
               <ErrorBanner message={error} />
               {reportResult && (
-                <div className="mt-6 space-y-4 rounded-control border border-line bg-subtle p-4 text-[14px]">
+                <div className="mt-5 space-y-3 rounded-control border border-line bg-subtle p-4 text-[14px]">
                   <p className="text-[12px] font-semibold uppercase tracking-wide text-muted">{reportResult.document_type}</p>
-                  {reportResult.extracted_findings?.length > 0 && (
-                    <div className="grid gap-2 sm:grid-cols-2">
-                      {reportResult.extracted_findings.map((f, i) => (
-                        <div key={i} className="rounded-control border border-line bg-surface p-3">
-                          <p className="text-[12px] font-semibold text-muted">{f.label}</p>
-                          <p className="text-[15px] font-semibold text-ink">{f.value}</p>
-                          {f.interpretation && <p className="mt-0.5 text-[13px] text-body">{f.interpretation}</p>}
-                        </div>
-                      ))}
-                    </div>
-                  )}
                   {reportResult.doctor_digest && (
                     <div>
                       <h4 className="text-[12px] font-semibold uppercase tracking-wide text-muted">Clinician digest</h4>
@@ -722,32 +745,23 @@ export default function DoctorAITools({ initialTool = 'soap' }) {
             </form>
           )}
 
-          {/* 6. Progress report PDF */}
+          {/* 7. Progress PDF */}
           {activeTool === 'progress' && (
-            <form onSubmit={handleProgressPreview} className="mt-5">
-              <div className="grid gap-3 sm:grid-cols-3">
+            <form onSubmit={handleProgressPreview} className="mt-4 space-y-4">
+              <div className="grid gap-3 sm:grid-cols-2">
                 <div>
-                  <label htmlFor="pr-name" className={labelCls}>Patient name</label>
-                  <input id="pr-name" type="text" value={progressPatient} onChange={(e) => setProgressPatient(e.target.value)} placeholder="e.g. Rohan Verma" className={fieldCls} />
-                </div>
-                <div>
-                  <label htmlFor="pr-age" className={labelCls}>Age (optional)</label>
-                  <input id="pr-age" type="number" min="0" max="120" value={progressAge} onChange={(e) => setProgressAge(e.target.value)} className={fieldCls} />
-                </div>
-                <div>
-                  <label htmlFor="pr-period" className={labelCls}>Reporting period</label>
+                  <label htmlFor="pr-period" className={labelCls}>Reporting period (optional)</label>
                   <input id="pr-period" type="text" value={progressPeriod} onChange={(e) => setProgressPeriod(e.target.value)} placeholder="e.g. Oct – Dec 2026" className={fieldCls} />
                 </div>
+                <div>
+                  <label htmlFor="pr-goals" className={labelCls}>Therapy goals</label>
+                  <input id="pr-goals" type="text" value={progressGoals} onChange={(e) => setProgressGoals(e.target.value)} className={fieldCls} />
+                </div>
               </div>
 
-              <div className="mt-4">
-                <label htmlFor="pr-goals" className={labelCls}>Overall therapy goals (comma or newline separated)</label>
-                <input id="pr-goals" type="text" value={progressGoals} onChange={(e) => setProgressGoals(e.target.value)} placeholder="e.g. 2-word phrases, /s/ articulation" className={fieldCls} />
-              </div>
-
-              <div className="mt-4 space-y-3">
+              <div className="space-y-2.5">
                 <div className="flex items-center justify-between">
-                  <span className={labelCls}>Sessions</span>
+                  <span className={labelCls}>Sessions included ({progressSessions.length})</span>
                   <button
                     type="button"
                     onClick={() => setProgressSessions((s) => [...s, { session_date: new Date().toISOString().slice(0, 10), summary: '' }])}
@@ -764,14 +778,10 @@ export default function DoctorAITools({ initialTool = 'soap' }) {
                         value={session.session_date}
                         onChange={(e) => updateSession(idx, 'session_date', e.target.value)}
                         aria-label={`Session ${idx + 1} date`}
-                        className="min-h-[40px] rounded-control border border-line-input bg-surface px-2.5 text-[14px] text-ink"
+                        className="min-h-[38px] rounded-control border border-line-input bg-surface px-2.5 text-[14px] text-ink"
                       />
                       {progressSessions.length > 1 && (
-                        <button
-                          type="button"
-                          onClick={() => setProgressSessions((s) => s.filter((_, i) => i !== idx))}
-                          className="text-[13px] font-semibold text-error hover:underline"
-                        >
+                        <button type="button" onClick={() => setProgressSessions((s) => s.filter((_, i) => i !== idx))} className="text-[13px] font-semibold text-error hover:underline">
                           Remove
                         </button>
                       )}
@@ -780,14 +790,14 @@ export default function DoctorAITools({ initialTool = 'soap' }) {
                       rows={2}
                       value={session.summary}
                       onChange={(e) => updateSession(idx, 'summary', e.target.value)}
-                      placeholder={`Session ${idx + 1} summary and milestones...`}
+                      placeholder={`Session ${idx + 1} summary...`}
                       className={`${fieldCls} mt-2 resize-y`}
                     />
                   </div>
                 ))}
               </div>
 
-              <div className="mt-4 flex flex-wrap gap-2">
+              <div className="flex flex-wrap gap-2">
                 <button type="button" onClick={handleProgressPdf} disabled={pdfDownloading || loading} className={primaryBtn}>
                   {pdfDownloading ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Download className="h-4 w-4" aria-hidden="true" />}
                   {pdfDownloading ? 'Building PDF...' : 'Download progress PDF'}
@@ -799,82 +809,25 @@ export default function DoctorAITools({ initialTool = 'soap' }) {
               </div>
               <ErrorBanner message={error} />
               {progressPreview && (
-                <div className="mt-6 space-y-3 rounded-control border border-line bg-subtle p-4 text-[14px]">
-                  <h3 className="text-[15px] font-semibold text-ink">{progressPreview.report_title}</h3>
+                <div className="mt-5 space-y-3 rounded-control border border-line bg-subtle p-4 text-[14px]">
+                  <h4 className="text-[15px] font-semibold text-ink">{progressPreview.report_title}</h4>
                   <p className="text-body">{progressPreview.executive_summary}</p>
-                  {progressPreview.goal_progress?.length > 0 && (
-                    <div className="space-y-2">
-                      {progressPreview.goal_progress.map((gp, i) => (
-                        <div key={i} className="rounded-control border border-line bg-surface p-3">
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="font-semibold text-ink">{gp.goal}</span>
-                            <span className="rounded-sm bg-primary-light px-2 py-0.5 text-[12px] font-semibold text-primary">{gp.status.replace(/_/g, ' ')}</span>
-                          </div>
-                          <p className="mt-1 text-body">{gp.notes}</p>
-                        </div>
-                      ))}
-                    </div>
-                  )}
                   <DraftNotice />
                 </div>
               )}
             </form>
           )}
 
-          {/* 7. Pre-visit brief */}
-          {activeTool === 'brief' && (
-            <form onSubmit={handlePreVisitBrief} className="mt-5 space-y-4">
-              <div>
-                <label htmlFor="br-issues" className={labelCls}>Patient concerns (comma separated)</label>
-                <input id="br-issues" type="text" value={briefIssues} onChange={(e) => setBriefIssues(e.target.value)} placeholder="e.g. tinnitus, speech clarity in noise" className={fieldCls} />
-              </div>
-              <div>
-                <label htmlFor="br-note" className={labelCls}>Appointment request note</label>
-                <textarea id="br-note" rows={3} value={briefRequestNote} onChange={(e) => setBriefRequestNote(e.target.value)} placeholder="What the patient wrote when requesting the visit..." className={`${fieldCls} resize-y`} />
-              </div>
-              <div>
-                <label htmlFor="br-prior" className={labelCls}>Prior session summary (optional)</label>
-                <textarea id="br-prior" rows={3} value={briefPriorSummary} onChange={(e) => setBriefPriorSummary(e.target.value)} placeholder="Summary from the previous visit..." className={`${fieldCls} resize-y`} />
-              </div>
-              <button type="submit" disabled={loading} className={primaryBtn}>
-                {loading && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
-                {loading ? 'Preparing brief...' : 'Generate pre-visit brief'}
-              </button>
-              <ErrorBanner message={error} />
-              {briefResult && (
-                <div className="mt-6 space-y-3 rounded-control border border-line bg-subtle p-4 text-[14px]">
-                  <p className="font-semibold text-ink">{briefResult.patient_snapshot}</p>
-                  <p className="text-body"><span className="font-semibold text-ink">Reason for visit: </span>{briefResult.reason_for_visit}</p>
-                  {briefResult.suggested_focus_areas?.length > 0 && (
-                    <div>
-                      <h4 className="text-[12px] font-semibold uppercase tracking-wide text-muted">Suggested focus areas</h4>
-                      <ul className="mt-1 list-disc space-y-1 pl-5 text-body">
-                        {briefResult.suggested_focus_areas.map((f, i) => <li key={i}>{f}</li>)}
-                      </ul>
-                    </div>
-                  )}
-                  <DraftNotice />
-                </div>
-              )}
-            </form>
-          )}
-
-          {/* 8. Lead qualification */}
+          {/* 8. Qualify request */}
           {activeTool === 'lead' && (
-            <form onSubmit={handleLeadQualify} className="mt-5 space-y-4">
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div>
-                  <label htmlFor="ld-issues" className={labelCls}>Patient concerns</label>
-                  <input id="ld-issues" type="text" value={leadIssues} onChange={(e) => setLeadIssues(e.target.value)} placeholder="e.g. child speech delay, stuttering" className={fieldCls} />
-                </div>
-                <div>
-                  <label htmlFor="ld-city" className={labelCls}>Patient city (optional)</label>
-                  <input id="ld-city" type="text" value={leadCity} onChange={(e) => setLeadCity(e.target.value)} placeholder="e.g. Bengaluru" className={fieldCls} />
-                </div>
+            <form onSubmit={handleLeadQualify} className="mt-4 space-y-4">
+              <div>
+                <label htmlFor="ld-issues" className={labelCls}>Patient concerns</label>
+                <input id="ld-issues" type="text" value={leadIssues} onChange={(e) => setLeadIssues(e.target.value)} className={fieldCls} />
               </div>
               <div>
-                <label htmlFor="ld-note" className={labelCls}>Patient request message</label>
-                <textarea id="ld-note" rows={4} value={leadNote} onChange={(e) => setLeadNote(e.target.value)} placeholder="Paste the patient's appointment request note..." className={`${fieldCls} resize-y`} />
+                <label htmlFor="ld-note" className={labelCls}>Appointment request note</label>
+                <textarea id="ld-note" rows={3} value={leadNote} onChange={(e) => setLeadNote(e.target.value)} className={`${fieldCls} resize-y`} />
               </div>
               <button type="submit" disabled={loading} className={primaryBtn}>
                 {loading && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
@@ -882,31 +835,14 @@ export default function DoctorAITools({ initialTool = 'soap' }) {
               </button>
               <ErrorBanner message={error} />
               {leadResult && (
-                <div className="mt-6 space-y-3 rounded-control border border-line bg-subtle p-4 text-[14px]">
+                <div className="mt-5 space-y-3 rounded-control border border-line bg-subtle p-4 text-[14px]">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="rounded-sm bg-primary-light px-2.5 py-0.5 text-[13px] font-semibold text-primary">
-                      Match score: {leadResult.score}/10
-                    </span>
-                    <span className="rounded-sm bg-surface border border-line px-2.5 py-0.5 text-[13px] font-semibold text-ink">
-                      Priority: {leadResult.priority}
-                    </span>
+                    <span className="rounded-sm bg-primary-light px-2.5 py-0.5 text-[13px] font-semibold text-primary">Fit score: {leadResult.score}/10</span>
+                    <span className="rounded-sm border border-line bg-surface px-2.5 py-0.5 text-[13px] font-semibold text-ink">Priority: {leadResult.priority}</span>
                   </div>
                   <p className="text-body">{leadResult.summary}</p>
-                  {leadResult.match_reasons?.length > 0 && (
-                    <div>
-                      <h4 className="text-[12px] font-semibold uppercase tracking-wide text-muted">Why it fits</h4>
-                      <ul className="mt-1 list-disc space-y-1 pl-5 text-body">
-                        {leadResult.match_reasons.map((r, i) => <li key={i}>{r}</li>)}
-                      </ul>
-                    </div>
-                  )}
                   {leadResult.gaps?.length > 0 && (
-                    <div>
-                      <h4 className="text-[12px] font-semibold uppercase tracking-wide text-muted">Missing details to confirm</h4>
-                      <ul className="mt-1 list-disc space-y-1 pl-5 text-body">
-                        {leadResult.gaps.map((g, i) => <li key={i}>{g}</li>)}
-                      </ul>
-                    </div>
+                    <p className="text-[13px] text-muted">To confirm: {leadResult.gaps.join(' · ')}</p>
                   )}
                 </div>
               )}
@@ -915,7 +851,7 @@ export default function DoctorAITools({ initialTool = 'soap' }) {
 
           {/* 9. Reply assist */}
           {activeTool === 'reply' && (
-            <form onSubmit={handleReplyAssist} className="mt-5 space-y-4">
+            <form onSubmit={handleReplyAssist} className="mt-4 space-y-4">
               <div>
                 <label htmlFor="rep-tone" className={labelCls}>Reply tone</label>
                 <select id="rep-tone" value={replyTone} onChange={(e) => setReplyTone(e.target.value)} className={fieldCls}>
@@ -925,15 +861,8 @@ export default function DoctorAITools({ initialTool = 'soap' }) {
                 </select>
               </div>
               <div>
-                <label htmlFor="rep-thread" className={labelCls}>Patient message or thread (one message per line)</label>
-                <textarea
-                  id="rep-thread"
-                  rows={5}
-                  value={threadText}
-                  onChange={(e) => setThreadText(e.target.value)}
-                  placeholder="Patient: My son refuses the lip exercises at home. Should we pause until Tuesday?"
-                  className={`${fieldCls} resize-y`}
-                />
+                <label htmlFor="rep-thread" className={labelCls}>Patient message or thread</label>
+                <textarea id="rep-thread" rows={4} value={threadText} onChange={(e) => setThreadText(e.target.value)} placeholder="Paste the patient's note here (or use Suggest reply directly inside Notes)." className={`${fieldCls} resize-y`} />
               </div>
               <button type="submit" disabled={loading} className={primaryBtn}>
                 {loading && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
@@ -941,26 +870,21 @@ export default function DoctorAITools({ initialTool = 'soap' }) {
               </button>
               <ErrorBanner message={error} />
               {replyResult && (
-                <div className="mt-6 space-y-3 rounded-control border border-line bg-subtle p-4 text-[14px]">
+                <div className="mt-5 space-y-3 rounded-control border border-line bg-subtle p-4 text-[14px]">
                   {replyResult.thread_summary && <p className="text-body"><span className="font-semibold text-ink">Summary: </span>{replyResult.thread_summary}</p>}
-                  {replyResult.suggested_replies?.length > 0 && (
-                    <div className="space-y-2">
-                      <h4 className="text-[12px] font-semibold uppercase tracking-wide text-muted">Suggested replies</h4>
-                      {replyResult.suggested_replies.map((reply, i) => (
-                        <div key={i} className="flex flex-col gap-2 rounded-control border border-line bg-surface p-3 sm:flex-row sm:items-start sm:justify-between">
-                          <p className="text-body">{reply}</p>
-                          <CopyButton text={reply} />
-                        </div>
-                      ))}
+                  {replyResult.suggested_replies?.map((reply, i) => (
+                    <div key={i} className="flex flex-col gap-2 rounded-control border border-line bg-surface p-3 sm:flex-row sm:items-start sm:justify-between">
+                      <p className="text-body">{reply}</p>
+                      <CopyButton text={reply} />
                     </div>
-                  )}
+                  ))}
                   <DraftNotice />
                 </div>
               )}
             </form>
           )}
-        </section>
-      </div>
-    </div>
+        </div>
+      )}
+    </section>
   )
 }
