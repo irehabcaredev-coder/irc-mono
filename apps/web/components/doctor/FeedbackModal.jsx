@@ -27,6 +27,16 @@ export default function FeedbackModal({ isOpen, onClose }) {
     }
   }, [isOpen, doctorProfile])
 
+  // Close modal on Escape key
+  useEffect(() => {
+    if (!isOpen) return
+    const onKey = (e) => {
+      if (e.key === 'Escape') onClose()
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [isOpen, onClose])
+
   // Reset form when modal closes
   useEffect(() => {
     if (!isOpen) {
