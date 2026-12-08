@@ -74,6 +74,7 @@ function PatientsContent() {
   const setVerifiedOnly = usePatientStore((state) => state.setVerifiedOnly)
   const [filtersOpen, setFiltersOpen] = useState(false)
   const [aiMode, setAiMode] = useState('chat') // 'chat' | 'tools'
+  const [aiTool, setAiTool] = useState('intake') // 'intake' | 'report' | 'practice' | 'screening'
   const [practicePrefill, setPracticePrefill] = useState(null)
   const setAuthSuccess = usePatientStore((state) => state.setAuthSuccess)
   const isAuthed = usePatientStore((state) => state.isAuthed)
@@ -300,7 +301,8 @@ function PatientsContent() {
           </div>
           {aiMode === 'tools' ? (
             <PatientAITools
-              initialTool={practicePrefill ? 'practice' : 'intake'}
+              key={practicePrefill ? 'practice-prefill' : aiTool}
+              initialTool={practicePrefill ? 'practice' : aiTool}
               prefillPractice={practicePrefill}
               onConsumePrefill={() => setPracticePrefill(null)}
             />
@@ -354,7 +356,23 @@ function PatientsContent() {
 
     return (
       <div className="mx-auto max-w-[920px] px-4 pb-16 pt-8 sm:px-6 lg:px-8">
-        <h1 className="text-[28px] font-bold leading-[1.2] text-ink sm:text-[32px]">Find a doctor</h1>
+        <div className="flex flex-wrap items-baseline justify-between gap-3">
+          <h1 className="text-[28px] font-bold leading-[1.2] text-ink sm:text-[32px]">Find a doctor</h1>
+          {isAuthed && (
+            <button
+              type="button"
+              onClick={() => {
+                setAiTool('screening')
+                setAiMode('tools')
+                setActiveTab('CHAT_AI')
+              }}
+              className="inline-flex min-h-[44px] items-center gap-1.5 text-[14px] font-semibold text-primary hover:text-primary-hover"
+            >
+              <Sparkles className="h-4 w-4" aria-hidden="true" />
+              Not sure who to see? Quick self-check
+            </button>
+          )}
+        </div>
 
         {/* The two things most people filter by sit in the row; everything else is behind the Filters button */}
         <form
