@@ -115,10 +115,19 @@ export function useDoctorAIChat() {
         queryKey: ['doctorChatHistory', sessionId],
         queryFn: async () => {
             if (!sessionId) return { chats: [] }
-            const response = await getChatHistory(sessionId)
-            return response
+            try {
+                return await getChatHistory(sessionId)
+            } catch (err) {
+                if (err?.status === 401) {
+                    clearSession()
+                    await createFreshSession()
+                    return { chats: [] }
+                }
+                throw err
+            }
         },
-        enabled: !!sessionId,
+        enabled: !!sessionId && !isSessionLoading && isSessionAuthed === true,
+        retry: false,
         staleTime: 30 * 1000,
         refetchOnWindowFocus: false,
     })

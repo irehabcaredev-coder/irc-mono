@@ -7,13 +7,7 @@ function getBaseUrl() {
     process.env.NEXT_PUBLIC_BASE_ENDPOINT ||
     process.env.NEXT_PUBLIC_API_URL ||
     process.env.NEXT_PUBLIC_BASE_URL ||
-    ''
-
-  if (process.env.NODE_ENV === 'development' && typeof window !== 'undefined') {
-    if (!baseUrl) {
-      console.warn('[Rehab AI Client] NEXT_PUBLIC_BASE_ENDPOINT is not set')
-    }
-  }
+    'http://localhost:8000'
 
   return `${baseUrl}/ai`
 }
