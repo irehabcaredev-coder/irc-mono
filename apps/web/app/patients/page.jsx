@@ -20,6 +20,7 @@ import CityPicker from '@/components/CityPicker'
 import DoctorCard from '@/components/patients/DoctorCard'
 import DashboardOverview from '@/components/patients/DashboardOverview'
 import ChatInterface from '@/components/patients/ChatInterface'
+import PatientAITools from '@/components/patients/PatientAITools'
 import { usePatientStore } from '@/store/usePatientStore'
 import { fetchAllDoctors } from '@/lib/doctorApi'
 import { transformApiDoctorToCard } from '@/lib/dataTransformers'
@@ -72,6 +73,8 @@ function PatientsContent() {
   const verifiedOnly = usePatientStore((state) => state.verifiedOnly)
   const setVerifiedOnly = usePatientStore((state) => state.setVerifiedOnly)
   const [filtersOpen, setFiltersOpen] = useState(false)
+  const [aiMode, setAiMode] = useState('chat') // 'chat' | 'tools'
+  const [practicePrefill, setPracticePrefill] = useState(null)
   const setAuthSuccess = usePatientStore((state) => state.setAuthSuccess)
   const isAuthed = usePatientStore((state) => state.isAuthed)
   const openAuthModal = usePatientStore((state) => state.openAuthModal)
@@ -266,7 +269,46 @@ function PatientsContent() {
     }
 
     if (activeTab === 'CHAT_AI' && isAuthed) {
-      return <ChatInterface />
+      return (
+        <div>
+          <div className="mx-auto flex max-w-[920px] flex-wrap items-center justify-between gap-3 px-4 pt-4 sm:px-6 lg:px-8">
+            <h1 className="text-[22px] font-bold leading-[1.2] text-ink">Ask AI</h1>
+            <div role="tablist" aria-label="AI workspace mode" className="inline-flex rounded-control border border-line bg-surface p-1">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={aiMode === 'chat'}
+                onClick={() => setAiMode('chat')}
+                className={`min-h-[36px] rounded-control px-3.5 text-[13px] font-semibold transition-colors ${
+                  aiMode === 'chat' ? 'bg-primary-light text-primary' : 'text-ink hover:bg-subtle'
+                }`}
+              >
+                Chat
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={aiMode === 'tools'}
+                onClick={() => setAiMode('tools')}
+                className={`min-h-[36px] rounded-control px-3.5 text-[13px] font-semibold transition-colors ${
+                  aiMode === 'tools' ? 'bg-primary-light text-primary' : 'text-ink hover:bg-subtle'
+                }`}
+              >
+                Care tools
+              </button>
+            </div>
+          </div>
+          {aiMode === 'tools' ? (
+            <PatientAITools
+              initialTool={practicePrefill ? 'practice' : 'intake'}
+              prefillPractice={practicePrefill}
+              onConsumePrefill={() => setPracticePrefill(null)}
+            />
+          ) : (
+            <ChatInterface />
+          )}
+        </div>
+      )
     }
 
     if (activeTab === 'APPOINTMENTS') {
