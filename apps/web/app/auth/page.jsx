@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { useDoctorStore } from '@/store/useDoctorStore'
-import { createDoctorAccount, verifyOTP, loginDoctor } from '@/lib/doctorApi'
+import { createDoctorAccount, verifyOTP, loginDoctor, forgotDoctorPassword, resetDoctorPassword } from '@/lib/doctorApi'
 import { ApiError } from '@/lib/apiClient'
 import Link from 'next/link'
 import BrandWordmark from '@/components/BrandWordmark'
@@ -14,7 +14,9 @@ export default function AuthPage() {
   const setAuth = useDoctorStore((state) => state.setAuth)
   const doctorAuth = useDoctorStore((state) => state.doctorAuth)
 
-  const [mode, setMode] = useState('login') // 'login' | 'register'
+  const [mode, setMode] = useState('login') // 'login' | 'register' | 'forgot'
+  const [resetSent, setResetSent] = useState(false)
+  const [newPassword, setNewPassword] = useState('')
 
   // The doctors' landing page links here with ?mode=register so "Join as a doctor" opens the sign-up form
   // ...and Google sign-in sends people back with ?auth_error=consent_required when a new account did not accept the policy
@@ -208,11 +210,61 @@ export default function AuthPage() {
     window.location.href = `${baseEndpoint}/auth/google/doctor${consent ? '?consent=true' : ''}`
   }
 
+  const handleRequestReset = async (e) => {
+    e.preventDefault()
+    setError('')
+    setSuccess('')
+    if (!email || !email.includes('@')) {
+      setError('Please enter a valid email address')
+      return
+    }
+    setLoading(true)
+    try {
+      await forgotDoctorPassword(email)
+      setResetSent(true)
+      setSuccess('If an account exists for that email, a 6-digit reset code has been sent.')
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Could not send reset code. Please try again.')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const handleResetPassword = async (e) => {
+    e.preventDefault()
+    setError('')
+    setSuccess('')
+    if (!otp || otp.length !== 6) {
+      setError('Please enter the 6-digit code from your email')
+      return
+    }
+    if (!newPassword || newPassword.length < 8 || !/[A-Z]/.test(newPassword) || !/[a-z]/.test(newPassword) || !/[0-9]/.test(newPassword)) {
+      setError('Password must be at least 8 characters with an uppercase letter, a lowercase letter, and a number')
+      return
+    }
+    setLoading(true)
+    try {
+      await resetDoctorPassword(email, otp, newPassword)
+      setMode('login')
+      setResetSent(false)
+      setOtp('')
+      setNewPassword('')
+      setPassword('')
+      setSuccess('Password updated. You can log in with your new password now.')
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Could not reset password. Please check the code and try again.')
+    } finally {
+      setLoading(false)
+    }
+  }
+
   const switchMode = (next) => {
     setMode(next)
     setOtpSent(false)
+    setResetSent(false)
     setOtp('')
-    setEmail('')
+    setNewPassword('')
+    if (next !== 'forgot') setEmail('')
     setPassword('')
     setDoctorId(null)
     setError('')
@@ -221,11 +273,12 @@ export default function AuthPage() {
   }
 
   const isLogin = mode === 'login'
+  const isForgot = mode === 'forgot'
   const inputCls = 'w-full min-h-[48px] rounded-control border border-line-input bg-surface px-3 text-[16px] text-ink hover:border-muted'
   const primaryBtn =
     'w-full min-h-[48px] rounded-control bg-primary px-4 text-[14px] font-semibold text-white transition-colors hover:bg-primary-hover active:bg-primary-pressed disabled:cursor-not-allowed disabled:bg-disabled-bg disabled:text-disabled-text'
   const linkBtn = 'font-semibold text-primary hover:text-primary-hover'
-  const heading = otpSent ? 'Check your email' : isLogin ? 'Doctor log in' : `Join ${BRAND_NAME}`
+  const heading = otpSent ? 'Check your email' : isForgot ? 'Reset your password' : isLogin ? 'Doctor log in' : `Join ${BRAND_NAME}`
 
   return (
     <div className="min-h-screen bg-page px-4 pb-16 pt-6 sm:px-6">
@@ -238,7 +291,8 @@ export default function AuthPage() {
       <main className="mx-auto mt-8 flex justify-center sm:mt-12">
         <div className="w-full max-w-[440px] rounded-card border border-line bg-surface p-6 sm:p-8">
           <h1 className="text-[26px] font-bold leading-[1.2] text-ink">{heading}</h1>
-          {!otpSent && !isLogin && <p className="mt-2 text-[15px] text-body">Create your doctor account to get started.</p>}
+          {!otpSent && !isLogin && !isForgot && <p className="mt-2 text-[15px] text-body">Create your doctor account to get started.</p>}
+          {isForgot && <p className="mt-2 text-[15px] text-body">{resetSent ? `Enter the 6-digit code sent to ${email} and choose a new password.` : 'Enter your account email and we will send a 6-digit reset code.'}</p>}
 
           {error && (
             <p role="alert" className="mt-5 rounded-control bg-error-light p-3 text-[14px] text-error">
@@ -251,7 +305,73 @@ export default function AuthPage() {
             </p>
           )}
 
-          {!otpSent ? (
+          {isForgot ? (
+            <form onSubmit={resetSent ? handleResetPassword : handleRequestReset} noValidate className="mt-6 space-y-5">
+              <div>
+                <label htmlFor="reset-email" className="mb-1.5 block text-[13px] font-medium text-ink">
+                  Email
+                </label>
+                <input
+                  id="reset-email"
+                  type="email"
+                  inputMode="email"
+                  autoComplete="email"
+                  value={email}
+                  disabled={resetSent}
+                  onChange={(e) => setEmail(e.target.value)}
+                  className={`${inputCls} disabled:bg-subtle`}
+                />
+              </div>
+
+              {resetSent && (
+                <>
+                  <div>
+                    <label htmlFor="reset-otp" className="mb-1.5 block text-[13px] font-medium text-ink">
+                      6-digit code
+                    </label>
+                    <input
+                      id="reset-otp"
+                      type="text"
+                      inputMode="numeric"
+                      autoComplete="one-time-code"
+                      value={otp}
+                      onChange={(e) => setOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                      maxLength={6}
+                      className={`${inputCls} text-center text-[22px] tracking-[0.35em] tabular`}
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="reset-password" className="mb-1.5 block text-[13px] font-medium text-ink">
+                      New password
+                    </label>
+                    <input
+                      id="reset-password"
+                      type="password"
+                      autoComplete="new-password"
+                      value={newPassword}
+                      onChange={(e) => setNewPassword(e.target.value)}
+                      className={inputCls}
+                    />
+                    <p className="mt-1.5 text-[13px] text-muted">
+                      At least 8 characters, with an uppercase letter, a lowercase letter and a number.
+                    </p>
+                  </div>
+                </>
+              )}
+
+              <button type="submit" disabled={loading} className={primaryBtn}>
+                {loading ? (resetSent ? 'Updating password...' : 'Sending code...') : resetSent ? 'Update password' : 'Send reset code'}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => switchMode('login')}
+                className="min-h-[44px] w-full text-[14px] font-semibold text-primary hover:text-primary-hover"
+              >
+                Back to log in
+              </button>
+            </form>
+          ) : !otpSent ? (
             <div className="mt-6">
               <form onSubmit={isLogin ? handleLogin : handleCreateAccount} noValidate className="space-y-5">
                 <div>
@@ -270,9 +390,16 @@ export default function AuthPage() {
                 </div>
 
                 <div>
-                  <label htmlFor="password" className="mb-1.5 block text-[13px] font-medium text-ink">
-                    Password
-                  </label>
+                  <div className="mb-1.5 flex items-center justify-between gap-2">
+                    <label htmlFor="password" className="block text-[13px] font-medium text-ink">
+                      Password
+                    </label>
+                    {isLogin && (
+                      <button type="button" onClick={() => switchMode('forgot')} className="text-[13px] font-semibold text-primary hover:text-primary-hover">
+                        Forgot password?
+                      </button>
+                    )}
+                  </div>
                   <input
                     id="password"
                     type="password"
