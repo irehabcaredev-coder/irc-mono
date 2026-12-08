@@ -175,7 +175,7 @@ export default function SettingsPage() {
       <AuthModal />
       <DoctorProfile />
 
-      <main className="pb-28 pt-16 lg:pb-0 lg:pl-64">
+      <main className="pb-32 pt-16 lg:pb-12 lg:pl-64">
         <div className="mx-auto max-w-[920px] px-4 pb-16 pt-8 sm:px-6 lg:px-8">
           <h1 className="text-[28px] font-bold leading-[1.2] text-ink sm:text-[32px]">Your profile</h1>
 
