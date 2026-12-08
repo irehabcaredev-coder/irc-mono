@@ -11,7 +11,8 @@ import CityPicker from '@/components/CityPicker'
 import SelectMenu from '@/components/ui/SelectMenu'
 import PhoneInput from '@/components/PhoneInput'
 import { isValidE164, PHONE_ERROR } from '@/lib/phone'
-import { fetchPatientProfile, submitPatientPersonalInfo, updateSharePreference } from '@/lib/patientApi'
+import { fetchPatientProfile, removePatientAvatar, submitPatientPersonalInfo, updateSharePreference, uploadPatientAvatar } from '@/lib/patientApi'
+import AvatarUpload from '@/components/AvatarUpload'
 import { mapGenderToAPI } from '@/lib/dataTransformers'
 
 const GENDER_OPTIONS = ['Male', 'Female', 'Other', 'Prefer not to say'].map((g) => ({ value: g, label: g }))
@@ -39,6 +40,7 @@ export default function SettingsPage() {
   const [saveError, setSaveError] = useState('')
   const [shareWithDoctors, setShareWithDoctors] = useState(false)
   const [shareSaving, setShareSaving] = useState(false)
+  const [profileImageUrl, setProfileImageUrl] = useState(null)
   const patientId = patientProfile?.patientId
 
   // The saved login is read after the first paint, so do not send anyone away before it has been read
@@ -58,6 +60,7 @@ export default function SettingsPage() {
       setGender(patientProfile.gender || '')
       setPhone(patientProfile.phone || '')
       setCity(patientProfile.city || '')
+      setProfileImageUrl(patientProfile.profileImageUrl || null)
     }
   }, [hydrated, isAuthed, patientProfile, router])
 
@@ -77,6 +80,8 @@ export default function SettingsPage() {
         setCityState(p.state || '')
         setCountry(p.country || 'IND')
         setIssues(Array.isArray(p.issues) ? p.issues : [])
+        setProfileImageUrl(p.profileImageUrl || null)
+        updatePatientProfile({ profileImageUrl: p.profileImageUrl || null })
       })
       .catch(() => {})
   }, [isAuthed, patientId])
@@ -189,6 +194,22 @@ export default function SettingsPage() {
               {saveError}
             </p>
           )}
+
+          <section aria-label="Profile photo" className="mt-6 max-w-md rounded-card border border-line bg-surface p-5 sm:p-6">
+            <h2 className="mb-4 text-[16px] font-semibold text-ink">Profile photo</h2>
+            <AvatarUpload
+              name={name || 'Patient'}
+              fallback="P"
+              src={profileImageUrl}
+              hint="Optional. Only you and the doctors you consult can see this. JPG, PNG or WebP, up to 2 MB."
+              onUpload={uploadPatientAvatar}
+              onRemove={removePatientAvatar}
+              onChanged={(nextUrl) => {
+                setProfileImageUrl(nextUrl)
+                updatePatientProfile({ profileImageUrl: nextUrl })
+              }}
+            />
+          </section>
 
           <form
             onSubmit={(e) => {
