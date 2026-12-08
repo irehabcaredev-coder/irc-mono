@@ -27,6 +27,7 @@ import paymentRoutes from './payment-service/payment.routes';
 import meetingRoutes from './meeting-service/meeting.routes';
 import aiRoutes from './ai-service/ai.routes';
 import aiAdminRoutes from './ai-service/ai.admin.routes';
+import ircAiRoutes from './ai-service/ircAi.routes';
 import { setupSignalingServer } from './meeting-service/signaling.server';
 
 // Refuse to boot in production without real secrets
@@ -68,7 +69,7 @@ app.use(cors({
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'Authorization', 'x-session-id', 'patient_token', 'doctor_token'],
-    exposedHeaders: ['X-Chat-Id']
+    exposedHeaders: ['X-Chat-Id', 'Content-Disposition']
 }));
 
 // Image chat sends base64 in the JSON body, so /ai gets a larger limit (mounted first; the default parser then skips it)
@@ -90,6 +91,7 @@ app.use('/appointments', appointmentRoutes);
 app.use('/payments', paymentRoutes);
 app.use('/meetings', meetingRoutes);
 app.use('/ai/admin', aiAdminRoutes);
+app.use('/ai/v1', ircAiRoutes);
 app.use('/ai', aiRoutes);
 
 app.get('/', (req, res) => {
