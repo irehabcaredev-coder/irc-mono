@@ -1,10 +1,11 @@
 import { RCI_REQUIRED } from './rci.service';
+import { avatarUrlFor } from '../file-service/avatar.service';
 
 // While RCI_REQUIRED is on, a doctor who has not verified with the RCI is not shown by name to anyone but themselves.
 export const HIDDEN_NAME = 'Verification pending';
 
 // Bank details live in their own record now; the old columns are never sent to anyone, not even the doctor
-const SECRET_FIELDS = ['password', 'otp', 'otpExpiry', 'googleId', 'bankAccountNumber', 'bankIfsc', 'bankBeneficiaryName'];
+const SECRET_FIELDS = ['password', 'otp', 'otpExpiry', 'googleId', 'bankAccountNumber', 'bankIfsc', 'bankBeneficiaryName', 'profileImageKey'];
 const PRIVATE_FIELDS = ['razorpayAccountId', 'certificationNumber', 'certificationType', 'stateLicenseNumber', 'postalCode', 'countrySelectedAt'];
 
 /**
@@ -14,10 +15,13 @@ const PRIVATE_FIELDS = ['razorpayAccountId', 'certificationNumber', 'certificati
 export const presentDoctor = <T extends Record<string, any>>(doctor: T, viewerDoctorId?: string | null) => {
     const isOwner = !!viewerDoctorId && viewerDoctorId === doctor.id;
     const out: Record<string, any> = { ...doctor };
+    const imageUrl = doctor.id ? avatarUrlFor('doctor', doctor.id, doctor.profileImageKey) : null;
     for (const f of SECRET_FIELDS) delete out[f];
     if (!isOwner) for (const f of PRIVATE_FIELDS) delete out[f];
     // What a doctor treats is for matching only; only the doctor sees it
     if (!isOwner) delete out.concerns;
+
+    out.profileImageUrl = imageUrl;
 
     if ('rciRegistrationId' in doctor) {
         const verified = !!doctor.rciRegistrationId || !!doctor.rciCardVerifiedAt || !!doctor.certificationVerifiedAt;
@@ -27,8 +31,11 @@ export const presentDoctor = <T extends Record<string, any>>(doctor: T, viewerDo
             delete out.rciCardVerifiedAt;
             delete out.certificationVerifiedAt;
             delete out.complianceDeadline;
-            if (RCI_REQUIRED && !verified) out.name = HIDDEN_NAME;
+            if (RCI_REQUIRED && !verified) {
+                out.name = HIDDEN_NAME;
+                out.profileImageUrl = null;
+            }
         }
     }
-    return out as Omit<T, 'password' | 'otp' | 'otpExpiry' | 'googleId'> & Record<string, any>;
+    return out as Omit<T, 'password' | 'otp' | 'otpExpiry' | 'googleId' | 'profileImageKey'> & Record<string, any>;
 };

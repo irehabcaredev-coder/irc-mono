@@ -3,6 +3,7 @@ import { PrismaClient, Doctor, OnboardingStep, DayOfWeek, Gender } from '@prisma
 import prisma from '../config/prisma';
 import { CONCERNS_FOR_FILTER } from './concerns';
 import * as fileService from '../file-service/file.service';
+import { removeAvatar } from '../file-service/avatar.service';
 import bcrypt from 'bcrypt';
 import { AppError } from '../utils/AppError';
 import { BAD_REQUEST, NOT_FOUND, UNAUTHORIZED, CONFLICT, INTERNAL_SERVER_ERROR } from '../utils/httpStatusCodes';
@@ -203,6 +204,7 @@ const NOT_VERIFIED = { AND: [{ rciRegistrationId: null }, { rciCardVerifiedAt: n
 const LIST_SELECT = {
     id: true,
     name: true,
+    profileImageKey: true,
     specialty: true,
     city: true,
     locality: true,
@@ -363,7 +365,7 @@ export const resetPassword = async (email: string, otp: string, newPassword: str
  * The signed provider agreement receipts are kept as the contract record.
  */
 export const deleteDoctorAccount = async (doctorId: string) => {
-    const doctor = await prisma.doctor.findUnique({ where: { id: doctorId }, select: { id: true } });
+    const doctor = await prisma.doctor.findUnique({ where: { id: doctorId }, select: { id: true, profileImageKey: true } });
     if (!doctor) throw new AppError('Doctor not found', NOT_FOUND);
 
     const upcoming = await prisma.appointment.count({
@@ -372,6 +374,7 @@ export const deleteDoctorAccount = async (doctorId: string) => {
     if (upcoming > 0) throw new AppError('You have upcoming appointments. Complete or cancel them before deleting your account.', CONFLICT);
 
     await fileService.deleteFilesFor({ doctorId });
+    await removeAvatar(doctor.profileImageKey);
 
     await prisma.$transaction([
         prisma.lead.deleteMany({ where: { doctorId } }),
@@ -386,6 +389,7 @@ export const deleteDoctorAccount = async (doctorId: string) => {
                 password: null,
                 googleId: null,
                 name: null,
+                profileImageKey: null,
                 age: null,
                 gender: null,
                 languages: [],
