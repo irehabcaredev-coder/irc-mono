@@ -9,7 +9,7 @@ import { patientSignupSchema, loginSchema, verifyOtpSchema, forgotPasswordSchema
 import { authenticateJWT, AuthenticatedRequest } from '../middlewares/auth.middleware';
 import { authLimiter, otpLimiter } from '../middlewares/rateLimit';
 import { BAD_REQUEST, FORBIDDEN, NOT_FOUND } from '../utils/httpStatusCodes';
-import { readAvatar, removeAvatar, saveAvatar, uploadAvatarMiddleware } from '../file-service/avatar.service';
+import { patientLinkValid, readAvatar, removeAvatar, saveAvatar, uploadAvatarMiddleware } from '../file-service/avatar.service';
 
 const router = Router();
 
@@ -144,12 +144,13 @@ router.delete('/me/avatar', authenticateJWT, asyncHandler(async (req: Authentica
     res.json({ success: true, data: { profileImageUrl: null } });
 }));
 
-// Serve a patient's profile photo only when the unguessable ?v=<filename> token matches
+// Serve a patient's profile photo only with a signed, unexpired link
 router.get('/:id/avatar', asyncHandler(async (req: Request, res: Response) => {
-    const version = typeof req.query.v === 'string' ? req.query.v : '';
     const patient = await patientService.findPatientById(req.params.id as string);
     if (!patient || patient.deletedAt || !patient.profileImageKey) throw new AppError('Avatar not found', NOT_FOUND);
-    const img = await readAvatar(patient.profileImageKey, version);
+    // The link is signed and expires after an hour or two, and only authenticated responses contain one
+    if (!patientLinkValid(patient.id, patient.profileImageKey, req.query)) throw new AppError('Avatar not found', NOT_FOUND);
+    const img = await readAvatar(patient.profileImageKey);
     if (!img) throw new AppError('Avatar not found', NOT_FOUND);
     res.setHeader('Content-Type', img.contentType);
     res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');

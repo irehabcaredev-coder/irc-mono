@@ -346,11 +346,13 @@ router.delete('/me/avatar', authenticateJWT, asyncHandler(async (req: Authentica
     res.json({ success: true, data: { profileImageUrl: null } });
 }));
 
-// Serve a doctor's profile photo (cache-busted via ?v=<key>)
+// Serve a doctor's profile photo, only with the ?v=<file name> from the doctor's own link
 router.get('/:id/avatar', asyncHandler(async (req: Request, res: Response) => {
     const doctor = await doctorService.findDoctorById(req.params.id as string);
     if (!doctor || doctor.deletedAt || !doctor.profileImageKey) throw new AppError('Avatar not found', NOT_FOUND);
-    const img = await readAvatar(doctor.profileImageKey);
+    // The file name in the link is the key to the photo: it is only handed out for doctors who may be shown
+    const version = typeof req.query.v === 'string' ? req.query.v : '';
+    const img = await readAvatar(doctor.profileImageKey, version);
     if (!img) throw new AppError('Avatar not found', NOT_FOUND);
     res.setHeader('Content-Type', img.contentType);
     res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
