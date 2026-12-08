@@ -256,6 +256,10 @@ export async function apiPostForm(endpoint, formData, options = {}) {
   return apiRequest(endpoint, { ...options, method: 'POST', body: formData })
 }
 
+export async function apiPutForm(endpoint, formData, options = {}) {
+  return apiRequest(endpoint, { ...options, method: 'PUT', body: formData })
+}
+
 /**
  * Fetches a binary response (e.g. an uploaded card) with the admin token and returns it as a Blob
  */

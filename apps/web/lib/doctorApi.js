@@ -1,4 +1,4 @@
-import { apiPost, apiPut, apiPatch, apiGet, apiDelete, apiPostForm, ApiError } from './apiClient'
+import { apiPost, apiPut, apiPatch, apiGet, apiDelete, apiPostForm, apiPutForm, ApiError } from './apiClient'
 
 /**
  * Doctor Onboarding API Functions
@@ -706,4 +706,14 @@ export const removeBank = async (unlockToken) => {
     if (error instanceof ApiError) throw error
     throw new ApiError('Failed to remove bank details', 0, 'UNKNOWN_ERROR')
   }
+}
+
+export async function uploadDoctorAvatar(file) {
+  const form = new FormData()
+  form.append('avatar', file)
+  return apiPutForm('/doctors/me/avatar', form, { skipAuth: false })
+}
+
+export async function removeDoctorAvatar() {
+  return apiDelete('/doctors/me/avatar', undefined, { skipAuth: false })
 }

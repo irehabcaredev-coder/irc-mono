@@ -1,4 +1,4 @@
-import { apiPost, apiGet, apiDelete, apiPatch, ApiError } from './apiClient'
+import { apiPost, apiGet, apiDelete, apiPatch, apiPutForm, ApiError } from './apiClient'
 
 /**
  * Patient API Functions
@@ -378,4 +378,14 @@ export async function fetchMyRequests() {
     }
     throw new ApiError('Failed to fetch your requests', 0, 'UNKNOWN_ERROR')
   }
+}
+
+export async function uploadPatientAvatar(file) {
+  const form = new FormData()
+  form.append('avatar', file)
+  return apiPutForm('/patients/me/avatar', form, { skipAuth: false, usePatientToken: true })
+}
+
+export async function removePatientAvatar() {
+  return apiDelete('/patients/me/avatar', undefined, { skipAuth: false, usePatientToken: true })
 }
