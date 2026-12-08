@@ -292,6 +292,17 @@ export async function fetchDoctorProfile(doctorId, options = {}) {
   }
 }
 
+export async function fetchPublicDoctor(doctorId) {
+  try {
+    return await apiGet(`/doctors/public/${doctorId}`, { skipAuth: true })
+  } catch (error) {
+    if (error instanceof ApiError) {
+      throw error
+    }
+    throw new ApiError('Failed to fetch doctor profile', 0, 'UNKNOWN_ERROR')
+  }
+}
+
 /**
  * Fetch All Doctors
  * Get a list of all doctors
