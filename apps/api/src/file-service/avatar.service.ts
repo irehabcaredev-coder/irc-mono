@@ -1,12 +1,19 @@
 import crypto from 'crypto';
 import path from 'path';
 import multer from 'multer';
+import sharp from 'sharp';
 import { NextFunction, Request, Response } from 'express';
 import { AppError } from '../utils/AppError';
+import { sessionSecret } from '../config/secrets';
 import { BAD_REQUEST, SERVICE_UNAVAILABLE } from '../utils/httpStatusCodes';
 import { deleteObject, getObject, putObject, storageReady } from './storage';
 
-export const AVATAR_MAX_BYTES = 2 * 1024 * 1024; // 2 MB
+// Photos are accepted up to 10 MB and always shrunk before they are stored (see compressAvatar)
+export const AVATAR_MAX_BYTES = 10 * 1024 * 1024;
+const AVATAR_MAX_SIDE = 512; // px, longest side. The biggest place a photo is shown is 80 px, so this is sharp on any screen
+const AVATAR_QUALITY = 80;
+const AVATAR_MAX_PIXELS = 40_000_000; // refuse decompression bombs: a small file that unpacks into a huge image
+const PATIENT_LINK_HOURS = 1;
 const ALLOWED_MIMES = ['image/jpeg', 'image/png', 'image/webp'];
 
 const MIME_BY_EXT: Record<string, string> = {
@@ -30,7 +37,7 @@ export const uploadAvatarMiddleware = (req: Request, res: Response, next: NextFu
         if (err instanceof multer.MulterError) {
             return next(
                 new AppError(
-                    err.code === 'LIMIT_FILE_SIZE' ? 'Photo must be 2 MB or smaller.' : err.message,
+                    err.code === 'LIMIT_FILE_SIZE' ? 'Photo must be 10 MB or smaller.' : err.message,
                     err.code === 'LIMIT_FILE_SIZE' ? 413 : BAD_REQUEST
                 )
             );
@@ -64,11 +71,47 @@ export function detectImageType(buf: Buffer): { ext: string; mime: string } | nu
     return null;
 }
 
+const signLink = (role: string, id: string, file: string, expires: number) =>
+    crypto.createHmac('sha256', sessionSecret()).update(`avatar|${role}|${id}|${file}|${expires}`).digest('base64url').slice(0, 32);
+
+/**
+ * Where a photo can be fetched. A doctor's link carries the file name, which only comes out of presentDoctor (it is left out
+ * for doctors who are hidden), so knowing a doctor's id is not enough. A patient's link also expires and is signed, so it
+ * stops working on its own after one to two hours and cannot be reused or passed around for long.
+ */
 export function avatarUrlFor(role: 'doctor' | 'patient', id: string, key: string | null | undefined): string | null {
     if (!key) return null;
-    const version = path.posix.basename(key);
+    const file = path.posix.basename(key);
     const prefix = role === 'doctor' ? 'doctors' : 'patients';
-    return `/${prefix}/${id}/avatar?v=${encodeURIComponent(version)}`;
+    const base = `/${prefix}/${id}/avatar?v=${encodeURIComponent(file)}`;
+    if (role === 'doctor') return base;
+    // Rounded to the hour so the link stays the same within the hour and the browser can reuse its copy
+    const expires = (Math.floor(Date.now() / 3_600_000) + 1 + PATIENT_LINK_HOURS) * 3_600;
+    return `${base}&e=${expires}&s=${signLink(role, id, file, expires)}`;
+}
+
+/** True when a patient photo link is signed by us and has not expired */
+export function patientLinkValid(id: string, key: string | null | undefined, query: { v?: unknown; e?: unknown; s?: unknown }): boolean {
+    if (!key || typeof query.v !== 'string' || typeof query.e !== 'string' || typeof query.s !== 'string') return false;
+    const file = path.posix.basename(key);
+    const expires = Number(query.e);
+    if (!Number.isFinite(expires) || expires * 1000 < Date.now()) return false;
+    const want = Buffer.from(signLink('patient', id, file, expires));
+    const got = Buffer.from(query.s);
+    return query.v === file && want.length === got.length && crypto.timingSafeEqual(want, got);
+}
+
+/** Shrinks a photo before it is stored: upright, at most 512 px, WebP, with the camera's metadata (including location) removed */
+export async function compressAvatar(input: Buffer): Promise<Buffer> {
+    try {
+        return await sharp(input, { limitInputPixels: AVATAR_MAX_PIXELS, failOn: 'error' })
+            .rotate() // apply the camera's orientation, then drop it
+            .resize(AVATAR_MAX_SIDE, AVATAR_MAX_SIDE, { fit: 'inside', withoutEnlargement: true })
+            .webp({ quality: AVATAR_QUALITY })
+            .toBuffer(); // no withMetadata(): EXIF, GPS and colour profiles are not copied over
+    } catch {
+        throw new AppError('That photo could not be read. Please try a different JPG, PNG, or WebP photo.', BAD_REQUEST);
+    }
 }
 
 export async function saveAvatar(
@@ -84,15 +127,17 @@ export async function saveAvatar(
         throw new AppError('Please choose a photo to upload.', BAD_REQUEST);
     }
     if (buffer.length > AVATAR_MAX_BYTES) {
-        throw new AppError('Photo must be 2 MB or smaller.', 413);
+        throw new AppError('Photo must be 10 MB or smaller.', 413);
     }
     const detected = detectImageType(buffer);
     if (!detected) {
         throw new AppError('That file does not look like a valid JPG, PNG, or WebP photo.', BAD_REQUEST);
     }
 
-    const key = `avatars/${role}/${id}/${crypto.randomUUID()}.${detected.ext}`;
-    await putObject(key, buffer, detected.mime);
+    // Only the shrunk WebP copy is kept, never the original upload
+    const small = await compressAvatar(buffer);
+    const key = `avatars/${role}/${id}/${crypto.randomUUID()}.webp`;
+    await putObject(key, small, 'image/webp');
 
     if (previousKey && previousKey !== key) {
         await deleteObject(previousKey).catch(() => {});
