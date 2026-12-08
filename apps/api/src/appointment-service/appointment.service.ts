@@ -1,5 +1,6 @@
 
 import prisma from '../config/prisma';
+import { avatarUrlFor } from '../file-service/avatar.service';
 import { AppError } from '../utils/AppError';
 import { BAD_REQUEST, CONFLICT, FORBIDDEN, NOT_FOUND, INTERNAL_SERVER_ERROR } from '../utils/httpStatusCodes';
 import * as emailService from '../email-service/email.service';
@@ -75,7 +76,7 @@ export const getDoctorAppointments = async (doctorId: string, page: number = 1, 
             prisma.appointment.findMany({
                 where: { doctorId },
                 include: {
-                    patient: { select: { id: true, name: true, phone: true, age: true, gender: true, city: true, state: true, issues: true } },
+                    patient: { select: { id: true, name: true, profileImageKey: true, phone: true, age: true, gender: true, city: true, state: true, issues: true } },
                     files: { select: { id: true, name: true, contentType: true, sizeBytes: true, uploadedBy: true, kind: true, createdAt: true }, orderBy: { createdAt: 'desc' } },
                 },
                 orderBy: { scheduledAt: 'asc' },
@@ -86,7 +87,17 @@ export const getDoctorAppointments = async (doctorId: string, page: number = 1, 
         ]);
 
         return {
-            data: appointments,
+            data: appointments.map((a) => {
+                if (!a.patient) return a;
+                const { profileImageKey, ...rest } = a.patient;
+                return {
+                    ...a,
+                    patient: {
+                        ...rest,
+                        profileImageUrl: avatarUrlFor('patient', rest.id, profileImageKey),
+                    },
+                };
+            }),
             meta: {
                 total,
                 page,

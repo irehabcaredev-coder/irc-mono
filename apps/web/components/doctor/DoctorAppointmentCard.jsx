@@ -2,6 +2,7 @@
 
 import { Video } from 'lucide-react'
 import SharedFiles from '@/components/doctor/SharedFiles'
+import Avatar from '@/components/Avatar'
 
 const secondary =
   'inline-flex min-h-[44px] items-center justify-center gap-2 rounded-control border border-line-strong bg-surface px-4 text-[14px] font-semibold text-ink transition-colors hover:bg-subtle'
@@ -60,9 +61,7 @@ export default function DoctorAppointmentCard({ appointment: a, onJoin, onNotes,
       </div>
 
       <div className="mt-3 flex items-center gap-3">
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary-light font-heading text-[14px] font-semibold text-primary" aria-hidden="true">
-          {initials(name)}
-        </span>
+        <Avatar src={a.patient?.profileImageUrl} name={name} fallback="P" size="sm" />
         <div className="min-w-0">
           <p className="truncate text-[15px] font-semibold text-ink">{name}</p>
           {(a.patient?.issues || []).length > 0 && <p className="truncate text-[13px] text-muted">{a.patient.issues.join(', ')}</p>}

@@ -9,6 +9,7 @@ import { useDoctorStore } from '@/store/useDoctorStore'
 import { fetchMyPatient } from '@/lib/doctorApi'
 import { listFiles } from '@/lib/fileApi'
 import SharedFiles from '@/components/doctor/SharedFiles'
+import Avatar from '@/components/Avatar'
 import { whatsappUrl } from '@/lib/phone'
 import { useAppointmentActions } from '@/hooks/useAppointmentActions'
 import DashboardSidebar from '@/components/doctor/DashboardSidebar'
@@ -100,14 +101,19 @@ export default function PatientPage() {
           ) : (
             <>
               <section className="mt-2 rounded-card border border-line bg-surface p-5 sm:p-6">
-                <h1 className="text-[26px] font-bold leading-[1.2] text-ink">{patient.name || 'Patient'}</h1>
-                {facts && <p className="mt-1 text-[15px] text-body">{facts}</p>}
-                {(patient.issues || []).length > 0 && <p className="mt-1 text-[14px] text-muted">Needs help with: {patient.issues.join(', ')}</p>}
-                {patient.phone ? (
-                  <p className="mt-2 text-[14px] text-body tabular">{patient.phone}</p>
-                ) : (
-                  <p className="mt-2 text-[13px] text-muted">Phone number not shared.</p>
-                )}
+                <div className="flex items-start gap-4">
+                  <Avatar src={patient.profileImageUrl} name={patient.name || 'Patient'} fallback="P" size="xl" />
+                  <div className="min-w-0 flex-1">
+                    <h1 className="text-[26px] font-bold leading-[1.2] text-ink">{patient.name || 'Patient'}</h1>
+                    {facts && <p className="mt-1 text-[15px] text-body">{facts}</p>}
+                    {(patient.issues || []).length > 0 && <p className="mt-1 text-[14px] text-muted">Needs help with: {patient.issues.join(', ')}</p>}
+                    {patient.phone ? (
+                      <p className="mt-2 text-[14px] text-body tabular">{patient.phone}</p>
+                    ) : (
+                      <p className="mt-2 text-[13px] text-muted">Phone number not shared.</p>
+                    )}
+                  </div>
+                </div>
 
                 <div className="mt-4 flex flex-wrap gap-2">
                   <button type="button" onClick={() => setScheduling(true)} className={primary}>
