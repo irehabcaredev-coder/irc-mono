@@ -216,9 +216,14 @@ export default function MeetingPage() {
         <p className="mt-4 rounded-control bg-primary-light px-3 py-2.5 text-[14px] leading-[1.5] text-ink">
           You can join 10 minutes before the start. This page lets you in automatically.
         </p>
-        <button type="button" onClick={() => window.location.reload()} className={`${secondaryBtn} mt-6`}>
-          Check again
-        </button>
+        <div className="mt-6 space-y-2.5">
+          <button type="button" onClick={() => window.location.reload()} className={secondaryBtn}>
+            Check again
+          </button>
+          <button type="button" onClick={goBack} className="inline-flex min-h-[44px] w-full items-center justify-center rounded-control text-[14px] font-semibold text-primary hover:text-primary-hover">
+            Back to dashboard
+          </button>
+        </div>
       </>,
     );
   }
