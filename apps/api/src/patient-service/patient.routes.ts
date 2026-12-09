@@ -10,7 +10,7 @@ import { patientSignupSchema, loginSchema, verifyOtpSchema, forgotPasswordSchema
 import { authenticateJWT, AuthenticatedRequest } from '../middlewares/auth.middleware';
 import { authLimiter, otpLimiter } from '../middlewares/rateLimit';
 import { BAD_REQUEST, FORBIDDEN, NOT_FOUND } from '../utils/httpStatusCodes';
-import { patientLinkValid, readAvatar, removeAvatar, saveAvatar, uploadAvatarMiddleware } from '../file-service/avatar.service';
+import { patientLinkValid, readAvatar, removeAvatar, replaceAvatar, uploadAvatarMiddleware } from '../file-service/avatar.service';
 
 const router = Router();
 
@@ -122,8 +122,8 @@ router.put('/me/avatar', authenticateJWT, uploadAvatarMiddleware, asyncHandler(a
     if (!req.file) throw new AppError('Please choose a photo to upload.', BAD_REQUEST);
     const current = await patientService.findPatientById(patientId);
     if (!current) throw new AppError('Patient not found', NOT_FOUND);
-    const { key, url } = await saveAvatar('patient', patientId, req.file.buffer, current.profileImageKey);
-    await patientService.updatePatientProfile(patientId, { profileImageKey: key });
+    const { url } = await replaceAvatar('patient', patientId, req.file.buffer, current.profileImageKey,
+        (key) => patientService.updatePatientProfile(patientId, { profileImageKey: key }));
     res.json({ success: true, data: { profileImageUrl: url } });
 }));
 
@@ -131,8 +131,8 @@ router.delete('/me/avatar', authenticateJWT, asyncHandler(async (req: Authentica
     const patientId = requirePatient(req);
     const current = await patientService.findPatientById(patientId);
     if (!current) throw new AppError('Patient not found', NOT_FOUND);
-    await removeAvatar(current.profileImageKey);
     await patientService.updatePatientProfile(patientId, { profileImageKey: null });
+    await removeAvatar(current.profileImageKey);
     res.json({ success: true, data: { profileImageUrl: null } });
 }));
 

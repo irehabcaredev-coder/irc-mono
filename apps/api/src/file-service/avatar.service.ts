@@ -114,11 +114,14 @@ export async function compressAvatar(input: Buffer): Promise<Buffer> {
     }
 }
 
+/**
+ * Stores a new photo under a fresh key. It does not touch the current photo: the caller points the record at the new key
+ * first and only then removes the old one (see replaceAvatar), so a failed save never leaves a record without its file.
+ */
 export async function saveAvatar(
     role: 'doctor' | 'patient',
     id: string,
-    buffer: Buffer,
-    previousKey?: string | null
+    buffer: Buffer
 ): Promise<{ key: string; url: string }> {
     if (!storageReady()) {
         throw new AppError('Photo uploads are not configured on this server yet.', SERVICE_UNAVAILABLE);
@@ -139,11 +142,29 @@ export async function saveAvatar(
     const key = `avatars/${role}/${id}/${crypto.randomUUID()}.webp`;
     await putObject(key, small, 'image/webp');
 
-    if (previousKey && previousKey !== key) {
-        await deleteObject(previousKey).catch(() => {});
-    }
-
     return { key, url: avatarUrlFor(role, id, key)! };
+}
+
+/**
+ * Saves a new photo, records its key with `setKey`, and only then deletes the previous file. If recording the key fails,
+ * the new file is deleted and the previous photo stays in place.
+ */
+export async function replaceAvatar(
+    role: 'doctor' | 'patient',
+    id: string,
+    buffer: Buffer,
+    previousKey: string | null | undefined,
+    setKey: (key: string) => Promise<unknown>
+): Promise<{ key: string; url: string }> {
+    const saved = await saveAvatar(role, id, buffer);
+    try {
+        await setKey(saved.key);
+    } catch (err) {
+        await removeAvatar(saved.key);
+        throw err;
+    }
+    if (previousKey && previousKey !== saved.key) await removeAvatar(previousKey);
+    return saved;
 }
 
 export async function removeAvatar(previousKey?: string | null): Promise<void> {

@@ -9,7 +9,7 @@ import validate from '../middlewares/validateResource';
 import { onboardingPersonalInfoSchema, onboardingProfessionalInfoSchema, onboardingAvailabilitySchema, countrySchema, concernsSchema, profileUpdateSchema, CERTIFICATION_NUMBER } from './doctor.schema';
 import { COUNTRY_CONFIG, timezoneAllowed, US_STATE_TIMEZONE } from '../country-service/country.config';
 import * as bankService from './bank.service';
-import { readAvatar, removeAvatar, saveAvatar, uploadAvatarMiddleware } from '../file-service/avatar.service';
+import { readAvatar, removeAvatar, replaceAvatar, uploadAvatarMiddleware } from '../file-service/avatar.service';
 import { unlockSchema, saveBankSchema } from './bank.schema';
 import { normalizeConcerns } from './concerns';
 import * as doctorService from './doctor.service';
@@ -324,8 +324,8 @@ router.put('/me/avatar', authenticateJWT, uploadAvatarMiddleware, asyncHandler(a
     if (!req.file) throw new AppError('Please choose a photo to upload.', BAD_REQUEST);
     const current = await doctorService.findDoctorById(doctorId);
     if (!current) throw new AppError('Doctor not found', NOT_FOUND);
-    const { key, url } = await saveAvatar('doctor', doctorId, req.file.buffer, current.profileImageKey);
-    await doctorService.updateDoctorProfile(doctorId, { profileImageKey: key });
+    const { url } = await replaceAvatar('doctor', doctorId, req.file.buffer, current.profileImageKey,
+        (key) => doctorService.updateDoctorProfile(doctorId, { profileImageKey: key }));
     res.json({ success: true, data: { profileImageUrl: url } });
 }));
 
@@ -333,8 +333,8 @@ router.delete('/me/avatar', authenticateJWT, asyncHandler(async (req: Authentica
     const doctorId = onboardingDoctorId(req);
     const current = await doctorService.findDoctorById(doctorId);
     if (!current) throw new AppError('Doctor not found', NOT_FOUND);
-    await removeAvatar(current.profileImageKey);
     await doctorService.updateDoctorProfile(doctorId, { profileImageKey: null });
+    await removeAvatar(current.profileImageKey);
     res.json({ success: true, data: { profileImageUrl: null } });
 }));
 
