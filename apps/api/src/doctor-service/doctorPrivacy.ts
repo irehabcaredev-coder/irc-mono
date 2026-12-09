@@ -8,6 +8,12 @@ export const HIDDEN_NAME = 'Verification pending';
 const SECRET_FIELDS = ['password', 'otp', 'otpExpiry', 'googleId', 'bankAccountNumber', 'bankIfsc', 'bankBeneficiaryName', 'profileImageKey'];
 const PRIVATE_FIELDS = ['razorpayAccountId', 'certificationNumber', 'certificationType', 'stateLicenseNumber', 'postalCode', 'countrySelectedAt'];
 
+const isRciVerified = (doctor: Record<string, any>) =>
+    !!doctor.rciRegistrationId || !!doctor.rciCardVerifiedAt || !!doctor.certificationVerifiedAt;
+
+// The same rule as the hidden name: only the doctor themselves may see an unverified doctor's photo
+export const isHiddenFromPublic = (doctor: Record<string, any>) => RCI_REQUIRED && !isRciVerified(doctor);
+
 /**
  * Shapes a doctor record for a reader. Secrets never leave the server; payout details and
  * unverified names are only visible to the doctor themselves.
@@ -24,7 +30,7 @@ export const presentDoctor = <T extends Record<string, any>>(doctor: T, viewerDo
     out.profileImageUrl = imageUrl;
 
     if ('rciRegistrationId' in doctor) {
-        const verified = !!doctor.rciRegistrationId || !!doctor.rciCardVerifiedAt || !!doctor.certificationVerifiedAt;
+        const verified = isRciVerified(doctor);
         out.rciVerified = verified;
         if (!isOwner) {
             delete out.rciRegistrationId;

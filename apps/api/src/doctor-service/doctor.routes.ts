@@ -16,7 +16,7 @@ import * as doctorService from './doctor.service';
 import * as dashboardService from './dashboard.service';
 import * as patientsService from './patients.service';
 import * as rciService from './rci.service';
-import { presentDoctor } from './doctorPrivacy';
+import { isHiddenFromPublic, presentDoctor } from './doctorPrivacy';
 import { assertAgreementAccepted, hasAcceptedCurrent } from '../agreements/agreement.service';
 import { rciVerifySchema } from './doctor.schema';
 import * as leadService from '../lead-service/lead.service'; // For lead compatibility
@@ -346,15 +346,18 @@ router.delete('/me/avatar', authenticateJWT, asyncHandler(async (req: Authentica
     res.json({ success: true, data: { profileImageUrl: null } });
 }));
 
-// Serve a doctor's profile photo (cache-busted via ?v=<key>)
+// Serve a doctor's profile photo (cache-busted via ?v=<key>). A doctor hidden until verified gets their photo URL only in
+// their own profile, so for them the ?v token must match, as it must for patients.
 router.get('/:id/avatar', asyncHandler(async (req: Request, res: Response) => {
     const doctor = await doctorService.findDoctorById(req.params.id as string);
     if (!doctor || doctor.deletedAt || !doctor.profileImageKey) throw new AppError('Avatar not found', NOT_FOUND);
-    const img = await readAvatar(doctor.profileImageKey);
+    const hidden = isHiddenFromPublic(doctor);
+    const version = typeof req.query.v === 'string' ? req.query.v : '';
+    const img = await readAvatar(doctor.profileImageKey, hidden ? version : undefined);
     if (!img) throw new AppError('Avatar not found', NOT_FOUND);
     res.setHeader('Content-Type', img.contentType);
     res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
-    res.setHeader('Cache-Control', 'public, max-age=86400');
+    res.setHeader('Cache-Control', hidden ? 'private, max-age=86400' : 'public, max-age=86400');
     res.send(img.body);
 }));
 
