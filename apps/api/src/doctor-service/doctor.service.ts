@@ -6,6 +6,7 @@ import * as fileService from '../file-service/file.service';
 import { removeAvatar } from '../file-service/avatar.service';
 import bcrypt from 'bcrypt';
 import { AppError } from '../utils/AppError';
+import { accountExistsError, warnIfOtherRoleExists } from '../google-auth-service/signup.guard';
 import { BAD_REQUEST, NOT_FOUND, UNAUTHORIZED, CONFLICT, INTERNAL_SERVER_ERROR } from '../utils/httpStatusCodes';
 import * as emailService from '../email-service/email.service';
 import { generateToken } from '../google-auth-service/auth.service';
@@ -20,6 +21,7 @@ export const createDoctor = async (data: any) => {
         const { email, password } = data;
         const consent = { privacyConsentAt: new Date(), privacyConsentVersion: PRIVACY_POLICY_VERSION };
         const existingDoctor = await prisma.doctor.findUnique({ where: { email } });
+        await warnIfOtherRoleExists(email, 'doctor', existingDoctor, data.confirmOtherRole);
         
         if (existingDoctor) {
             if (existingDoctor.onboardingStep !== OnboardingStep.COMPLETE) {
@@ -33,7 +35,7 @@ export const createDoctor = async (data: any) => {
                 await emailService.sendEmail(email, 'Your Verification Code', `<p>Your OTP is ${otp}</p>`);
                 return { doctor: updated, otp };
             }
-            throw new AppError('Email already exists', CONFLICT);
+            throw accountExistsError(existingDoctor);
         }
 
         const otp = generateOTP();
