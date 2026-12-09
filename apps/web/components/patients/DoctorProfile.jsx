@@ -9,7 +9,8 @@ import { fetchDoctorProfile } from '@/lib/doctorApi'
 import { transformApiDoctorToCard } from '@/lib/dataTransformers'
 import { whatsappUrl } from '@/lib/phone'
 import { describeAvailability } from '@/lib/availability'
-import { experienceText, initials, locationLine, qualificationText, specialtyLabel } from '@/lib/doctorDisplay'
+import { experienceText, locationLine, qualificationText, specialtyLabel } from '@/lib/doctorDisplay'
+import Avatar from '@/components/Avatar'
 
 export default function DoctorProfile() {
   const router = useRouter()
@@ -112,12 +113,7 @@ export default function DoctorProfile() {
   return shell(
     <>
       <div className="flex items-center gap-4 pr-10">
-        <span
-          className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-primary-light font-heading text-[18px] font-semibold text-primary"
-          aria-hidden="true"
-        >
-          {initials(doctor.name)}
-        </span>
+        <Avatar src={doctor.profileImageUrl} name={doctor.name} fallback="DR" size="xl" />
         <div className="min-w-0">
           <h2 className="flex flex-wrap items-center gap-x-2 text-[22px] font-bold leading-[1.25] text-ink">
             {doctor.name}

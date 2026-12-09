@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { BadgeCheck, ExternalLink, LogOut, MessageSquare } from 'lucide-react'
 import { useDoctorStore } from '@/store/useDoctorStore'
-import { fetchDoctorProfile, updateMyProfile, uploadCredential, fetchCredentialStatus } from '@/lib/doctorApi'
+import { fetchDoctorProfile, removeDoctorAvatar, updateMyProfile, uploadCredential, uploadDoctorAvatar, fetchCredentialStatus } from '@/lib/doctorApi'
 import { countryOf, suggestTimezone, timezoneLabel } from '@/lib/countryConfig'
 import BankDetailsTab from '@/components/doctor/profile/BankDetailsTab'
 import { mapDaysFromAPI, mapDaysToAPI, mapGenderFromAPI, mapGenderToAPI, transformApiProfileToUI } from '@/lib/dataTransformers'
@@ -18,6 +18,7 @@ import ConcernsSection from '@/components/doctor/ConcernsSection'
 import ShareProfileSection from '@/components/doctor/ShareProfileSection'
 import DeleteAccountSection from '@/components/doctor/DeleteAccountSection'
 import FeedbackModal from '@/components/doctor/FeedbackModal'
+import AvatarUpload from '@/components/AvatarUpload'
 import SelectMenu from '@/components/ui/SelectMenu'
 import PhoneInput from '@/components/PhoneInput'
 import CityPicker from '@/components/CityPicker'
@@ -142,6 +143,22 @@ export default function ProfilePage() {
                   See how patients see your profile
                   <ExternalLink className="h-4 w-4" aria-hidden="true" />
                 </Link>
+                {tab === 'profile' && (
+                  <div className="mt-4 border-t border-line pt-5">
+                    <AvatarUpload
+                      name={profile.name || 'Doctor'}
+                      fallback="DR"
+                      src={profile.profileImageUrl || null}
+                      hint="A clear, friendly photo helps patients recognize you. JPG, PNG or WebP, up to 30 MB."
+                      onUpload={uploadDoctorAvatar}
+                      onRemove={removeDoctorAvatar}
+                      onChanged={async () => {
+                        await refresh()
+                        queryClient.invalidateQueries({ queryKey: ['doctors'] })
+                      }}
+                    />
+                  </div>
+                )}
               </section>
 
               {tab === 'bank' ? (

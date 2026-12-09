@@ -1,6 +1,7 @@
 'use client'
 
 import { useOAuthToken } from '@/hooks/useOAuthToken'
+import { parseJwt, accountKind } from '@/lib/jwt.mjs'
 import { useQuery, useInfiniteQuery } from '@tanstack/react-query'
 import Header from '@/components/patients/Header'
 import Sidebar from '@/components/patients/Sidebar'
@@ -14,22 +15,6 @@ import { usePatientActivity } from '@/hooks/usePatientActivity'
 import AppointmentCard from '@/components/patients/AppointmentCard'
 import ChangeRequestDialog from '@/components/patients/ChangeRequestDialog'
 import MessageThreadDialog from '@/components/MessageThreadDialog'
-
-// Reads the details out of the sign-in token that Google sign-in hands back
-const parseJwt = (token) => {
-  try {
-    const base64 = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')
-    const json = decodeURIComponent(
-      atob(base64)
-        .split('')
-        .map((c) => '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2))
-        .join(''),
-    )
-    return JSON.parse(json)
-  } catch (e) {
-    return null
-  }
-}
 
 const withTitle = (name = '') => (/^(dr|prof)\.?\s/i.test(name.trim()) ? name.trim() : `Dr. ${name.trim()}`)
 import CityPicker from '@/components/CityPicker'
@@ -130,7 +115,7 @@ function PatientsContent() {
       const decoded = parseJwt(tokenFromUrl)
 
       // A doctor's sign-in can land on this page. Send them to their own dashboard instead of treating them as a patient.
-      if (decoded?.type === 'doctor') {
+      if (accountKind(decoded) === 'doctor') {
         localStorage.setItem('doctor_token', tokenFromUrl)
         router.replace('/dashboard')
         return

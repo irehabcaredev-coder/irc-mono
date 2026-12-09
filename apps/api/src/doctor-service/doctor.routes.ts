@@ -9,9 +9,11 @@ import validate from '../middlewares/validateResource';
 import { onboardingPersonalInfoSchema, onboardingProfessionalInfoSchema, onboardingAvailabilitySchema, countrySchema, concernsSchema, profileUpdateSchema, CERTIFICATION_NUMBER } from './doctor.schema';
 import { COUNTRY_CONFIG, timezoneAllowed, US_STATE_TIMEZONE } from '../country-service/country.config';
 import * as bankService from './bank.service';
+import { readAvatar, removeAvatar, replaceAvatar, uploadAvatarMiddleware } from '../file-service/avatar.service';
 import { unlockSchema, saveBankSchema } from './bank.schema';
 import { normalizeConcerns } from './concerns';
 import * as doctorService from './doctor.service';
+import { loginAnyRole, loginResponse } from '../google-auth-service/login.service';
 import * as dashboardService from './dashboard.service';
 import * as patientsService from './patients.service';
 import * as rciService from './rci.service';
@@ -54,18 +56,9 @@ router.post('/onboarding/auth', authLimiter, validate(doctorSignupSchema), async
 }));
 
 router.post('/login', authLimiter, validate(loginSchema), asyncHandler(async (req: Request, res: Response) => {
-    const { doctor, token } = await doctorService.loginDoctor(req.body);
-    res.json({ 
-        success: true, 
-        message: 'Login successful',
-        data: {
-            doctorId: doctor.id,
-            token,
-            email: doctor.email,
-            name: doctor.name,
-            onboardingStep: doctor.onboardingStep
-        }
-    });
+    // A patient who used this page is signed in as a patient; the response says which (see loginAnyRole)
+    const result = await loginAnyRole(req.body.email, req.body.password, 'doctor');
+    res.json({ success: true, message: 'Login successful', data: loginResponse(result) });
 }));
 
 router.post('/onboarding/verify-otp', otpLimiter, validate(verifyOtpSchema), asyncHandler(async (req: Request, res: Response) => {
@@ -323,6 +316,40 @@ router.get('/me/patients', authenticateJWT, asyncHandler(async (req: Authenticat
 }));
 router.get('/me/patients/:patientId', authenticateJWT, asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
     res.json({ success: true, data: await patientsService.getPatient(onboardingDoctorId(req), req.params.patientId as string) });
+}));
+
+// Profile photo upload / remove for the signed-in doctor
+router.put('/me/avatar', authenticateJWT, uploadAvatarMiddleware, asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+    const doctorId = onboardingDoctorId(req);
+    if (!req.file) throw new AppError('Please choose a photo to upload.', BAD_REQUEST);
+    const current = await doctorService.findDoctorById(doctorId);
+    if (!current) throw new AppError('Doctor not found', NOT_FOUND);
+    const { url } = await replaceAvatar('doctor', doctorId, req.file.buffer, current.profileImageKey,
+        (key) => doctorService.updateDoctorProfile(doctorId, { profileImageKey: key }));
+    res.json({ success: true, data: { profileImageUrl: url } });
+}));
+
+router.delete('/me/avatar', authenticateJWT, asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+    const doctorId = onboardingDoctorId(req);
+    const current = await doctorService.findDoctorById(doctorId);
+    if (!current) throw new AppError('Doctor not found', NOT_FOUND);
+    await doctorService.updateDoctorProfile(doctorId, { profileImageKey: null });
+    await removeAvatar(current.profileImageKey);
+    res.json({ success: true, data: { profileImageUrl: null } });
+}));
+
+// Serve a doctor's profile photo, only with the ?v=<file name> from the doctor's own link
+router.get('/:id/avatar', asyncHandler(async (req: Request, res: Response) => {
+    const doctor = await doctorService.findDoctorById(req.params.id as string);
+    if (!doctor || doctor.deletedAt || !doctor.profileImageKey) throw new AppError('Avatar not found', NOT_FOUND);
+    // The file name in the link is the key to the photo: it is only handed out for doctors who may be shown
+    const version = typeof req.query.v === 'string' ? req.query.v : '';
+    const img = await readAvatar(doctor.profileImageKey, version);
+    if (!img) throw new AppError('Avatar not found', NOT_FOUND);
+    res.setHeader('Content-Type', img.contentType);
+    res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+    res.setHeader('Cache-Control', 'public, max-age=86400');
+    res.send(img.body);
 }));
 
 // One doctor's public page, for the link a doctor shares. No sign-in: it shows what the public doctor list already shows.

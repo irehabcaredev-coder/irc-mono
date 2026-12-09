@@ -124,7 +124,7 @@ export async function apiRequest(endpoint, options = {}) {
       const apiError = new ApiError(
         (data && (data.message || data.error)) || rawText || response.statusText || 'An error occurred',
         response.status,
-        (data && data.error) || 'UNKNOWN_ERROR'
+        (data && (data.code || (typeof data.error === 'string' ? data.error : null))) || 'UNKNOWN_ERROR'
       )
       
       // Log API error with context (DO NOT log request body or auth headers)
@@ -254,6 +254,10 @@ export async function apiRequest(endpoint, options = {}) {
  */
 export async function apiPostForm(endpoint, formData, options = {}) {
   return apiRequest(endpoint, { ...options, method: 'POST', body: formData })
+}
+
+export async function apiPutForm(endpoint, formData, options = {}) {
+  return apiRequest(endpoint, { ...options, method: 'PUT', body: formData })
 }
 
 /**

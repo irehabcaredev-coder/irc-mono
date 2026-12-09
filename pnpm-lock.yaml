@@ -94,6 +94,9 @@ importers:
       razorpay:
         specifier: ^2.9.6
         version: 2.9.8
+      sharp:
+        specifier: ^0.33.5
+        version: 0.33.5
       ts-node-dev:
         specifier: ^2.0.0
         version: 2.0.0(@types/node@25.9.9)(typescript@5.9.3)

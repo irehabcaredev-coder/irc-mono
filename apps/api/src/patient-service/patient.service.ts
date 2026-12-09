@@ -2,9 +2,11 @@
 import { PrismaClient, Patient, PatientOnboardingStep, Gender } from '@prisma/client';
 import prisma from '../config/prisma';
 import * as fileService from '../file-service/file.service';
+import { avatarUrlFor, removeAvatar } from '../file-service/avatar.service';
 import { presentDoctor } from '../doctor-service/doctorPrivacy';
 import bcrypt from 'bcrypt';
 import { AppError } from '../utils/AppError';
+import { accountExistsError, warnIfOtherRoleExists } from '../google-auth-service/signup.guard';
 import { BAD_REQUEST, NOT_FOUND, UNAUTHORIZED, CONFLICT, INTERNAL_SERVER_ERROR } from '../utils/httpStatusCodes';
 import * as emailService from '../email-service/email.service';
 import { PRIVACY_POLICY_VERSION } from '../config/retention';
@@ -16,6 +18,7 @@ export const createPatient = async (data: any) => {
         const { email, password } = data;
         const consent = { privacyConsentAt: new Date(), privacyConsentVersion: PRIVACY_POLICY_VERSION };
         const existingPatient = await prisma.patient.findUnique({ where: { email } });
+        await warnIfOtherRoleExists(email, 'patient', existingPatient, data.confirmOtherRole);
 
         if (existingPatient) {
             if (existingPatient.onboardingStep !== PatientOnboardingStep.PERSONAL_INFO_COMPLETE) {
@@ -29,7 +32,7 @@ export const createPatient = async (data: any) => {
                 await emailService.sendEmail(email, 'Your Verification Code', `<p>Your OTP is ${otp}</p>`);
                 return { patient: updated, otp };
             }
-            throw new AppError('Email already exists', CONFLICT);
+            throw accountExistsError(existingPatient);
         }
 
         const otp = generateOTP();
@@ -107,8 +110,11 @@ export const updatePatientProfile = async (id: string, data: any) => {
 
 // What a patient may see of their own record: never the password hash, OTP state or Google id
 export const presentPatient = <T extends Record<string, any>>(patient: T) => {
-    const { password, otp, otpExpiry, googleId, ...safe } = patient;
-    return safe;
+    const { password, otp, otpExpiry, googleId, profileImageKey, ...safe } = patient;
+    return {
+        ...safe,
+        profileImageUrl: patient.id ? avatarUrlFor('patient', patient.id, profileImageKey) : null,
+    };
 };
 
 export const findPatientByEmail = async (email: string) => {
@@ -244,7 +250,7 @@ export const getSavedDoctors = async (patientId: string) => {
  * the OTHER_DATA_RETENTION_DAYS window.
  */
 export const deletePatientAccount = async (patientId: string) => {
-    const patient = await prisma.patient.findUnique({ where: { id: patientId }, select: { id: true } });
+    const patient = await prisma.patient.findUnique({ where: { id: patientId }, select: { id: true, profileImageKey: true } });
     if (!patient) throw new AppError('Patient not found', NOT_FOUND);
 
     const upcoming = await prisma.appointment.count({
@@ -253,6 +259,7 @@ export const deletePatientAccount = async (patientId: string) => {
     if (upcoming > 0) throw new AppError('You have upcoming appointments. Cancel them before deleting your account.', CONFLICT);
 
     await fileService.deleteFilesFor({ patientId });
+    await removeAvatar(patient.profileImageKey);
 
     await prisma.$transaction([
         prisma.lead.deleteMany({ where: { patientId } }),
@@ -265,6 +272,7 @@ export const deletePatientAccount = async (patientId: string) => {
                 password: null,
                 googleId: null,
                 name: null,
+                profileImageKey: null,
                 phone: null,
                 gender: null,
                 age: null,
@@ -296,7 +304,7 @@ export const getMyRequests = async (patientId: string) => {
             requestNote: true,
             doctor: {
                 select: {
-                    id: true, name: true, specialty: true, city: true, locality: true, country: true,
+                    id: true, name: true, profileImageKey: true, specialty: true, city: true, locality: true, country: true,
                     contactNumber: true, whatsappNumber: true, rciRegistrationId: true, rciCardVerifiedAt: true,
                 },
             },

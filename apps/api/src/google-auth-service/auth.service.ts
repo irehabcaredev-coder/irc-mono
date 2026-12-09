@@ -30,7 +30,7 @@ export const generateToken = (id: string, email: string, type: 'doctor' | 'patie
     return jwt.sign(payload, jwtSecret(), { expiresIn: JWT_EXPIRES_IN } as jwt.SignOptions);
 };
 
-export const handleGoogleAuth = async (googleId: string, email: string, name: string, userType: 'doctor' | 'patient', opts: { consent?: boolean } = {}) => {
+const googleAuthForRole = async (googleId: string, email: string, name: string, userType: 'doctor' | 'patient', opts: { consent?: boolean } = {}) => {
     try {
         if (userType === 'doctor') {
             let doctor = await prisma.doctor.findUnique({
@@ -207,4 +207,25 @@ export const handleGoogleAuth = async (googleId: string, email: string, name: st
         if (error instanceof AppError) throw error;
         throw new AppError('Google authentication failed: ' + error.message, INTERNAL_SERVER_ERROR);
     }
+};
+
+const hasAccount = async (role: 'doctor' | 'patient', googleId: string, email: string) => {
+    const where = { OR: [{ googleId }, { email }] } as any;
+    const found = role === 'doctor' ? await prisma.doctor.findFirst({ where, select: { id: true } }) : await prisma.patient.findFirst({ where, select: { id: true } });
+    return !!found;
+};
+
+/**
+ * People press the wrong Google button (a doctor on the patient page, or the reverse). Google proves the email is theirs, so
+ * if there is no account of the kind they asked for but there is one of the other kind, sign them in to that one instead of
+ * creating a second account or showing a confusing error. `switchedTo` tells the caller which site to send them to.
+ */
+export const handleGoogleAuth = async (googleId: string, email: string, name: string, userType: 'doctor' | 'patient', opts: { consent?: boolean } = {}) => {
+    email = email.trim().toLowerCase();
+    const other = userType === 'doctor' ? 'patient' : 'doctor';
+    if (!(await hasAccount(userType, googleId, email)) && (await hasAccount(other, googleId, email))) {
+        const result = await googleAuthForRole(googleId, email, name, other, opts);
+        return { ...result, switchedTo: other };
+    }
+    return googleAuthForRole(googleId, email, name, userType, opts);
 };

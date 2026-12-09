@@ -12,7 +12,8 @@ import ChangeRequestDialog from '@/components/patients/ChangeRequestDialog'
 import { fetchUnread } from '@/lib/messageApi'
 import { fetchAllDoctors } from '@/lib/doctorApi'
 import { transformApiDoctorToCard } from '@/lib/dataTransformers'
-import { initials, locationLine, specialtyLabel } from '@/lib/doctorDisplay'
+import { locationLine, specialtyLabel } from '@/lib/doctorDisplay'
+import Avatar from '@/components/Avatar'
 import { whatsappUrl } from '@/lib/phone'
 import DoctorCard from '@/components/patients/DoctorCard'
 import SelectMenu from '@/components/ui/SelectMenu'
@@ -129,7 +130,7 @@ export default function DashboardOverview() {
               <ul className="mt-3 divide-y divide-line rounded-card border border-line bg-surface">
                 {waiting.map((r) => (
                   <li key={r.id} className="flex flex-wrap items-center gap-x-4 gap-y-3 p-4 sm:px-5">
-                    <Avatar name={r.doctor.name} />
+                    <Avatar src={r.doctor.profileImageUrl} name={r.doctor.name} fallback="DR" size="md" />
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-[16px] font-semibold text-ink">{withTitle(r.doctor.name || '')}</p>
                       <p className="text-[14px] text-body">Asked {timeAgo(r.requestedAt)}</p>
@@ -209,7 +210,7 @@ export default function DashboardOverview() {
               <ul className="mt-1 divide-y divide-line rounded-card border border-line bg-surface">
                 {saved.slice(0, 3).map((d) => (
                   <li key={d.id} className="flex flex-wrap items-center gap-x-4 gap-y-3 p-4 sm:px-5">
-                    <Avatar name={d.name} />
+                    <Avatar src={d.profileImageUrl} name={d.name} fallback="DR" size="md" />
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-[16px] font-semibold text-ink">{d.name}</p>
                       <p className="truncate text-[14px] text-body">{[specialtyLabel(d.specialty), locationLine(d)].filter(Boolean).join(' · ')}</p>
@@ -261,14 +262,6 @@ export default function DashboardOverview() {
       {changeFor && <ChangeRequestDialog appointment={changeFor} doctorName={withTitle(changeFor.doctor?.name || 'your doctor')} onClose={() => setChangeFor(null)} />}
       {thread && <MessageThreadDialog otherId={thread.id} otherName={thread.name} initialTab={thread.tab} asPatient onClose={() => setThread(null)} />}
     </div>
-  )
-}
-
-function Avatar({ name }) {
-  return (
-    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-primary-light font-heading text-[15px] font-semibold text-primary" aria-hidden="true">
-      {initials(name)}
-    </span>
   )
 }
 

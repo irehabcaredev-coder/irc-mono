@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation'
 import { useQuery } from '@tanstack/react-query'
 import { ArrowRight, MapPin } from 'lucide-react'
+import Avatar from '@/components/Avatar'
 import { fetchAllDoctors } from '@/lib/doctorApi'
 import { transformApiDoctorToCard } from '@/lib/dataTransformers'
 import { usePatientStore } from '@/store/usePatientStore'
@@ -98,12 +99,7 @@ export default function BestDoctors() {
                   className="flex h-full w-full flex-col rounded-card border border-line bg-surface p-5 text-left transition-colors hover:border-line-strong hover:bg-subtle"
                 >
                   <div className="flex items-center gap-3">
-                    <span
-                      className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-primary-light font-heading text-[16px] font-semibold text-primary"
-                      aria-hidden="true"
-                    >
-                      {initials(doctor.name)}
-                    </span>
+                    <Avatar src={doctor.profileImageUrl} name={doctor.name} fallback="DR" size="lg" />
                     <span className="min-w-0">
                       <span className="block truncate text-[18px] font-semibold leading-[1.35] text-ink">{doctor.name}</span>
                       <span className="block text-[14px] leading-[1.4] text-body">

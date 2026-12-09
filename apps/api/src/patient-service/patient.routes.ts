@@ -4,11 +4,13 @@ import asyncHandler from '../utils/asyncHandler';
 import { AppError } from '../utils/AppError';
 import validate from '../middlewares/validateResource';
 import { patientPersonalInfoSchema, patientPreferencesSchema } from './patient.schema';
+import { loginAnyRole, loginResponse } from '../google-auth-service/login.service';
 import * as patientService from './patient.service';
 import { patientSignupSchema, loginSchema, verifyOtpSchema, forgotPasswordSchema, resetPasswordSchema } from '../google-auth-service/auth.schema';
 import { authenticateJWT, AuthenticatedRequest } from '../middlewares/auth.middleware';
 import { authLimiter, otpLimiter } from '../middlewares/rateLimit';
-import { FORBIDDEN, NOT_FOUND } from '../utils/httpStatusCodes';
+import { BAD_REQUEST, FORBIDDEN, NOT_FOUND } from '../utils/httpStatusCodes';
+import { patientLinkValid, readAvatar, removeAvatar, replaceAvatar, uploadAvatarMiddleware } from '../file-service/avatar.service';
 
 const router = Router();
 
@@ -22,18 +24,9 @@ router.post('/onboarding/auth', authLimiter, validate(patientSignupSchema), asyn
 }));
 
 router.post('/login', authLimiter, validate(loginSchema), asyncHandler(async (req: Request, res: Response) => {
-    const { patient, token } = await patientService.loginPatient(req.body);
-    res.json({ 
-        success: true, 
-        message: 'Login successful',
-        data: {
-            patientId: patient.id,
-            token,
-            email: patient.email,
-            name: patient.name,
-            onboardingStep: patient.onboardingStep
-        }
-    });
+    // A doctor who used this page is signed in as a doctor; the response says which (see loginAnyRole)
+    const result = await loginAnyRole(req.body.email, req.body.password, 'patient');
+    res.json({ success: true, message: 'Login successful', data: loginResponse(result) });
 }));
 
 router.post('/onboarding/verify-otp', otpLimiter, validate(verifyOtpSchema), asyncHandler(async (req: Request, res: Response) => {
@@ -121,6 +114,40 @@ router.get('/:patientId/saved-doctors', authenticateJWT, asyncHandler(async (req
 // The doctors this patient has asked for an appointment
 router.get('/me/requests', authenticateJWT, asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
     res.json({ success: true, data: await patientService.getMyRequests(requirePatient(req)) });
+}));
+
+// Profile photo upload / remove for the signed-in patient
+router.put('/me/avatar', authenticateJWT, uploadAvatarMiddleware, asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+    const patientId = requirePatient(req);
+    if (!req.file) throw new AppError('Please choose a photo to upload.', BAD_REQUEST);
+    const current = await patientService.findPatientById(patientId);
+    if (!current) throw new AppError('Patient not found', NOT_FOUND);
+    const { url } = await replaceAvatar('patient', patientId, req.file.buffer, current.profileImageKey,
+        (key) => patientService.updatePatientProfile(patientId, { profileImageKey: key }));
+    res.json({ success: true, data: { profileImageUrl: url } });
+}));
+
+router.delete('/me/avatar', authenticateJWT, asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+    const patientId = requirePatient(req);
+    const current = await patientService.findPatientById(patientId);
+    if (!current) throw new AppError('Patient not found', NOT_FOUND);
+    await patientService.updatePatientProfile(patientId, { profileImageKey: null });
+    await removeAvatar(current.profileImageKey);
+    res.json({ success: true, data: { profileImageUrl: null } });
+}));
+
+// Serve a patient's profile photo only with a signed, unexpired link
+router.get('/:id/avatar', asyncHandler(async (req: Request, res: Response) => {
+    const patient = await patientService.findPatientById(req.params.id as string);
+    if (!patient || patient.deletedAt || !patient.profileImageKey) throw new AppError('Avatar not found', NOT_FOUND);
+    // The link is signed and expires after an hour or two, and only authenticated responses contain one
+    if (!patientLinkValid(patient.id, patient.profileImageKey, req.query)) throw new AppError('Avatar not found', NOT_FOUND);
+    const img = await readAvatar(patient.profileImageKey);
+    if (!img) throw new AppError('Avatar not found', NOT_FOUND);
+    res.setHeader('Content-Type', img.contentType);
+    res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+    res.setHeader('Cache-Control', 'private, max-age=86400');
+    res.send(img.body);
 }));
 
 // A patient can read only their own record

@@ -8,6 +8,7 @@ import { CalendarClock, ChevronRight, ClipboardList, MessageSquare, Search, User
 import { useDoctorStore } from '@/store/useDoctorStore'
 import { fetchMyPatients } from '@/lib/doctorApi'
 import DashboardSidebar from '@/components/doctor/DashboardSidebar'
+import Avatar from '@/components/Avatar'
 import { timeAgo } from '@/components/doctor/AttentionList'
 
 const TABS = [
@@ -50,9 +51,7 @@ function PatientRow({ p }) {
   return (
     <li>
       <Link href={`/dashboard/patients/${p.patientId}`} className="flex items-center gap-3 px-3 py-3 hover:bg-subtle sm:px-5">
-        <span className="hidden h-11 w-11 shrink-0 items-center justify-center rounded-full bg-primary-light font-heading text-[15px] font-semibold text-primary min-[400px]:flex" aria-hidden="true">
-          {initials(p.name || '')}
-        </span>
+        <Avatar src={p.profileImageUrl} name={p.name || 'Patient'} fallback="P" size="md" className="hidden min-[400px]:inline-flex" />
         <span className="min-w-0 flex-1">
           <span className="block truncate text-[16px] font-semibold text-ink">{p.name || 'Patient'}</span>
           <span className="block truncate text-[13px] text-muted">{[bits, (p.issues || []).join(', ')].filter(Boolean).join(' · ') || ' '}</span>

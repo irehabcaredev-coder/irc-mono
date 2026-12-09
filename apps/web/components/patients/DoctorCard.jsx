@@ -5,7 +5,8 @@ import { BadgeCheck, Bookmark, BookmarkCheck, Clock, Globe, MapPin, MessageCircl
 import { usePatientStore } from '@/store/usePatientStore'
 import { whatsappUrl } from '@/lib/phone'
 import { describeAvailability } from '@/lib/availability'
-import { experienceText, initials, languagesPreview, locationLine, qualificationText, specialtyLabel } from '@/lib/doctorDisplay'
+import { experienceText, languagesPreview, locationLine, qualificationText, specialtyLabel } from '@/lib/doctorDisplay'
+import Avatar from '@/components/Avatar'
 
 const iconButton =
   'flex h-11 w-11 shrink-0 items-center justify-center rounded-control border border-line-strong bg-surface transition-colors'
@@ -76,12 +77,7 @@ export default function DoctorCard({ doctor }) {
   return (
     <article className="rounded-card border border-line bg-surface p-5 sm:p-6">
       <div className="flex items-start gap-4">
-        <span
-          className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-primary-light font-heading text-[16px] font-semibold text-primary"
-          aria-hidden="true"
-        >
-          {initials(doctor.name)}
-        </span>
+        <Avatar src={doctor.profileImageUrl} name={doctor.name} fallback="DR" size="lg" />
 
         <div className="min-w-0 flex-1">
           <div className="flex items-start justify-between gap-3">

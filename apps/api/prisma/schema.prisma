@@ -66,7 +66,8 @@ model Doctor {
     googleId String? @unique // Google OAuth ID
 
     // Personal Info
-    name String?
+    name            String?
+    profileImageKey String?
 
     age            Int?
     gender         Gender?
@@ -161,8 +162,9 @@ model Patient {
     googleId String? @unique // Google OAuth ID
 
     // Personal Info
-    name   String?
-    phone  String?
+    name            String?
+    profileImageKey String?
+    phone           String?
     gender Gender?
     age    Int?
     city    String?

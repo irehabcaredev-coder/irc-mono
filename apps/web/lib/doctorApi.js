@@ -1,4 +1,4 @@
-import { apiPost, apiPut, apiPatch, apiGet, apiDelete, apiPostForm, ApiError } from './apiClient'
+import { apiPost, apiPut, apiPatch, apiGet, apiDelete, apiPostForm, apiPutForm, ApiError } from './apiClient'
 
 /**
  * Doctor Onboarding API Functions
@@ -11,12 +11,13 @@ import { apiPost, apiPut, apiPatch, apiGet, apiDelete, apiPostForm, ApiError } f
  * @param {string} password - Doctor password (must meet requirements)
  * @returns {Promise<{success: boolean, data: {doctorId: string, mockOtp?: string}}>}
  */
-export async function createDoctorAccount(email, password, consent) {
+export async function createDoctorAccount(email, password, consent, confirmOtherRole = false) {
   try {
     const response = await apiPost('/doctors/onboarding/auth', {
       email: email.trim(),
       password,
       consent: consent === true,
+      ...(confirmOtherRole ? { confirmOtherRole: true } : {}),
     })
     return response
   } catch (error) {
@@ -254,10 +255,11 @@ export async function loginDoctor(email, password) {
       { skipAuth: true } // Login doesn't require auth token
     )
 
-    // Store token in localStorage for subsequent requests
+    // Store the token under the right key. A patient can end up here by using the doctor login page, and the
+    // server then signs them in as a patient (data.role === 'patient').
     if (response.data?.token) {
       if (typeof window !== 'undefined') {
-        localStorage.setItem('doctor_token', response.data.token)
+        localStorage.setItem(response.data.role === 'patient' ? 'patient_token' : 'doctor_token', response.data.token)
       }
     }
 
@@ -706,4 +708,14 @@ export const removeBank = async (unlockToken) => {
     if (error instanceof ApiError) throw error
     throw new ApiError('Failed to remove bank details', 0, 'UNKNOWN_ERROR')
   }
+}
+
+export async function uploadDoctorAvatar(file) {
+  const form = new FormData()
+  form.append('avatar', file)
+  return apiPutForm('/doctors/me/avatar', form, { skipAuth: false })
+}
+
+export async function removeDoctorAvatar() {
+  return apiDelete('/doctors/me/avatar', undefined, { skipAuth: false })
 }

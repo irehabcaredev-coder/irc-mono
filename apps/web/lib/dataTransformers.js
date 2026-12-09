@@ -205,6 +205,7 @@ export function transformApiProfileToUI(apiProfile) {
   return {
     basic: {
       name: apiProfile.name || '',
+      profileImageUrl: apiProfile.profileImageUrl || null,
       age: apiProfile.age || null,
       gender: mapGenderFromAPI(apiProfile.gender || ''),
       languages: apiProfile.languages || [],
@@ -260,6 +261,7 @@ export function transformApiDoctorToCard(apiDoctor) {
   return {
     id: apiDoctor.id,
     name: apiDoctor.name || '',
+    profileImageUrl: apiDoctor.profileImageUrl || null,
     specialty: apiDoctor.specialty || 'AUDIOLOGIST',
     subTags: subTags,
     qualification: apiDoctor.latestQualification || '',
