@@ -13,6 +13,7 @@ import { readAvatar, removeAvatar, saveAvatar, uploadAvatarMiddleware } from '..
 import { unlockSchema, saveBankSchema } from './bank.schema';
 import { normalizeConcerns } from './concerns';
 import * as doctorService from './doctor.service';
+import { loginAnyRole, loginResponse } from '../google-auth-service/login.service';
 import * as dashboardService from './dashboard.service';
 import * as patientsService from './patients.service';
 import * as rciService from './rci.service';
@@ -55,18 +56,9 @@ router.post('/onboarding/auth', authLimiter, validate(doctorSignupSchema), async
 }));
 
 router.post('/login', authLimiter, validate(loginSchema), asyncHandler(async (req: Request, res: Response) => {
-    const { doctor, token } = await doctorService.loginDoctor(req.body);
-    res.json({ 
-        success: true, 
-        message: 'Login successful',
-        data: {
-            doctorId: doctor.id,
-            token,
-            email: doctor.email,
-            name: doctor.name,
-            onboardingStep: doctor.onboardingStep
-        }
-    });
+    // A patient who used this page is signed in as a patient; the response says which (see loginAnyRole)
+    const result = await loginAnyRole(req.body.email, req.body.password, 'doctor');
+    res.json({ success: true, message: 'Login successful', data: loginResponse(result) });
 }));
 
 router.post('/onboarding/verify-otp', otpLimiter, validate(verifyOtpSchema), asyncHandler(async (req: Request, res: Response) => {

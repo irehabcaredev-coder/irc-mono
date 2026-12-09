@@ -4,6 +4,7 @@ import asyncHandler from '../utils/asyncHandler';
 import { AppError } from '../utils/AppError';
 import validate from '../middlewares/validateResource';
 import { patientPersonalInfoSchema, patientPreferencesSchema } from './patient.schema';
+import { loginAnyRole, loginResponse } from '../google-auth-service/login.service';
 import * as patientService from './patient.service';
 import { patientSignupSchema, loginSchema, verifyOtpSchema, forgotPasswordSchema, resetPasswordSchema } from '../google-auth-service/auth.schema';
 import { authenticateJWT, AuthenticatedRequest } from '../middlewares/auth.middleware';
@@ -23,18 +24,9 @@ router.post('/onboarding/auth', authLimiter, validate(patientSignupSchema), asyn
 }));
 
 router.post('/login', authLimiter, validate(loginSchema), asyncHandler(async (req: Request, res: Response) => {
-    const { patient, token } = await patientService.loginPatient(req.body);
-    res.json({ 
-        success: true, 
-        message: 'Login successful',
-        data: {
-            patientId: patient.id,
-            token,
-            email: patient.email,
-            name: patient.name,
-            onboardingStep: patient.onboardingStep
-        }
-    });
+    // A doctor who used this page is signed in as a doctor; the response says which (see loginAnyRole)
+    const result = await loginAnyRole(req.body.email, req.body.password, 'patient');
+    res.json({ success: true, message: 'Login successful', data: loginResponse(result) });
 }));
 
 router.post('/onboarding/verify-otp', otpLimiter, validate(verifyOtpSchema), asyncHandler(async (req: Request, res: Response) => {

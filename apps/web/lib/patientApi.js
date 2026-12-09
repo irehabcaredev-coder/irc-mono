@@ -11,7 +11,7 @@ import { apiPost, apiGet, apiDelete, apiPatch, apiPutForm, ApiError } from './ap
  * @param {string} password - Patient password (must meet requirements)
  * @returns {Promise<{success: boolean, data: {patientId: string, mockOtp?: string}}>}
  */
-export async function createPatientAccount(email, password, consent) {
+export async function createPatientAccount(email, password, consent, confirmOtherRole = false) {
   try {
     const response = await apiPost(
       '/patients/onboarding/auth',
@@ -19,6 +19,7 @@ export async function createPatientAccount(email, password, consent) {
         email: email.trim(),
         password,
         consent: consent === true,
+        ...(confirmOtherRole ? { confirmOtherRole: true } : {}),
       },
       { skipAuth: true, usePatientToken: false } // Registration doesn't require auth
     )
@@ -139,10 +140,11 @@ export async function loginPatient(email, password) {
       { skipAuth: true, usePatientToken: false } // Login doesn't require auth token
     )
 
-    // Store token in localStorage for subsequent requests
+    // Store the token under the right key. A doctor can end up here by using the patient login page, and the
+    // server then signs them in as a doctor (data.role === 'doctor').
     if (response.data?.token) {
       if (typeof window !== 'undefined') {
-        localStorage.setItem('patient_token', response.data.token)
+        localStorage.setItem(response.data.role === 'doctor' ? 'doctor_token' : 'patient_token', response.data.token)
       }
     }
 

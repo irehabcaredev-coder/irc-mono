@@ -16,6 +16,7 @@ const globalErrorHandler = (
       status: err.status,
       error: err,
       message: err.message,
+      code: err.code,
       stack: err.stack,
     });
   } else {
@@ -24,6 +25,7 @@ const globalErrorHandler = (
       res.status(err.statusCode).json({
         status: err.status,
         message: err.message,
+        code: err.code,
       });
     } else {
       // Programming or other unknown error: don't leak details
