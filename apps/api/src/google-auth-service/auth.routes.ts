@@ -31,7 +31,8 @@ router.get('/google/callback',
         const result = req.user;
         if (result && result.success) {
             const { token, redirectTo, user } = result;
-            const userType = user.specialty ? 'doctor' : 'patient';
+            // The button the person pressed decides it. A doctor who has not finished onboarding has no specialty yet.
+            const userType = oauthType ?? (user.specialty ? 'doctor' : 'patient');
             // The site normally gets a one-time code. While an older build of the site is still live (it only understands
             // ?token=), set OAUTH_LEGACY_TOKEN_REDIRECT=true. Turn it off again once the site is updated: a token in the
             // address ends up in browser history and logs.
