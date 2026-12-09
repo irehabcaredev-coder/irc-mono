@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { useDoctorStore } from '@/store/useDoctorStore'
+import { usePatientStore } from '@/store/usePatientStore'
 import { createDoctorAccount, verifyOTP, loginDoctor } from '@/lib/doctorApi'
 import { ApiError } from '@/lib/apiClient'
 import Link from 'next/link'
@@ -38,6 +39,8 @@ export default function AuthPage() {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
+  // Set when this email already has a patient account: asks whether to log in as a patient or go on
+  const [otherRoleMessage, setOtherRoleMessage] = useState('')
 
   const handleLogin = async (e) => {
     e.preventDefault()
@@ -58,6 +61,13 @@ export default function AuthPage() {
     try {
       const result = await loginDoctor(email, password)
       if (result.success && result.data) {
+        // A patient who used this page was signed in as a patient: send them to their own pages
+        if (result.data.role === 'patient') {
+          const d = result.data
+          usePatientStore.getState().setAuthSuccess(d.email, { patientId: d.patientId, name: d.name, email: d.email, onboardingStep: d.onboardingStep })
+          window.location.assign('/patients')
+          return
+        }
         const { doctorId, token, email: doctorEmail, name, onboardingStep } = result.data
 
         // Store auth in Zustand
@@ -82,7 +92,9 @@ export default function AuthPage() {
       }
     } catch (err) {
       if (err instanceof ApiError) {
-        if (err.errorCode === 'INVALID_CREDENTIALS' || err.status === 401) {
+        if (err.errorCode === 'GOOGLE_ACCOUNT') {
+          setError(err.message)
+        } else if (err.errorCode === 'INVALID_CREDENTIALS' || err.status === 401) {
           setError('Invalid email or password. Please try again.')
         } else {
           setError(err.message || 'Login failed. Please try again.')
@@ -95,10 +107,11 @@ export default function AuthPage() {
     }
   }
 
-  const handleCreateAccount = async (e) => {
-    e.preventDefault()
+  const handleCreateAccount = async (e, confirmOtherRole = false) => {
+    e?.preventDefault?.()
     setError('')
     setSuccess('')
+    setOtherRoleMessage('')
 
     if (!email || !email.includes('@')) {
       setError('Please enter a valid email address')
@@ -127,7 +140,7 @@ export default function AuthPage() {
 
     setLoading(true)
     try {
-      const result = await createDoctorAccount(email, password, consent)
+      const result = await createDoctorAccount(email, password, consent, confirmOtherRole === true)
       if (result.success && result.data) {
         setDoctorId(result.data.doctorId)
         setSuccess('Account created! Check your email for the verification code.')
@@ -135,8 +148,11 @@ export default function AuthPage() {
       }
     } catch (err) {
       if (err instanceof ApiError) {
-        if (err.status === 409) {
-          setError('An account with this email already exists. Please sign in instead.')
+        if (err.errorCode === 'OTHER_ROLE_EXISTS') {
+          setOtherRoleMessage(err.message)
+        } else if (err.status === 409) {
+          // The server says whether to log in, reset the password or use Google
+          setError(err.message || 'This email already has an account. Please log in.')
         } else {
           setError(err.message || 'Failed to create account. Please try again.')
         }
@@ -244,6 +260,19 @@ export default function AuthPage() {
             <p role="alert" className="mt-5 rounded-control bg-error-light p-3 text-[14px] text-error">
               {error}
             </p>
+          )}
+          {otherRoleMessage && (
+            <div role="alert" className="mt-5 rounded-control border border-line bg-subtle p-3 text-[14px] text-body">
+              <p>{otherRoleMessage}</p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <a href="/login" className="inline-flex min-h-[44px] items-center rounded-control border border-line-strong bg-surface px-4 text-[14px] font-semibold text-ink hover:bg-subtle">
+                  Log in as a patient
+                </a>
+                <button type="button" onClick={() => handleCreateAccount(null, true)} className="inline-flex min-h-[44px] items-center rounded-control border border-line-strong bg-surface px-4 text-[14px] font-semibold text-ink hover:bg-subtle">
+                  Create a doctor account
+                </button>
+              </div>
+            </div>
           )}
           {success && (
             <p role="status" className="mt-5 rounded-control bg-success-light p-3 text-[14px] text-success-text">

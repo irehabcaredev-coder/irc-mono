@@ -9,6 +9,7 @@ import { fetchDoctorProfile } from '@/lib/doctorApi'
 import { transformApiDoctorToCard } from '@/lib/dataTransformers'
 import { createPatientAccount, verifyPatientOTP, submitPatientPersonalInfo, loginPatient } from '@/lib/patientApi'
 import { ApiError } from '@/lib/apiClient'
+import { useDoctorStore } from '@/store/useDoctorStore'
 import { mapGenderToAPI } from '@/lib/dataTransformers'
 import CityPicker from '@/components/CityPicker'
 import PhoneInput from '@/components/PhoneInput'
@@ -49,6 +50,8 @@ export default function AuthModal({ variant = 'modal' }) {
   const [phoneError, setPhoneError] = useState('')
   const [otpError, setOtpError] = useState('')
   const [emailError, setEmailError] = useState('')
+  // Set when this email already has a doctor account: the person is asked whether to log in as a doctor or go on
+  const [otherRoleMessage, setOtherRoleMessage] = useState('')
   const [passwordError, setPasswordError] = useState('')
   const [isLoading, setIsLoading] = useState(false)
   const [otpSent, setOtpSent] = useState(false)
@@ -86,7 +89,7 @@ export default function AuthModal({ variant = 'modal' }) {
   const isPage = variant === 'page'
   if (!isPage && !authModalOpen) return null
 
-  const handleSendOTP = async () => {
+  const handleSendOTP = async (confirmOtherRole = false) => {
     if (!email || !email.includes('@')) {
       setEmailError('Please enter a valid email address')
       return
@@ -109,12 +112,13 @@ export default function AuthModal({ variant = 'modal' }) {
 
     setEmailError('')
     setPasswordError('')
+    setOtherRoleMessage('')
     setIsLoading(true)
 
     try {
       if (authMode === 'register') {
         // Registration: Create account and send OTP
-        const result = await createPatientAccount(email, password, consent)
+        const result = await createPatientAccount(email, password, consent, confirmOtherRole === true)
         if (result.success && result.data) {
           const pid = result.data.patientId
           setPatientId(pid)
@@ -138,8 +142,11 @@ export default function AuthModal({ variant = 'modal' }) {
       }
     } catch (error) {
       if (error instanceof ApiError) {
-        if (error.status === 409) {
-          setEmailError('An account with this email already exists')
+        if (error.errorCode === 'OTHER_ROLE_EXISTS') {
+          setOtherRoleMessage(error.message)
+        } else if (error.status === 409) {
+          // The server says whether to log in, reset the password or use Google
+          setEmailError(error.message || 'This email already has an account. Please log in.')
         } else {
           setEmailError(error.message || 'Failed to send OTP')
         }
@@ -207,6 +214,12 @@ export default function AuthModal({ variant = 'modal' }) {
       const result = await loginPatient(email, password)
       if (result.success && result.data) {
         const data = result.data
+        // A doctor who used this page was signed in as a doctor: send them to their own dashboard
+        if (data.role === 'doctor') {
+          useDoctorStore.getState().setAuth(data.email, 'email', data.doctorId, data.token, data.onboardingStep)
+          window.location.assign(data.onboardingStep === 'COMPLETE' ? '/dashboard' : '/onboarding')
+          return
+        }
         const patientId = data.patientId || data.id || data.userId
         const { token, email: patientEmail, name, onboardingStep } = data
 
@@ -225,7 +238,9 @@ export default function AuthModal({ variant = 'modal' }) {
       }
     } catch (error) {
       if (error instanceof ApiError) {
-        if (error.status === 401) {
+        if (error.errorCode === 'GOOGLE_ACCOUNT') {
+          setEmailError(error.message)
+        } else if (error.status === 401) {
           setEmailError('Invalid email or password')
         } else {
           setEmailError(error.message || 'Login failed')
@@ -699,7 +714,7 @@ export default function AuthModal({ variant = 'modal' }) {
                   noValidate
                   onSubmit={(e) => {
                     e.preventDefault()
-                    if (isRegister) handleSendOTP()
+                    if (isRegister) handleSendOTP(false)
                     else handleLogin()
                   }}
                   className="space-y-5"
@@ -726,6 +741,19 @@ export default function AuthModal({ variant = 'modal' }) {
                       <p id="auth-email-error" className="mt-1.5 text-[13px] text-error">
                         {emailError}
                       </p>
+                    )}
+                    {otherRoleMessage && (
+                      <div role="alert" className="mt-3 rounded-control border border-line bg-subtle p-3 text-[14px] text-body">
+                        <p>{otherRoleMessage}</p>
+                        <div className="mt-3 flex flex-wrap gap-2">
+                          <a href="/auth" className="inline-flex min-h-[44px] items-center rounded-control border border-line-strong bg-surface px-4 text-[14px] font-semibold text-ink hover:bg-subtle">
+                            Log in as a doctor
+                          </a>
+                          <button type="button" onClick={() => handleSendOTP(true)} className="inline-flex min-h-[44px] items-center rounded-control border border-line-strong bg-surface px-4 text-[14px] font-semibold text-ink hover:bg-subtle">
+                            Create a patient account
+                          </button>
+                        </div>
+                      </div>
                     )}
                   </div>
 
