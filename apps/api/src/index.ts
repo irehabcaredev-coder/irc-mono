@@ -93,7 +93,7 @@ app.use('/ai/admin', aiAdminRoutes);
 app.use('/ai', aiRoutes);
 
 app.get('/', (req, res) => {
-    res.send('ECare+ API is running');
+    res.send('iRehabCare API is running');
 });
 
 // Handle undefined routes
