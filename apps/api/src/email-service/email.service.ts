@@ -51,7 +51,7 @@ export const sendEmail = async (to: string, subject: string, htmlContent: string
 
     try {
         await transporter.sendMail({
-            from: { name: 'ECare+', address: process.env.EMAIL_USER as string },
+            from: { name: 'iRehabCare', address: process.env.EMAIL_USER as string },
             to,
             subject,
             html: htmlContent,

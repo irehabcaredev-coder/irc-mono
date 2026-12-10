@@ -1,7 +1,7 @@
 # Patient Dashboard - API Integration Guide
 
 ## Overview
-This document provides comprehensive API documentation for integrating the patient dashboard frontend with the ECare+ backend.
+This document provides comprehensive API documentation for integrating the patient dashboard frontend with the iRehabCare backend.
 
 ---
 
