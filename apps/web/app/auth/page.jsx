@@ -11,6 +11,7 @@ import BrandWordmark from '@/components/BrandWordmark'
 import { BRAND_NAME } from '@/lib/brand'
 import PasswordInput from '@/components/ui/PasswordInput'
 import { savePendingSignup, readPendingSignup, clearPendingSignup } from '@/lib/pendingSignup'
+import BusyLabel from '@/components/ui/BusyLabel'
 
 export default function AuthPage() {
   const router = useRouter()
@@ -364,7 +365,7 @@ export default function AuthPage() {
                 )}
 
                 <button type="submit" disabled={loading} className={primaryBtn}>
-                  {loading ? (isLogin ? 'Logging in...' : 'Creating account...') : isLogin ? 'Log in' : 'Create account'}
+                  {loading ? (isLogin ? <BusyLabel>Logging in...</BusyLabel> : <BusyLabel>Creating account...</BusyLabel>) : isLogin ? 'Log in' : 'Create account'}
                 </button>
                 {!isLogin && <p className="-mt-2 text-center text-[13px] text-muted">We'll email you a one-time code to confirm your address.</p>}
               </form>
@@ -437,7 +438,7 @@ export default function AuthPage() {
               </div>
 
               <button type="submit" disabled={loading} className={primaryBtn}>
-                {loading ? 'Verifying...' : 'Verify and continue'}
+                {loading ? <BusyLabel>Verifying...</BusyLabel> : 'Verify and continue'}
               </button>
 
               <button

@@ -16,6 +16,7 @@ import PhoneInput from '@/components/PhoneInput'
 import { isValidE164, whatsappUrl, PHONE_ERROR } from '@/lib/phone'
 import PasswordInput from '@/components/ui/PasswordInput'
 import { savePendingSignup, readPendingSignup, clearPendingSignup } from '@/lib/pendingSignup'
+import BusyLabel from '@/components/ui/BusyLabel'
 
 const GENDER_OPTIONS = ['Male', 'Female', 'Other', 'Prefer not to say'].map((g) => ({ value: g, label: g }))
 const issuesOptions = ['Speech & Communication', 'Hearing', 'Child-related', 'Adult / Age-related', 'Not sure']
@@ -599,7 +600,7 @@ export default function AuthModal({ variant = 'modal' }) {
             <p className="mt-1.5 text-[13px] text-muted">We will email you a code to reset your password.</p>
           </div>
           <button type="button" onClick={handleForgotPassword} disabled={!resetEmail || isLoading} className={primaryBtn}>
-            {isLoading ? 'Sending...' : 'Send code'}
+            {isLoading ? <BusyLabel>Sending...</BusyLabel> : 'Send code'}
           </button>
         </>
       )}
@@ -652,7 +653,7 @@ export default function AuthModal({ variant = 'modal' }) {
             </p>
           </div>
           <button type="button" onClick={handleResetPassword} disabled={!newPassword || isLoading} className={primaryBtn}>
-            {isLoading ? 'Saving...' : 'Reset password'}
+            {isLoading ? <BusyLabel>Saving...</BusyLabel> : 'Reset password'}
           </button>
         </>
       )}
@@ -867,7 +868,7 @@ export default function AuthModal({ variant = 'modal' }) {
                   )}
 
                   <button type="submit" disabled={isLoading} className={primaryBtn}>
-                    {isRegister ? (isLoading ? 'Sending code...' : 'Continue') : isLoading ? 'Logging in...' : 'Log in'}
+                    {isRegister ? (isLoading ? <BusyLabel>Sending code...</BusyLabel> : 'Continue') : isLoading ? <BusyLabel>Logging in...</BusyLabel> : 'Log in'}
                   </button>
                   {isRegister && (
                     <p className="-mt-2 text-center text-[13px] text-muted">We'll email you a one-time code to confirm your address.</p>
@@ -966,7 +967,7 @@ export default function AuthModal({ variant = 'modal' }) {
                     </p>
                   )}
                   <button type="button" onClick={handleVerifyOTP} disabled={otp.length !== 6 || isLoading} className={primaryBtn}>
-                    {isLoading ? 'Verifying...' : 'Verify and continue'}
+                    {isLoading ? <BusyLabel>Verifying...</BusyLabel> : 'Verify and continue'}
                   </button>
                   <div className="flex items-center justify-between text-[14px]">
                     <button type="button" onClick={handleChangeEmail} className={`min-h-[44px] ${linkBtn}`}>
@@ -1078,7 +1079,7 @@ export default function AuthModal({ variant = 'modal' }) {
                     disabled={!name || !age || !gender || !phone || !city || isLoading || parseInt(age) < 0 || parseInt(age) > 120 || !isValidE164(phone)}
                     className={primaryBtn}
                   >
-                    {isLoading ? 'Saving...' : 'Finish'}
+                    {isLoading ? <BusyLabel>Saving...</BusyLabel> : 'Finish'}
                   </button>
                 </div>
               )}

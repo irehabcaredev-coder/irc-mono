@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import { Pencil } from 'lucide-react'
+import BusyLabel from '@/components/ui/BusyLabel'
 
 export const fieldCls = 'w-full min-h-[48px] rounded-control border border-line-input bg-surface px-3 text-[16px] text-ink hover:border-muted disabled:bg-subtle disabled:text-muted'
 export const labelCls = 'mb-1.5 block text-[13px] font-medium text-ink'
@@ -80,7 +81,7 @@ export default function SectionCard({ id, title, hint, view, form, start, save, 
           )}
           <div className="flex flex-col gap-2 sm:flex-row-reverse">
             <button type="submit" disabled={saving} className="min-h-[48px] flex-1 rounded-control bg-primary px-4 text-[14px] font-semibold text-white transition-colors hover:bg-primary-hover active:bg-primary-pressed disabled:cursor-not-allowed disabled:bg-disabled-bg disabled:text-disabled-text">
-              {saving ? 'Saving...' : 'Save'}
+              {saving ? <BusyLabel>Saving...</BusyLabel> : 'Save'}
             </button>
             <button type="button" onClick={() => setEditing(false)} disabled={saving} className="min-h-[48px] flex-1 rounded-control border border-line-strong bg-surface px-4 text-[14px] font-semibold text-ink transition-colors hover:bg-subtle">
               Cancel

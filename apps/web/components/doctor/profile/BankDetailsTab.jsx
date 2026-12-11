@@ -8,6 +8,7 @@ import { countryOf } from '@/lib/countryConfig'
 import SelectMenu from '@/components/ui/SelectMenu'
 import { errCls, fieldCls, labelCls } from '@/components/doctor/profile/SectionCard'
 import PasswordInput from '@/components/ui/PasswordInput'
+import BusyLabel from '@/components/ui/BusyLabel'
 
 const primaryBtn = 'min-h-[48px] rounded-control bg-primary px-5 text-[14px] font-semibold text-white transition-colors hover:bg-primary-hover active:bg-primary-pressed disabled:cursor-not-allowed disabled:bg-disabled-bg disabled:text-disabled-text'
 const secondaryBtn = 'min-h-[48px] rounded-control border border-line-strong bg-surface px-5 text-[14px] font-semibold text-ink transition-colors hover:bg-subtle'
@@ -219,7 +220,7 @@ export default function BankDetailsTab() {
             </div>
           ) : (
             <button type="button" onClick={sendCode} disabled={busy} className={secondaryBtn}>
-              {busy ? 'Sending...' : 'Email me a code'}
+              {busy ? <BusyLabel>Sending...</BusyLabel> : 'Email me a code'}
             </button>
           )}
           {error && (
@@ -290,7 +291,7 @@ export default function BankDetailsTab() {
           )}
           <div className="flex flex-wrap gap-2">
             <button type="submit" disabled={busy} className={primaryBtn}>
-              {busy ? 'Saving...' : 'Save bank details'}
+              {busy ? <BusyLabel>Saving...</BusyLabel> : 'Save bank details'}
             </button>
             <button type="button" onClick={() => setMode('view')} disabled={busy} className={secondaryBtn}>
               Cancel

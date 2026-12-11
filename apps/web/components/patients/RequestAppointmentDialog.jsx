@@ -8,6 +8,7 @@ import { usePatientStore } from '@/store/usePatientStore'
 import { fetchDoctorProfile, requestAppointment } from '@/lib/doctorApi'
 import { fetchPatientProfile } from '@/lib/patientApi'
 import { ApiError } from '@/lib/apiClient'
+import BusyLabel from '@/components/ui/BusyLabel'
 
 const NOTE_LIMIT = 300
 
@@ -174,7 +175,7 @@ export default function RequestAppointmentDialog() {
                 disabled={state === 'sending' || !hasContact}
                 className="min-h-[48px] flex-1 rounded-control bg-primary px-4 text-[14px] font-semibold text-white transition-colors hover:bg-primary-hover active:bg-primary-pressed disabled:cursor-not-allowed disabled:bg-disabled-bg disabled:text-disabled-text"
               >
-                {state === 'sending' ? 'Sending...' : 'Send request'}
+                {state === 'sending' ? <BusyLabel>Sending...</BusyLabel> : 'Send request'}
               </button>
               <button
                 type="button"

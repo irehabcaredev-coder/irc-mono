@@ -4,6 +4,7 @@ import { useState, useRef, useEffect } from 'react'
 import { Send, Paperclip, MessageSquare, Plus, PanelRightClose, PanelRightOpen, History, X, Loader2, Image as ImageIcon, FileText, Sparkles } from 'lucide-react'
 import ReactMarkdown from 'react-markdown'
 import { useRehabAIChat } from '@/hooks/useRehabAIChat'
+import BusyLabel from '@/components/ui/BusyLabel'
 
 // Image/PDF analysis is switched off while the AI runs on text-only models; the code stays for when it returns.
 const ATTACHMENTS_ENABLED = process.env.NEXT_PUBLIC_AI_ATTACHMENTS === 'true'
@@ -206,7 +207,7 @@ export default function ChatInterface({ useChat = useRehabAIChat, copy = PATIENT
             className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-control border border-line-strong bg-surface px-4 text-[14px] font-semibold text-ink transition-colors hover:bg-subtle disabled:cursor-not-allowed disabled:opacity-60"
         >
             {isCreatingNewChat ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Plus className="h-4 w-4" aria-hidden="true" />}
-            {isCreatingNewChat ? 'Creating...' : 'New chat'}
+            {isCreatingNewChat ? <BusyLabel>Creating...</BusyLabel> : 'New chat'}
         </button>
     )
 

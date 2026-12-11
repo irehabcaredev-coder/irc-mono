@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { X } from 'lucide-react'
 import { cancelAppointment, rescheduleAppointment, saveAppointmentSummary } from '@/lib/appointmentApi'
 import { ApiError } from '@/lib/apiClient'
+import BusyLabel from '@/components/ui/BusyLabel'
 
 const field = 'w-full rounded-control border border-line-input bg-surface px-3 py-2.5 text-[16px] text-ink hover:border-muted'
 const labelCls = 'mb-1.5 block text-[13px] font-medium text-ink'
@@ -92,7 +93,7 @@ export function SummaryDialog({ appointment, onClose, onSaved, onAttachPdf }) {
         )}
         <div className="mt-5 flex flex-col gap-2 sm:flex-row-reverse">
           <button type="submit" disabled={saving} className={primaryBtn}>
-            {saving ? 'Saving...' : 'Save'}
+            {saving ? <BusyLabel>Saving...</BusyLabel> : 'Save'}
           </button>
           <button type="button" onClick={onAttachPdf} className={secondaryBtn}>
             Attach a PDF
@@ -150,7 +151,7 @@ export function RescheduleDialog({ appointment, onClose, onDone }) {
         )}
         <div className="mt-5 flex flex-col gap-2 sm:flex-row-reverse">
           <button type="submit" disabled={saving} className={primaryBtn}>
-            {saving ? 'Saving...' : 'Change time'}
+            {saving ? <BusyLabel>Saving...</BusyLabel> : 'Change time'}
           </button>
           <button type="button" onClick={onClose} className={secondaryBtn}>
             Keep the current time
@@ -195,7 +196,7 @@ export function CancelDialog({ appointment, onClose, onDone }) {
       )}
       <div className="mt-5 flex flex-col gap-2 sm:flex-row-reverse">
         <button type="button" onClick={confirm} disabled={saving} className="min-h-[48px] flex-1 rounded-control bg-error px-4 text-[14px] font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-60">
-          {saving ? 'Cancelling...' : 'Cancel appointment'}
+          {saving ? <BusyLabel>Cancelling...</BusyLabel> : 'Cancel appointment'}
         </button>
         <button type="button" onClick={onClose} className={secondaryBtn}>
           Keep it

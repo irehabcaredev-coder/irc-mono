@@ -6,6 +6,7 @@ import { X } from 'lucide-react'
 import { fetchThread, sendThreadMessage } from '@/lib/messageApi'
 import { ApiError } from '@/lib/apiClient'
 import FilesPanel from '@/components/FilesPanel'
+import BusyLabel from '@/components/ui/BusyLabel'
 
 const LIMIT = 1000
 
@@ -161,7 +162,7 @@ export default function MessageThreadDialog({ otherId, otherName, asPatient, onC
                   {text.length}/{LIMIT}
                 </span>
                 <button type="submit" disabled={!text.trim() || sending || !data} className="min-h-[44px] rounded-control bg-primary px-6 text-[14px] font-semibold text-white transition-colors hover:bg-primary-hover active:bg-primary-pressed disabled:cursor-not-allowed disabled:bg-disabled-bg disabled:text-disabled-text">
-                  {sending ? 'Sending...' : 'Send'}
+                  {sending ? <BusyLabel>Sending...</BusyLabel> : 'Send'}
                 </button>
               </div>
             </>

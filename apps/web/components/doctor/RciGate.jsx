@@ -9,6 +9,7 @@ import { ApiError } from '@/lib/apiClient'
 import AgreementForm from './AgreementForm'
 import RciCardUpload from './RciCardUpload'
 import { RCI_REQUIRED } from '@/lib/featureFlags'
+import BusyLabel from '@/components/ui/BusyLabel'
 
 function timeLeft(deadline) {
   const ms = new Date(deadline).getTime() - Date.now()
@@ -67,7 +68,7 @@ function RciForm({ onVerified }) {
           disabled={loading}
           className="px-6 py-3 bg-primary-blue text-white rounded-lg font-semibold hover:bg-[#155a7a] transition-colors disabled:opacity-50"
         >
-          {loading ? 'Verifying...' : 'Verify'}
+          {loading ? <BusyLabel>Verifying...</BusyLabel> : 'Verify'}
         </button>
       </div>
       {error && <p className="mt-2 text-sm text-accent-red">{error}</p>}

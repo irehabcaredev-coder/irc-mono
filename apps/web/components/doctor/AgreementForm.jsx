@@ -6,6 +6,7 @@ import { BadgeCheck } from 'lucide-react'
 import { fetchProviderAgreement, acceptProviderAgreement } from '@/lib/doctorApi'
 import { ApiError } from '@/lib/apiClient'
 import AgreementText from './AgreementText'
+import BusyLabel from '@/components/ui/BusyLabel'
 
 // Read the full agreement, tick every statement, sign with your legal name, accept.
 // Nothing can be ticked until the text has been scrolled to the end.
@@ -133,7 +134,7 @@ export default function AgreementForm({ alreadyAccepted = false, onAccepted, onC
         disabled={!canAccept}
         className="px-6 py-3 bg-primary-blue text-white rounded-lg font-semibold hover:bg-[#155a7a] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
       >
-        {submitting ? 'Saving...' : 'I accept the agreement'}
+        {submitting ? <BusyLabel>Saving...</BusyLabel> : 'I accept the agreement'}
       </button>
     </div>
   )

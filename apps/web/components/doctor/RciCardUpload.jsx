@@ -6,6 +6,7 @@ import { FileText, Upload, Clock, XCircle } from 'lucide-react'
 import { useDoctorStore } from '@/store/useDoctorStore'
 import { fetchRciCardStatus, uploadRciCard } from '@/lib/doctorApi'
 import { ApiError } from '@/lib/apiClient'
+import BusyLabel from '@/components/ui/BusyLabel'
 
 const ACCEPTED = ['image/jpeg', 'image/png', 'application/pdf']
 const MAX_BYTES = 5 * 1024 * 1024
@@ -172,7 +173,7 @@ export default function RciCardUpload({ registrationNo = '', expanded = false, o
         disabled={!file || uploading}
         className="px-6 py-3 bg-primary-blue text-white rounded-lg font-semibold hover:bg-[#155a7a] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
       >
-        {uploading ? 'Uploading...' : 'Submit for review'}
+        {uploading ? <BusyLabel>Uploading...</BusyLabel> : 'Submit for review'}
       </button>
     </div>
   )

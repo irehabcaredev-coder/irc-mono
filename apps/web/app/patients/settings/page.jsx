@@ -14,6 +14,7 @@ import { isValidE164, PHONE_ERROR } from '@/lib/phone'
 import { fetchPatientProfile, removePatientAvatar, submitPatientPersonalInfo, updateSharePreference, uploadPatientAvatar } from '@/lib/patientApi'
 import AvatarUpload from '@/components/AvatarUpload'
 import { mapGenderToAPI } from '@/lib/dataTransformers'
+import BusyLabel from '@/components/ui/BusyLabel'
 
 const GENDER_OPTIONS = ['Male', 'Female', 'Other', 'Prefer not to say'].map((g) => ({ value: g, label: g }))
 const GENDER_FROM_API = { MALE: 'Male', FEMALE: 'Female', OTHER: 'Other', PREFER_NOT_TO_SAY: 'Prefer not to say' }
@@ -271,7 +272,7 @@ export default function SettingsPage() {
             </div>
 
             <button type="submit" disabled={!canSave} className="min-h-[48px] w-full rounded-control bg-primary px-4 text-[14px] font-semibold text-white transition-colors hover:bg-primary-hover active:bg-primary-pressed disabled:cursor-not-allowed disabled:bg-disabled-bg disabled:text-disabled-text">
-              {saving ? 'Saving...' : 'Save changes'}
+              {saving ? <BusyLabel>Saving...</BusyLabel> : 'Save changes'}
             </button>
           </form>
 

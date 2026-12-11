@@ -31,6 +31,7 @@ import { keepValidConcerns } from '@/lib/concerns'
 import CityPicker from '@/components/CityPicker'
 import PhoneInput from '@/components/PhoneInput'
 import { isValidE164, PHONE_ERROR } from '@/lib/phone'
+import BusyLabel from '@/components/ui/BusyLabel'
 
 const genders = ['Male', 'Female', 'Other', 'Prefer not to say']
 const specialties = ['Audiologist', 'Speech Therapist', 'Both']
@@ -600,7 +601,7 @@ function OnboardingContent() {
                           disabled={rciLoading || rciVerified === null}
                           className="px-6 py-3 bg-primary-blue text-white rounded-lg font-semibold hover:bg-[#155a7a] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                         >
-                          {rciLoading ? 'Verifying...' : 'Verify'}
+                          {rciLoading ? <BusyLabel>Verifying...</BusyLabel> : 'Verify'}
                         </button>
                       </div>
                       <p className="mt-1 text-xs text-gray-500">
@@ -888,7 +889,7 @@ function OnboardingContent() {
                       <p className="block text-sm font-medium text-gray-700 mb-2">Or upload your certificate</p>
                       <input id="ob-certfile" type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" onChange={handleCertFile} className="sr-only" />
                       <label htmlFor="ob-certfile" className={`inline-flex min-h-[44px] cursor-pointer items-center rounded-lg border border-gray-300 px-4 text-sm font-medium text-gray-700 hover:bg-gray-50 ${certUploading ? 'opacity-60' : ''}`}>
-                        {certUploading ? 'Uploading...' : certUpload && certUpload !== 'REJECTED' ? 'Replace the file' : 'Choose a PDF, JPG or PNG'}
+                        {certUploading ? <BusyLabel>Uploading...</BusyLabel> : certUpload && certUpload !== 'REJECTED' ? 'Replace the file' : 'Choose a PDF, JPG or PNG'}
                       </label>
                       <p className="mt-1 text-xs text-gray-500">Up to 5 MB. Only our review team can see it.</p>
                       {certUpload === 'PENDING' && <p className="mt-2 text-sm text-green-700" role="status">Certificate uploaded. It will be reviewed.</p>}
@@ -1127,7 +1128,7 @@ function OnboardingContent() {
                 className="flex items-center px-6 py-3 bg-primary-blue text-white rounded-lg font-semibold hover:bg-[#155a7a] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {submitLoading
-                  ? 'Saving...'
+                  ? <BusyLabel>Saving...</BusyLabel>
                   : step === 4
                     ? 'Complete registration'
                     : step === 0

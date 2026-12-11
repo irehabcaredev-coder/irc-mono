@@ -5,6 +5,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import ConcernPicker from '@/components/doctor/ConcernPicker'
 import { updateConcerns } from '@/lib/doctorApi'
 import { keepValidConcerns } from '@/lib/concerns'
+import BusyLabel from '@/components/ui/BusyLabel'
 
 /** The concern ticks with a Save button, for doctors who need to fill them in (or change them) after registering. */
 export default function ConcernsEditor({ doctorId, specialty, initial = [], onSaved, children }) {
@@ -41,7 +42,7 @@ export default function ConcernsEditor({ doctorId, specialty, initial = [], onSa
           disabled={saving}
           className="min-h-[44px] flex-1 rounded-control bg-primary px-4 text-sm font-semibold text-white transition-colors hover:bg-primary-hover active:bg-primary-pressed disabled:opacity-50"
         >
-          {saving ? 'Saving...' : 'Save'}
+          {saving ? <BusyLabel>Saving...</BusyLabel> : 'Save'}
         </button>
         {children}
       </div>

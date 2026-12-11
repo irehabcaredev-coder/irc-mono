@@ -3,6 +3,7 @@
 import { Video } from 'lucide-react'
 import SharedFiles from '@/components/doctor/SharedFiles'
 import Avatar from '@/components/Avatar'
+import BusyLabel from '@/components/ui/BusyLabel'
 
 const secondary =
   'inline-flex min-h-[44px] items-center justify-center gap-2 rounded-control border border-line-strong bg-surface px-4 text-[14px] font-semibold text-ink transition-colors hover:bg-subtle'
@@ -85,7 +86,7 @@ export default function DoctorAppointmentCard({ appointment: a, onJoin, onNotes,
               </button>
             )}
             <button type="button" onClick={() => onKeep(a)} disabled={keeping === a.id} className={secondary}>
-              {keeping === a.id ? 'Saving...' : 'Keep as is'}
+              {keeping === a.id ? <BusyLabel>Saving...</BusyLabel> : 'Keep as is'}
             </button>
           </div>
         </div>

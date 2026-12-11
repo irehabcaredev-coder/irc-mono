@@ -7,6 +7,7 @@ import { useDoctorStore } from '@/store/useDoctorStore'
 import { submitDoctorFeedback } from '@/lib/feedbackApi'
 import { getDoctorScreenName } from '@/lib/screenName'
 import { AlertCircle, CheckCircle, X } from 'lucide-react'
+import BusyLabel from '@/components/ui/BusyLabel'
 
 export default function FeedbackModal({ isOpen, onClose }) {
   const pathname = usePathname()
@@ -160,7 +161,7 @@ export default function FeedbackModal({ isOpen, onClose }) {
             disabled={mutation.isPending || !name.trim() || feedback.trim().length < 10}
             className="min-h-[48px] w-full rounded-control bg-primary px-4 text-[14px] font-semibold text-white transition-colors hover:bg-primary-hover active:bg-primary-pressed disabled:cursor-not-allowed disabled:bg-disabled-bg disabled:text-disabled-text"
           >
-            {mutation.isPending ? 'Sending...' : 'Send feedback'}
+            {mutation.isPending ? <BusyLabel>Sending...</BusyLabel> : 'Send feedback'}
           </button>
         </form>
       </div>
