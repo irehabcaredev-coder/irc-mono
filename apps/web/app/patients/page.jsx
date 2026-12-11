@@ -414,6 +414,11 @@ function PatientsContent() {
         <div className="mt-6 flex min-h-[44px] items-center justify-between gap-4 border-b border-line pb-3">
           <p className="text-[15px] text-body" aria-live="polite">
             {listLoading ? 'Finding doctors...' : total > 0 ? `${total} ${total === 1 ? 'doctor' : 'doctors'}${showingOtherCities ? ' in other cities' : selectedCity ? ` in ${selectedCity}` : ''}` : ''}
+            {!listLoading && total > 1 && (
+              <span className="block text-[13px] text-muted">
+                Verified doctors first, then {sortBy === 'experience_asc' ? 'the least' : 'the most'} experienced.
+              </span>
+            )}
           </p>
           {hasFilters && (
             <button type="button" onClick={clearFilters} className="min-h-[44px] rounded-control px-2 text-[14px] font-semibold text-primary hover:text-primary-hover">

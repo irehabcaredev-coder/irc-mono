@@ -142,7 +142,8 @@ const buildDoctorOrderBy = (sortBy?: string) => {
         case 'experience_asc':
             return [{ yearsOfExperience: { sort: 'asc' as const, nulls: 'last' as const } }, { createdAt: 'desc' as const }];
         default:
-            return { createdAt: 'desc' as const };
+            // Patients are told the order: the most experienced first (newest sign-up breaks a tie)
+            return [{ yearsOfExperience: { sort: 'desc' as const, nulls: 'last' as const } }, { createdAt: 'desc' as const }];
     }
 };
 
