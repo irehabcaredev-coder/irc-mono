@@ -24,6 +24,7 @@ import PhoneInput from '@/components/PhoneInput'
 import CityPicker from '@/components/CityPicker'
 import GetVerifiedCard from '@/components/doctor/GetVerifiedCard'
 import TimeSelect, { hoursSummary } from '@/components/ui/TimeSelect'
+import { experienceError } from '@/lib/experience'
 
 const timingParts = (t) => {
   const [from = '', to = ''] = String(t || '').split('-')
@@ -348,6 +349,8 @@ export default function ProfilePage() {
                   if (!d.specialty) fail('Choose a specialty')
                   if (!(years >= 0 && years <= 50)) fail('Years of experience must be between 0 and 50')
                   if (d.qualification.trim().length < 2) fail('Enter your qualification')
+                  const tooMuch = experienceError(years, d.qualification)
+                  if (tooMuch) fail(tooMuch)
                   const extra = {}
                   if (usa) {
                     const no = d.certNumber.trim()

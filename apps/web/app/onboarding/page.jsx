@@ -34,6 +34,7 @@ import { isValidE164, PHONE_ERROR } from '@/lib/phone'
 import BusyLabel from '@/components/ui/BusyLabel'
 import HelpLink from '@/components/HelpLink'
 import TimeSelect, { hoursSummary } from '@/components/ui/TimeSelect'
+import { experienceError } from '@/lib/experience'
 
 const genders = ['Male', 'Female', 'Other', 'Prefer not to say']
 const specialties = ['Audiologist', 'Speech Therapist', 'Both']
@@ -350,6 +351,10 @@ function OnboardingContent() {
         professionalData?.yearsOfExperience > 50
       ) {
         newErrors.yearsOfExperience = 'Please enter valid years of experience (0-50)'
+      }
+      if (!newErrors.yearsOfExperience && professionalData?.recentGraduation) {
+        const tooMuch = experienceError(professionalData.yearsOfExperience, professionalData.recentGraduation)
+        if (tooMuch) newErrors.yearsOfExperience = tooMuch
       }
       if (!professionalData?.recentGraduation) {
         newErrors.recentGraduation = 'Please select graduation year'
