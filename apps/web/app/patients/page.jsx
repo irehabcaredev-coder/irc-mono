@@ -512,6 +512,9 @@ function PatientAppointments({ isAuthed, openAuthModal }) {
   const router = useRouter()
   const setActiveTab = usePatientStore((state) => state.setActiveTab)
   const { stage } = usePatientActivity()
+  // All hooks come before the early returns below (loading, error), or React crashes when they change
+  const [thread, setThread] = useState(null)
+  const [changeFor, setChangeFor] = useState(null)
   // Import dynamically inside component or use a hook to avoid circular dependency issues if any
   // But standard import is fine. We need to import API function.
 
@@ -555,8 +558,6 @@ function PatientAppointments({ isAuthed, openAuthModal }) {
   }
 
   const appointments = appointmentsData?.data || []
-  const [thread, setThread] = useState(null)
-  const [changeFor, setChangeFor] = useState(null)
   // Still to come (or live) first, soonest at the top; then finished ones, newest first
   const endOf = (a) => new Date(a.scheduledEnd || a.scheduledAt).getTime()
   const upcomingList = appointments.filter((a) => a.status !== 'CANCELLED' && endOf(a) > Date.now()).sort((x, y) => new Date(x.scheduledAt) - new Date(y.scheduledAt))
