@@ -23,6 +23,7 @@ import SelectMenu from '@/components/ui/SelectMenu'
 import PhoneInput from '@/components/PhoneInput'
 import CityPicker from '@/components/CityPicker'
 import GetVerifiedCard from '@/components/doctor/GetVerifiedCard'
+import TimeSelect, { hoursSummary } from '@/components/ui/TimeSelect'
 
 const timingParts = (t) => {
   const [from = '', to = ''] = String(t || '').split('-')
@@ -413,17 +414,18 @@ export default function ProfilePage() {
                     <div className="grid gap-5 sm:grid-cols-2">
                       <div>
                         <label htmlFor="pf-from" className={labelCls}>
-                          From
+                          Opening time
                         </label>
-                        <input id="pf-from" type="time" value={d.from} onChange={(e) => set({ from: e.target.value })} className={fieldCls} />
+                        <TimeSelect id="pf-from" value={d.from} onChange={(v) => set({ from: v })} className={fieldCls} />
                       </div>
                       <div>
                         <label htmlFor="pf-to" className={labelCls}>
-                          To
+                          Closing time
                         </label>
-                        <input id="pf-to" type="time" value={d.to} onChange={(e) => set({ to: e.target.value })} className={fieldCls} />
+                        <TimeSelect id="pf-to" value={d.to} onChange={(v) => set({ to: v })} className={fieldCls} />
                       </div>
                     </div>
+                    {hoursSummary(d.from, d.to) && <p className="-mt-2 text-[14px] text-body">{hoursSummary(d.from, d.to)} Patients see these hours.</p>}
                     <div>
                       <label htmlFor="pf-tz" className={labelCls}>
                         Time zone of your hours

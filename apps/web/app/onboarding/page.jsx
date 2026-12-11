@@ -33,6 +33,7 @@ import PhoneInput from '@/components/PhoneInput'
 import { isValidE164, PHONE_ERROR } from '@/lib/phone'
 import BusyLabel from '@/components/ui/BusyLabel'
 import HelpLink from '@/components/HelpLink'
+import TimeSelect, { hoursSummary } from '@/components/ui/TimeSelect'
 
 const genders = ['Male', 'Female', 'Other', 'Prefer not to say']
 const specialties = ['Audiologist', 'Speech Therapist', 'Both']
@@ -379,7 +380,7 @@ function OnboardingContent() {
         const from = practiceData.timings.from
         const to = practiceData.timings.to
         if (from >= to) {
-          newErrors.timings = 'Start time must be before end time'
+          newErrors.timings = 'The closing time must be later than the opening time'
         }
       }
     }
@@ -1006,43 +1007,47 @@ function OnboardingContent() {
 
                 <div className="grid grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
-                      From *
+                    <label htmlFor="onb-from" className="block text-sm font-medium text-gray-700 mb-2">
+                      Opening time *
                     </label>
-                    <input
-                      type="time"
+                    <TimeSelect
+                      id="onb-from"
                       value={practiceData?.timings?.from || ''}
-                      onChange={(e) => {
+                      onChange={(v) => {
                         setPracticeData((prev) => ({
                           ...prev,
-                          timings: { ...prev.timings, from: e.target.value },
+                          timings: { ...prev.timings, from: v },
                         }))
                         if (errors.timings) setErrors((prev) => ({ ...prev, timings: null }))
                       }}
-                      className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-blue focus:border-transparent"
+                      className="w-full min-h-[48px] px-4 py-3 border border-gray-300 rounded-lg bg-white focus:ring-2 focus:ring-primary-blue focus:border-transparent"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
-                      To *
+                    <label htmlFor="onb-to" className="block text-sm font-medium text-gray-700 mb-2">
+                      Closing time *
                     </label>
-                    <input
-                      type="time"
+                    <TimeSelect
+                      id="onb-to"
                       value={practiceData?.timings?.to || ''}
-                      onChange={(e) => {
+                      onChange={(v) => {
                         setPracticeData((prev) => ({
                           ...prev,
-                          timings: { ...prev.timings, to: e.target.value },
+                          timings: { ...prev.timings, to: v },
                         }))
                         if (errors.timings) setErrors((prev) => ({ ...prev, timings: null }))
                       }}
-                      className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-blue focus:border-transparent"
+                      className="w-full min-h-[48px] px-4 py-3 border border-gray-300 rounded-lg bg-white focus:ring-2 focus:ring-primary-blue focus:border-transparent"
                     />
                   </div>
                 </div>
-                {errors.timings && (
+                {errors.timings ? (
                   <p className="text-sm text-accent-red">{errors.timings}</p>
+                ) : (
+                  hoursSummary(practiceData?.timings?.from, practiceData?.timings?.to) && (
+                    <p className="text-sm text-gray-700">{hoursSummary(practiceData.timings.from, practiceData.timings.to)} Patients see these hours.</p>
+                  )
                 )}
 
                 {cfg.postalRequired && (
