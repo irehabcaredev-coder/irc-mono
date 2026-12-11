@@ -26,7 +26,10 @@ export const createDoctor = async (data: any) => {
         await warnIfOtherRoleExists(email, 'doctor', existingDoctor, data.confirmOtherRole);
         
         if (existingDoctor) {
-            if (existingDoctor.onboardingStep !== OnboardingStep.COMPLETE) {
+            // Only an account still waiting for its email code can be signed up again (new password, new code). Once the
+            // email is verified the account is theirs: changing its password or progress here would let anyone who knows
+            // the email wipe it, so they are told to log in instead.
+            if (existingDoctor.onboardingStep === OnboardingStep.EMAIL_VERIFIED) {
                  const otp = generateOTP();
                  const otpExpiry = new Date(Date.now() + 10 * 60 * 1000);
                  const hashedPassword = await bcrypt.hash(password, 10);
