@@ -100,10 +100,15 @@ function PatientsContent() {
   // A signed-in patient who opens or reloads the page lands on their dashboard,
   // unless they arrived from the home page search or are finishing something they started signed out
   const openedDashboard = useRef(false)
+  // Lists wait until the starting tab is settled, so a signed-in patient does not load a doctor list they never see
+  const [tabReady, setTabReady] = useState(false)
   useEffect(() => {
-    if (!isHydrated || !isAuthed || openedDashboard.current) return
-    openedDashboard.current = true
-    if (!searchFromUrl && !tabFromUrl && !usePatientStore.getState().pendingAction) setActiveTab('DASHBOARD')
+    if (!isHydrated) return
+    if (isAuthed && !openedDashboard.current) {
+      openedDashboard.current = true
+      if (!searchFromUrl && !tabFromUrl && !usePatientStore.getState().pendingAction) setActiveTab('DASHBOARD')
+    }
+    setTabReady(true)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isHydrated, isAuthed])
 
@@ -182,6 +187,11 @@ function PatientsContent() {
   const SPECIALTY_TABS = ['AUDIOLOGIST', 'SPEECH_THERAPIST', 'CHILD_SPEECH', 'ADULT_SPEECH', 'HEARING_TEST']
   const getSpecialtyFromTab = (tab) => (SPECIALTY_TABS.includes(tab) ? tab : undefined)
 
+  // The doctor list shows on every tab except the patient's dashboard, Ask AI and appointments
+  const listShown = tabReady && activeTab !== 'APPOINTMENTS' && !(isAuthed && (activeTab === 'DASHBOARD' || activeTab === 'CHAT_AI'))
+  const listSpecialty = SPECIALTY_TABS.includes(selectedConcern) ? selectedConcern : getSpecialtyFromTab(activeTab)
+  const listSaved = activeTab === 'SAVED_DOCTORS' ? 'true' : undefined
+
   // Does the chosen city have any doctors for the other filters? If not, the list shows doctors from other cities
   // instead of an empty page.
   const specialtyForQuery = SPECIALTY_TABS.includes(selectedConcern) ? selectedConcern : getSpecialtyFromTab(activeTab)
@@ -200,7 +210,7 @@ function PatientsContent() {
       })
       return response?.meta?.total ?? response?.count ?? (Array.isArray(response?.data) ? response.data.length : 0)
     },
-    enabled: !!selectedCity && activeTab !== 'APPOINTMENTS' && activeTab !== 'SAVED_DOCTORS',
+    enabled: !!selectedCity && listShown && activeTab !== 'SAVED_DOCTORS',
   })
   const showingOtherCities = !!selectedCity && cityMatches === 0
   const effectiveCity = showingOtherCities ? '' : selectedCity
@@ -213,10 +223,12 @@ function PatientsContent() {
     hasNextPage,
     isFetchingNextPage
   } = useInfiniteQuery({
-    queryKey: ['allDoctorsInfinite', activeTab, selectedConcern, effectiveCity, selectedDoctorType, sortBy, verifiedOnly, searchQuery, selectedLanguage, savedDoctorIds],
+    // The key holds only what changes the request, so switching tabs or saving a doctor does not fetch the same list
+    // again (the saved list is the one exception: it changes when a doctor is saved)
+    queryKey: ['allDoctorsInfinite', listSpecialty, listSaved, effectiveCity, selectedDoctorType, sortBy, verifiedOnly, searchQuery, selectedLanguage, listSaved ? savedDoctorIds : null],
     queryFn: async ({ pageParam = 1 }) => {
-      const specialty = SPECIALTY_TABS.includes(selectedConcern) ? selectedConcern : getSpecialtyFromTab(activeTab)
-      const saved = activeTab === 'SAVED_DOCTORS' ? 'true' : undefined
+      const specialty = listSpecialty
+      const saved = listSaved
 
       const response = await fetchAllDoctors({
         page: pageParam,
@@ -256,7 +268,7 @@ function PatientsContent() {
       return lastPage.doctors.length === PAGE_SIZE ? allPages.length + 1 : undefined
     },
     // With a city chosen, wait to learn whether that city has doctors before asking for the list
-    enabled: activeTab !== 'APPOINTMENTS' && (!selectedCity || !probing),
+    enabled: listShown && (!selectedCity || !probing),
   })
   const listLoading = isLoading || probing
 

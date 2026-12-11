@@ -36,7 +36,7 @@ export default function RequestAppointmentDialog() {
     enabled: !!doctorId,
   })
   const { data: patientData, isLoading: patientLoading } = useQuery({
-    queryKey: ['patientProfileForRequest', patientId],
+    queryKey: ['dashboardProfile', patientId], // same request the dashboard already made, so it is not fetched again
     queryFn: () => fetchPatientProfile(patientId),
     enabled: !!doctorId && !!patientId,
   })
