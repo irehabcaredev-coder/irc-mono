@@ -2,7 +2,7 @@ import Link from 'next/link'
 import BrandWordmark from '@/components/BrandWordmark'
 import HelpLink from '@/components/HelpLink'
 
-export const metadata = { title: 'Page not found - iRehabCare' }
+export const metadata = { title: 'Page not found' }
 
 // Shown for any address that does not exist, with the logo and clear ways back
 export default function NotFound() {

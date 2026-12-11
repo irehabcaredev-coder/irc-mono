@@ -12,7 +12,8 @@ const inter = Inter({ subsets: ['latin'], variable: '--font-body', display: 'swa
 const manrope = Manrope({ subsets: ['latin'], variable: '--font-heading', display: 'swap' })
 
 export const metadata = {
-  title: `${BRAND_NAME} - Audiology & Speech Care Network`,
+  // Each part of the site names itself in the browser tab: "Find a doctor - iRehabCare"
+  title: { default: `${BRAND_NAME} - Audiology & Speech Care Network`, template: `%s - ${BRAND_NAME}` },
   description: 'Find verified audiologists and speech therapists near you',
 }
 
