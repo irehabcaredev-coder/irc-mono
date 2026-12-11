@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import AuthModal from '@/components/patients/AuthModal'
 import BrandWordmark from '@/components/BrandWordmark'
 import { usePatientStore } from '@/store/usePatientStore'
+import { readPendingSignup } from '@/lib/pendingSignup'
 
 // Only ever send people to a page on this site
 const safeNext = (value) => (value && value.startsWith('/') && !value.startsWith('//') ? value : '/patients')
@@ -18,8 +19,9 @@ function LoginScreen() {
   const next = safeNext(searchParams.get('next'))
   const mode = searchParams.get('mode')
 
-  // Open on the right tab, whatever the store remembered from last time
+  // Open on the right tab, whatever the store remembered from last time (unless a sign-up is waiting for its code)
   useEffect(() => {
+    if (readPendingSignup('patient')) return
     setAuthMode(mode === 'register' ? 'register' : 'login')
   }, [mode, setAuthMode])
 

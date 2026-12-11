@@ -15,6 +15,7 @@ import CityPicker from '@/components/CityPicker'
 import PhoneInput from '@/components/PhoneInput'
 import { isValidE164, whatsappUrl, PHONE_ERROR } from '@/lib/phone'
 import PasswordInput from '@/components/ui/PasswordInput'
+import { savePendingSignup, readPendingSignup, clearPendingSignup } from '@/lib/pendingSignup'
 
 const GENDER_OPTIONS = ['Male', 'Female', 'Other', 'Prefer not to say'].map((g) => ({ value: g, label: g }))
 const issuesOptions = ['Speech & Communication', 'Hearing', 'Child-related', 'Adult / Age-related', 'Not sure']
@@ -73,6 +74,20 @@ export default function AuthModal({ variant = 'modal' }) {
       setGoogleError('Google sign-in could not be completed. Please try again.')
     }
   }, [setAuthMode])
+
+  // Back from the email app (or the phone reloaded the tab): reopen the code screen, or the details form, where they left it
+  useEffect(() => {
+    const pending = readPendingSignup('patient')
+    if (!pending || (variant !== 'page' && !usePatientStore.getState().authModalOpen)) return
+    setAuthMode('register')
+    setEmail(pending.email)
+    if (pending.step === 'code') {
+      setOtpSent(true)
+      setAuthStep(2)
+    } else {
+      setAuthStep(3)
+    }
+  }, [variant, setAuthMode, setAuthStep])
 
   // Forgot Password State
   const [forgotPasswordStep, setForgotPasswordStep] = useState(0) // 0: email, 1: otp, 2: new password
@@ -141,6 +156,7 @@ export default function AuthModal({ variant = 'modal' }) {
           if (result.data.mockOtp) {
             setMockOtp(result.data.mockOtp)
           }
+          savePendingSignup('patient', email, 'code')
           setOtpSent(true)
           setAuthStep(2)
           setResendTimer(30)
@@ -190,6 +206,7 @@ export default function AuthModal({ variant = 'modal' }) {
           }
           console.log('OTP verified, patientId:', pId)
           // Token is already stored in localStorage by verifyPatientOTP
+          savePendingSignup('patient', email, 'details')
           setAuthStep(3) // Move to personal info step
         }
       } else {
@@ -238,6 +255,7 @@ export default function AuthModal({ variant = 'modal' }) {
         // Token is already stored in localStorage by loginPatient
         // Update store with patient data
         const profile = { name, email: patientEmail, patientId, onboardingStep }
+        clearPendingSignup()
         setAuthSuccess(patientEmail, profile)
         // If they were in the middle of something (asking a doctor for an appointment, saving a doctor), take them
         // back to the doctor list and finish it. Otherwise open their dashboard.
@@ -303,6 +321,7 @@ export default function AuthModal({ variant = 'modal' }) {
   }
 
   const handleAuthSuccess = (patientEmail, patientProfile) => {
+    clearPendingSignup()
     setAuthSuccess(patientEmail, patientProfile)
     setEmail('')
     setPassword('')
@@ -419,6 +438,7 @@ export default function AuthModal({ variant = 'modal' }) {
   }
 
   const handleChangeEmail = () => {
+    clearPendingSignup()
     setOtp('')
     setOtpSent(false)
     setOtpError('')
@@ -682,6 +702,7 @@ export default function AuthModal({ variant = 'modal' }) {
   }
 
   const switchMode = (mode) => {
+    clearPendingSignup()
     setAuthMode(mode)
     resetForm()
   }

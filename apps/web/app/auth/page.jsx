@@ -10,6 +10,7 @@ import Link from 'next/link'
 import BrandWordmark from '@/components/BrandWordmark'
 import { BRAND_NAME } from '@/lib/brand'
 import PasswordInput from '@/components/ui/PasswordInput'
+import { savePendingSignup, readPendingSignup, clearPendingSignup } from '@/lib/pendingSignup'
 
 export default function AuthPage() {
   const router = useRouter()
@@ -24,6 +25,14 @@ export default function AuthPage() {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search)
     if (params.get('mode') === 'register') setMode('register')
+    // Back from the email app (or the phone reloaded the tab): reopen the code screen for the account just created
+    const pending = readPendingSignup('doctor')
+    if (pending) {
+      setMode('register')
+      setEmail(pending.email)
+      setOtpSent(true)
+      return
+    }
     if (params.get('auth_error') === 'consent_required') {
       setMode('register')
       setConsentError('Please accept the Privacy Policy to create your account, then continue with Google again.')
@@ -144,6 +153,7 @@ export default function AuthPage() {
       const result = await createDoctorAccount(email, password, consent, confirmOtherRole === true)
       if (result.success && result.data) {
         setDoctorId(result.data.doctorId)
+        savePendingSignup('doctor', email, 'code')
         setSuccess('Account created! Check your email for the verification code.')
         setOtpSent(true)
       }
@@ -184,6 +194,7 @@ export default function AuthPage() {
         // Store auth in Zustand — force EMAIL_VERIFIED for registration flow
         // so onboarding always starts at step 1 (Personal Information)
         setAuth(email, 'email', verifiedDoctorId, token, 'EMAIL_VERIFIED')
+        clearPendingSignup()
 
         // Also store token in localStorage (apiClient handles this, but ensure it's set)
         if (typeof window !== 'undefined' && token) {
@@ -226,6 +237,7 @@ export default function AuthPage() {
   }
 
   const switchMode = (next) => {
+    clearPendingSignup()
     setMode(next)
     setOtpSent(false)
     setOtp('')
@@ -431,6 +443,7 @@ export default function AuthPage() {
               <button
                 type="button"
                 onClick={() => {
+                  clearPendingSignup()
                   setOtpSent(false)
                   setOtp('')
                   setDoctorId(null)
