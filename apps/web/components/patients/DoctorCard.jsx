@@ -1,7 +1,7 @@
 'use client'
 
 import { useRouter } from 'next/navigation'
-import { BadgeCheck, Bookmark, BookmarkCheck, Clock, Globe, MapPin, MessageCircle, Phone } from 'lucide-react'
+import { BadgeCheck, Bookmark, BookmarkCheck, Clock, Globe, MapPin, MessageCircle, Phone, Video } from 'lucide-react'
 import { usePatientStore } from '@/store/usePatientStore'
 import { whatsappUrl } from '@/lib/phone'
 import { describeAvailability } from '@/lib/availability'
@@ -151,6 +151,10 @@ export default function DoctorCard({ doctor }) {
             </span>
           </li>
         )}
+        <li className="flex items-start gap-2.5">
+          <Video className="mt-0.5 h-4 w-4 shrink-0 text-muted" aria-hidden="true" />
+          <span>Video call appointment</span>
+        </li>
       </ul>
 
       <div className="mt-5 flex flex-wrap items-center gap-2">

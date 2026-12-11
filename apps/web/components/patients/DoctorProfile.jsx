@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { BadgeCheck, Clock, Globe, GraduationCap, MapPin, MessageCircle, Phone, X } from 'lucide-react'
+import { BadgeCheck, Clock, Globe, GraduationCap, MapPin, MessageCircle, Phone, Video, X } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import { usePatientStore } from '@/store/usePatientStore'
 import { fetchDoctorProfile } from '@/lib/doctorApi'
@@ -149,6 +149,7 @@ export default function DoctorProfile() {
           ),
         )}
         {row(Globe, 'Languages', doctor.languages.join(', '))}
+        {row(Video, 'How the appointment happens', 'By video call, on your phone or computer. Nothing to install: you join from a link.')}
       </dl>
 
       <div className="mt-8 flex flex-col gap-2 sm:flex-row">

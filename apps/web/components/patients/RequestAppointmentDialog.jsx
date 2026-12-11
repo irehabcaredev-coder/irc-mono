@@ -115,6 +115,10 @@ export default function RequestAppointmentDialog() {
               Request an appointment
             </h2>
             <p className="mt-1 text-[15px] text-body">with {doctorName}</p>
+            <p className="mt-3 rounded-control border border-line px-4 py-3 text-[14px] leading-[1.5] text-body">
+              <span className="font-semibold text-ink">This is a video call.</span> The doctor will contact you to agree a time. You
+              join from your phone or computer using the link on your appointments page. Nothing to install.
+            </p>
 
             <div className="mt-5 rounded-control bg-subtle p-4">
               <p className="text-[13px] font-medium text-ink">Shared with {doctorName}</p>
