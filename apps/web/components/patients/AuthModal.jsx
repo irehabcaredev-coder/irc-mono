@@ -61,6 +61,17 @@ export default function AuthModal({ variant = 'modal' }) {
   const [consent, setConsent] = useState(false) // Privacy Policy accepted
   const [consentError, setConsentError] = useState('')
   const [shareWithDoctors, setShareWithDoctors] = useState(false) // optional: show my details to doctors I view
+  // Google sign-in sends people back here with ?auth_error=... when it could not finish: say why instead of a silent reload
+  const [googleError, setGoogleError] = useState('')
+  useEffect(() => {
+    const reason = new URLSearchParams(window.location.search).get('auth_error')
+    if (reason === 'consent_required') {
+      setAuthMode('register')
+      setConsentError('To create your account, tick the box to accept the Privacy Policy, then continue with Google again.')
+    } else if (reason) {
+      setGoogleError('Google sign-in could not be completed. Please try again.')
+    }
+  }, [setAuthMode])
 
   // Forgot Password State
   const [forgotPasswordStep, setForgotPasswordStep] = useState(0) // 0: email, 1: otp, 2: new password
@@ -435,6 +446,7 @@ export default function AuthModal({ variant = 'modal' }) {
   }
 
   const handleGoogleSignIn = () => {
+    setGoogleError('')
     setEmailError('')
     setPasswordError('')
     if (authMode === 'register' && !consent) {
@@ -862,6 +874,11 @@ export default function AuthModal({ variant = 'modal' }) {
                   </svg>
                   Continue with Google
                 </button>
+                {googleError && (
+                  <p role="alert" className="mt-2 text-center text-[13px] text-error">
+                    {googleError}
+                  </p>
+                )}
 
                 <p className="mt-8 text-center text-[14px] text-body">
                   {isLogin ? (
