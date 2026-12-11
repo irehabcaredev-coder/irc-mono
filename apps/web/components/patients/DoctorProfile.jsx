@@ -72,7 +72,7 @@ export default function DoctorProfile() {
 
   // Signed-out visitors go to the login page; what they were doing is remembered and finished after they sign in
   const requireLogin = (action) => {
-    setPendingAction(action)
+    setPendingAction({ ...action, doctorName: doctor.name })
     closeProfileDrawer()
     router.push('/login')
   }
@@ -157,7 +157,7 @@ export default function DoctorProfile() {
           onClick={handleRequest}
           className="min-h-[48px] flex-1 rounded-control bg-primary px-4 text-[14px] font-semibold text-white transition-colors hover:bg-primary-hover active:bg-primary-pressed"
         >
-          {isRequested ? 'Request sent' : 'Request appointment'}
+          {isRequested ? 'Request sent' : isAuthed ? 'Request appointment' : 'Log in to request appointment'}
         </button>
         <button
           type="button"

@@ -32,7 +32,7 @@ export default function DoctorCard({ doctor }) {
 
   // Signed-out visitors go to the login page; what they were doing is remembered and finished after they sign in
   const requireLogin = (action) => {
-    setPendingAction(action)
+    setPendingAction({ ...action, doctorName: doctor.name })
     router.push('/login')
   }
 
@@ -170,7 +170,7 @@ export default function DoctorCard({ doctor }) {
               : 'border-primary bg-surface text-primary hover:bg-primary-light'
           }`}
         >
-          {isRequested ? 'Request sent' : 'Request appointment'}
+          {isRequested ? 'Request sent' : isAuthed ? 'Request appointment' : 'Log in to request appointment'}
         </button>
         <span className="ml-auto flex gap-2">
           <button type="button" onClick={handleCall} className={`${iconButton} text-primary hover:border-primary hover:bg-primary-light`} aria-label={`Call ${doctor.name}`} title="Call">

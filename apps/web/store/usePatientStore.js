@@ -250,6 +250,7 @@ export const usePatientStore = create(
         authModalOpen: state.authModalOpen,
         authMode: state.authMode,
         authStep: state.authStep,
+        pendingAction: state.pendingAction, // finished after they sign in, even if they left to read their email
       }),
     }
   )
