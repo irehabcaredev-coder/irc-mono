@@ -9,6 +9,7 @@ import { ApiError } from '@/lib/apiClient'
 import Link from 'next/link'
 import BrandWordmark from '@/components/BrandWordmark'
 import { BRAND_NAME } from '@/lib/brand'
+import PasswordInput from '@/components/ui/PasswordInput'
 
 export default function AuthPage() {
   const router = useRouter()
@@ -302,9 +303,8 @@ export default function AuthPage() {
                   <label htmlFor="password" className="mb-1.5 block text-[13px] font-medium text-ink">
                     Password
                   </label>
-                  <input
+                  <PasswordInput
                     id="password"
-                    type="password"
                     autoComplete={isLogin ? 'current-password' : 'new-password'}
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}

@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { ShieldCheck } from 'lucide-react'
 import { adminLogin, ApiError } from '@/lib/adminApi'
+import PasswordInput from '@/components/ui/PasswordInput'
 
 export default function AdminLoginPage() {
   const router = useRouter()
@@ -53,9 +54,8 @@ export default function AdminLoginPage() {
         </div>
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-2" htmlFor="admin-password">Password</label>
-          <input
+          <PasswordInput
             id="admin-password"
-            type="password"
             autoComplete="current-password"
             required
             value={password}

@@ -7,6 +7,7 @@ import { fetchBank, removeBank, requestBankCode, saveBank, unlockBank } from '@/
 import { countryOf } from '@/lib/countryConfig'
 import SelectMenu from '@/components/ui/SelectMenu'
 import { errCls, fieldCls, labelCls } from '@/components/doctor/profile/SectionCard'
+import PasswordInput from '@/components/ui/PasswordInput'
 
 const primaryBtn = 'min-h-[48px] rounded-control bg-primary px-5 text-[14px] font-semibold text-white transition-colors hover:bg-primary-hover active:bg-primary-pressed disabled:cursor-not-allowed disabled:bg-disabled-bg disabled:text-disabled-text'
 const secondaryBtn = 'min-h-[48px] rounded-control border border-line-strong bg-surface px-5 text-[14px] font-semibold text-ink transition-colors hover:bg-subtle'
@@ -207,7 +208,7 @@ export default function BankDetailsTab() {
               <label htmlFor="bank-password" className={labelCls}>
                 Your password
               </label>
-              <input id="bank-password" type="password" autoComplete="current-password" value={password} onChange={(e) => { setPassword(e.target.value); setError('') }} className={fieldCls} />
+              <PasswordInput id="bank-password" autoComplete="current-password" value={password} onChange={(e) => { setPassword(e.target.value); setError('') }} className={fieldCls} />
             </div>
           ) : codeSent ? (
             <div>

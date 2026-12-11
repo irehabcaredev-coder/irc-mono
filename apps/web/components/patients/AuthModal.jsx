@@ -14,6 +14,7 @@ import { mapGenderToAPI } from '@/lib/dataTransformers'
 import CityPicker from '@/components/CityPicker'
 import PhoneInput from '@/components/PhoneInput'
 import { isValidE164, whatsappUrl, PHONE_ERROR } from '@/lib/phone'
+import PasswordInput from '@/components/ui/PasswordInput'
 
 const GENDER_OPTIONS = ['Male', 'Female', 'Other', 'Prefer not to say'].map((g) => ({ value: g, label: g }))
 const issuesOptions = ['Speech & Communication', 'Hearing', 'Child-related', 'Adult / Age-related', 'Not sure']
@@ -615,9 +616,8 @@ export default function AuthModal({ variant = 'modal' }) {
             <label htmlFor="reset-password" className={labelCls}>
               New password
             </label>
-            <input
+            <PasswordInput
               id="reset-password"
-              type="password"
               autoComplete="new-password"
               value={newPassword}
               onChange={(e) => {
@@ -788,9 +788,8 @@ export default function AuthModal({ variant = 'modal' }) {
                         </button>
                       )}
                     </div>
-                    <input
+                    <PasswordInput
                       id="auth-password"
-                      type="password"
                       autoComplete={isLogin ? 'current-password' : 'new-password'}
                       value={password}
                       onChange={(e) => {
