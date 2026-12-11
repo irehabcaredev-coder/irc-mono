@@ -6,6 +6,7 @@ import { Bookmark, Calendar, ChevronUp, CircleUser, LayoutDashboard, Search, Spa
 import { usePatientStore } from '@/store/usePatientStore'
 import { usePatientActivity } from '@/hooks/usePatientActivity'
 import { deletePatientAccount } from '@/lib/patientApi'
+import { patientViewUrl } from '@/lib/patientViews'
 
 // Signed-in patients only. A signed-out visitor sees no menu at all: the page is just the list of doctors.
 // `when` decides whether a place is worth showing yet. A new patient (no appointment so far) sees the short menu:
@@ -55,7 +56,8 @@ export default function Sidebar() {
       return
     }
     setActiveTab(tabId)
-    if (pathname !== '/patients') router.push('/patients')
+    // Coming from Saved doctors or Settings, the address says which section to open
+    if (pathname !== '/patients') router.push(patientViewUrl(tabId))
   }
 
   const handleUpdateProfile = () => {

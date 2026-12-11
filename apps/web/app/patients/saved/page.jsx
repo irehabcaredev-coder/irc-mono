@@ -13,6 +13,7 @@ import { usePatientStore } from '@/store/usePatientStore'
 import { fetchSavedDoctors } from '@/lib/patientApi'
 import { fetchAllDoctors } from '@/lib/doctorApi'
 import { transformApiDoctorToCard } from '@/lib/dataTransformers'
+import { patientViewUrl } from '@/lib/patientViews'
 
 export default function SavedDoctorsPage() {
   const { isAuthed, patientProfile } = usePatientStore()
@@ -95,8 +96,9 @@ export default function SavedDoctorsPage() {
                   <button
                     type="button"
                     onClick={() => {
-                      setActiveTab(stage === 'ACTIVE' ? 'FIND_SPECIALIST' : 'DASHBOARD')
-                      router.push('/patients')
+                      const tab = stage === 'ACTIVE' ? 'FIND_SPECIALIST' : 'DASHBOARD'
+                      setActiveTab(tab)
+                      router.push(patientViewUrl(tab))
                     }}
                     className="mt-4 min-h-[48px] rounded-control bg-primary px-6 text-[14px] font-semibold text-white transition-colors hover:bg-primary-hover active:bg-primary-pressed"
                   >

@@ -32,6 +32,7 @@ const languages = ['English', 'Hindi', 'Bengali', 'Assamese', 'Tamil', 'Telugu',
 
 import { Suspense } from 'react'
 import { withTitle } from '@/lib/doctorDisplay'
+import { patientViewUrl, tabForView, viewForTab } from '@/lib/patientViews'
 
 // Doctors are loaded a page at a time as the patient scrolls, until every doctor has been shown
 const PAGE_SIZE = 12
@@ -52,6 +53,7 @@ function PatientsContent() {
   const { token: tokenFromUrl, pending: oauthPending } = useOAuthToken(searchParams)
   const searchFromUrl = searchParams.get('search')
   const tabFromUrl = searchParams.get('tab')
+  const viewFromUrl = searchParams.get('view')
   const [isHydrated, setIsHydrated] = useState(false)
 
   const activeTab = usePatientStore((state) => state.activeTab)
@@ -92,7 +94,7 @@ function PatientsContent() {
         setSelectedConcern(tabFromUrl)
         setActiveTab('FIND_SPECIALIST')
       }
-      router.replace('/patients')
+      router.replace(tabFromUrl ? patientViewUrl('FIND_SPECIALIST') : '/patients')
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchFromUrl, tabFromUrl])
@@ -106,11 +108,36 @@ function PatientsContent() {
     if (!isHydrated) return
     if (isAuthed && !openedDashboard.current) {
       openedDashboard.current = true
-      if (!searchFromUrl && !tabFromUrl && !usePatientStore.getState().pendingAction) setActiveTab('DASHBOARD')
+      if (tabForView(viewFromUrl)) setActiveTab(tabForView(viewFromUrl))
+      else if (!searchFromUrl && !tabFromUrl && !usePatientStore.getState().pendingAction) setActiveTab('DASHBOARD')
     }
     setTabReady(true)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isHydrated, isAuthed])
+
+  // The address follows the section: a tap on a section adds a step to the browser history, so Back returns to the
+  // section before it. The first address of a visit is replaced instead, so Back still leaves the page.
+  useEffect(() => {
+    if (!tabReady || !isAuthed || oauthPending || tokenFromUrl || searchFromUrl || tabFromUrl) return
+    const view = viewForTab(activeTab)
+    if (!view) return
+    const current = new URLSearchParams(window.location.search).get('view')
+    if (current === view) return
+    if (current) router.push(patientViewUrl(activeTab), { scroll: false })
+    else router.replace(patientViewUrl(activeTab), { scroll: false })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeTab, tabReady, isAuthed])
+
+  // ...and the section follows the address, when Back or Forward changes it
+  const lastView = useRef(viewFromUrl)
+  useEffect(() => {
+    const previous = lastView.current
+    lastView.current = viewFromUrl
+    if (!tabReady || !isAuthed) return
+    const tab = tabForView(viewFromUrl) || (previous ? 'DASHBOARD' : null)
+    if (tab && tab !== usePatientStore.getState().activeTab) setActiveTab(tab)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [viewFromUrl])
 
   // Handle Auth
   useEffect(() => {
