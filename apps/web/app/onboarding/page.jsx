@@ -32,6 +32,7 @@ import CityPicker from '@/components/CityPicker'
 import PhoneInput from '@/components/PhoneInput'
 import { isValidE164, PHONE_ERROR } from '@/lib/phone'
 import BusyLabel from '@/components/ui/BusyLabel'
+import HelpLink from '@/components/HelpLink'
 
 const genders = ['Male', 'Female', 'Other', 'Prefer not to say']
 const specialties = ['Audiologist', 'Speech Therapist', 'Both']
@@ -1138,6 +1139,7 @@ function OnboardingContent() {
               </button>}
             </div>
           </div>
+          <HelpLink className="mt-6" />
         </div>
       </div>
     </div>

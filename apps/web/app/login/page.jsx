@@ -7,6 +7,7 @@ import AuthModal from '@/components/patients/AuthModal'
 import BrandWordmark from '@/components/BrandWordmark'
 import { usePatientStore } from '@/store/usePatientStore'
 import { readPendingSignup } from '@/lib/pendingSignup'
+import HelpLink from '@/components/HelpLink'
 
 // What the visitor was doing when they were asked to log in
 function loginReason(action) {
@@ -61,6 +62,7 @@ function LoginScreen() {
           </p>
         )}
         <AuthModal variant="page" />
+        <HelpLink className="mt-6 max-w-[440px]" />
       </main>
     </div>
   )

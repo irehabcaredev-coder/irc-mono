@@ -12,6 +12,7 @@ import { BRAND_NAME } from '@/lib/brand'
 import PasswordInput from '@/components/ui/PasswordInput'
 import { savePendingSignup, readPendingSignup, clearPendingSignup } from '@/lib/pendingSignup'
 import BusyLabel from '@/components/ui/BusyLabel'
+import HelpLink from '@/components/HelpLink'
 
 export default function AuthPage() {
   const router = useRouter()
@@ -458,6 +459,7 @@ export default function AuthPage() {
             </form>
           )}
         </div>
+        <HelpLink className="mt-6" />
       </main>
     </div>
   )
