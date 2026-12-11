@@ -40,7 +40,8 @@ const specialties = ['Audiologist', 'Speech Therapist', 'Both']
 const daysOfWeek = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 
 const currentYear = new Date().getFullYear()
-const graduationYears = Array.from({ length: currentYear - 1994 }, (_, i) => currentYear - i)
+// Back to 1960, so doctors with long careers can sign up too
+const graduationYears = Array.from({ length: currentYear - 1959 }, (_, i) => currentYear - i)
 
 function OnboardingContent() {
   const router = useRouter()
