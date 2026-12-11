@@ -5,7 +5,7 @@ import { ChevronDown } from 'lucide-react'
 const FAQS = [
   {
     q: 'How do I join as a doctor?',
-    a: 'Create an account with your email, verify it with a one-time code, then complete your profile in four short steps: personal details, professional details, availability and payment details.',
+    a: 'Create an account with your email and confirm it with a one-time code. Then fill in five short steps: where you practise, your personal details, the provider agreement, your professional details, and your practice details (address, days, hours and fee). Your progress is saved, so you can stop and finish later.',
   },
   {
     q: 'How do patients find me?',
@@ -17,7 +17,7 @@ const FAQS = [
   },
   {
     q: 'How do I get paid?',
-    a: 'Patients pay online through Razorpay when they book. You add your bank details while setting up your profile so payments can be sent to you.',
+    a: 'Online payment for consultations is not switched on yet. You can add your bank details from your profile at any time; they are only needed before you receive a payout.',
   },
   {
     q: 'What do I need to take a consultation?',
