@@ -91,6 +91,10 @@ export default function AgreementForm({ alreadyAccepted = false, onAccepted, onC
         </p>
       </div>
 
+      <p className="text-sm text-gray-700">
+        Please read the agreement in the box below. Scroll down inside the box to the end. The tick boxes under it unlock when you reach the end.
+      </p>
+
       <div
         ref={boxRef}
         onScroll={checkScroll}
@@ -100,7 +104,20 @@ export default function AgreementForm({ alreadyAccepted = false, onAccepted, onC
       >
         <AgreementText content={agreement.content} />
       </div>
-      {!readToEnd && <p className="text-xs text-amber-700">Scroll to the end of the agreement to continue.</p>}
+      {readToEnd ? (
+        <p className="text-sm font-medium text-green-700" role="status">You reached the end. Now tick each box below and type your name.</p>
+      ) : (
+        <div className="flex flex-wrap items-center gap-3" role="status">
+          <p className="text-sm font-medium text-amber-800">Scroll to the end of the agreement to continue.</p>
+          <button
+            type="button"
+            onClick={() => boxRef.current?.scrollBy({ top: boxRef.current.clientHeight - 40, behavior: 'smooth' })}
+            className="min-h-[40px] px-4 py-2 border border-gray-300 rounded-lg text-sm font-semibold text-gray-800 bg-white hover:bg-gray-50"
+          >
+            Scroll down ↓
+          </button>
+        </div>
+      )}
 
       <fieldset disabled={!readToEnd} className={`space-y-3 border-0 p-0 m-0 min-w-0 ${readToEnd ? '' : 'opacity-50'}`}>
         {agreement.attestations.map((text, i) => (
