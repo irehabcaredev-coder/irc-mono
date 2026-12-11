@@ -223,8 +223,6 @@ export default function AuthModal({ variant = 'modal' }) {
         const patientId = data.patientId || data.id || data.userId
         const { token, email: patientEmail, name, onboardingStep } = data
 
-        console.log('Login success, patientId identified:', patientId, 'from data:', data)
-
         // Token is already stored in localStorage by loginPatient
         // Update store with patient data
         const profile = { name, email: patientEmail, patientId, onboardingStep }
