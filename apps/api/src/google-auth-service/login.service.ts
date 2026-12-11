@@ -20,8 +20,8 @@ export type LoginResult =
  */
 export const loginAnyRole = async (email: string, password: string, page: Role): Promise<LoginResult> => {
     const [patient, doctor] = await Promise.all([
-        prisma.patient.findUnique({ where: { email } }),
-        prisma.doctor.findUnique({ where: { email } }),
+        prisma.patient.findFirst({ where: { email, deletedAt: null } }),
+        prisma.doctor.findFirst({ where: { email, deletedAt: null } }),
     ]);
 
     const matches: Role[] = [];

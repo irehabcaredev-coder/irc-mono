@@ -7,6 +7,7 @@ import { presentDoctor } from '../doctor-service/doctorPrivacy';
 import bcrypt from 'bcrypt';
 import { AppError } from '../utils/AppError';
 import { accountExistsError, warnIfOtherRoleExists } from '../google-auth-service/signup.guard';
+import { releaseDeletedAccounts } from '../google-auth-service/account-release';
 import { BAD_REQUEST, NOT_FOUND, UNAUTHORIZED, CONFLICT, INTERNAL_SERVER_ERROR } from '../utils/httpStatusCodes';
 import * as emailService from '../email-service/email.service';
 import { PRIVACY_POLICY_VERSION } from '../config/retention';
@@ -17,6 +18,7 @@ export const createPatient = async (data: any) => {
     try {
         const { email, password } = data;
         const consent = { privacyConsentAt: new Date(), privacyConsentVersion: PRIVACY_POLICY_VERSION };
+        await releaseDeletedAccounts(email);
         const existingPatient = await prisma.patient.findUnique({ where: { email } });
         await warnIfOtherRoleExists(email, 'patient', existingPatient, data.confirmOtherRole);
 
