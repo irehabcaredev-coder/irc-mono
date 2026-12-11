@@ -45,7 +45,7 @@ export const initials = (name = '') =>
     .map((part) => part[0]?.toUpperCase() || '')
     .join('')
 
-export const experienceText = (years) => (years ? `${years} ${years === 1 ? 'year' : 'years'}’ experience` : '')
+export const experienceText = (years) => (years ? `${years === 1 ? '1 year’s' : `${years} years’`} experience` : '')
 
 /**
  * The qualification box is free text, and the sign-up form fills it as "Audiologist (2017)": the specialty and the

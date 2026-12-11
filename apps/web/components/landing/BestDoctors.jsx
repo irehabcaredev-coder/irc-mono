@@ -35,7 +35,7 @@ const location = (doctor) => {
   return [...new Set(parts)].join(', ') || 'Available online'
 }
 
-const experience = (years) => (years ? `${years} ${years === 1 ? 'year' : 'years'}’ experience` : null)
+const experience = (years) => (years ? `${years === 1 ? '1 year’s' : `${years} years’`} experience` : null)
 
 // A listing needs at least a real-looking name and a city to be worth showing on the front page
 const isPresentable = (doctor) => (doctor.name || '').trim().length >= 3 && (doctor.city || '').trim().length > 0
