@@ -9,10 +9,10 @@ import { fetchDoctorProfile, requestAppointment } from '@/lib/doctorApi'
 import { fetchPatientProfile } from '@/lib/patientApi'
 import { ApiError } from '@/lib/apiClient'
 import BusyLabel from '@/components/ui/BusyLabel'
+import { withTitle } from '@/lib/doctorDisplay'
 
 const NOTE_LIMIT = 300
 
-const withTitle = (name = '') => (/^(dr|prof)\.?\s/i.test(name.trim()) ? name.trim() : `Dr. ${name.trim()}`)
 
 /**
  * The one place a patient asks a doctor for an appointment. It states exactly what the doctor will see, because

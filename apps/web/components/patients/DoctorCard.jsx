@@ -5,7 +5,7 @@ import { BadgeCheck, Bookmark, BookmarkCheck, Clock, Globe, MapPin, MessageCircl
 import { usePatientStore } from '@/store/usePatientStore'
 import { whatsappUrl } from '@/lib/phone'
 import { describeAvailability } from '@/lib/availability'
-import { experienceText, languagesPreview, locationLine, qualificationText, specialtyLabel } from '@/lib/doctorDisplay'
+import { experienceText, tidyCase, languagesPreview, locationLine, qualificationText, specialtyLabel } from '@/lib/doctorDisplay'
 import Avatar from '@/components/Avatar'
 
 const iconButton =
@@ -71,6 +71,7 @@ export default function DoctorCard({ doctor }) {
   const qualification = qualificationText(doctor.qualification)
   const experience = experienceText(doctor.experienceYears)
   const location = locationLine(doctor)
+  const shownName = tidyCase(doctor.name)
   const availability = describeAvailability({ days: doctor.availableDays, timing: doctor.availableTiming, country: doctor.country, timeZone: doctor.timezone })
   const { shown: languages, extra } = languagesPreview(doctor.languages)
 
@@ -83,7 +84,7 @@ export default function DoctorCard({ doctor }) {
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
               <h3 className="flex flex-wrap items-center gap-x-2 text-[18px] font-semibold leading-[1.35] text-ink">
-                {doctor.name}
+                {shownName}
                 {doctor.verified && (
                   <span className="inline-flex items-center gap-1 rounded-sm bg-success-light px-2 py-0.5 text-[12px] font-semibold text-success-text">
                     <BadgeCheck className="h-3.5 w-3.5" aria-hidden="true" />

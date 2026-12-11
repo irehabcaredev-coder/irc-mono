@@ -12,7 +12,7 @@ import ChangeRequestDialog from '@/components/patients/ChangeRequestDialog'
 import { fetchUnread } from '@/lib/messageApi'
 import { fetchAllDoctors } from '@/lib/doctorApi'
 import { transformApiDoctorToCard } from '@/lib/dataTransformers'
-import { locationLine, specialtyLabel } from '@/lib/doctorDisplay'
+import { locationLine, specialtyLabel, withTitle } from '@/lib/doctorDisplay'
 import Avatar from '@/components/Avatar'
 import { whatsappUrl } from '@/lib/phone'
 import DoctorCard from '@/components/patients/DoctorCard'
@@ -35,7 +35,6 @@ const CONCERN_FROM_SIGNUP = {
   'adult / age-related': 'ADULT_SPEECH',
 }
 
-const withTitle = (name = '') => (/^(dr|prof)\.?\s/i.test(name.trim()) ? name.trim() : `Dr. ${name.trim()}`)
 
 const timeAgo = (iso) => {
   const days = Math.floor((Date.now() - new Date(iso).getTime()) / 86400000)

@@ -1,8 +1,8 @@
 'use client'
 
 import { CalendarDays, Clock, Video } from 'lucide-react'
+import { withTitle } from '@/lib/doctorDisplay'
 
-const withTitle = (name = '') => (/^(dr|prof)\.?\s/i.test(name.trim()) ? name.trim() : `Dr. ${name.trim()}`)
 
 const secondary =
   'inline-flex min-h-[44px] items-center justify-center gap-2 rounded-control border border-line-strong bg-surface px-4 text-[14px] font-semibold text-ink transition-colors hover:bg-subtle'

@@ -8,6 +8,31 @@ const SPECIALTY_LABELS = {
   speech_therapist: 'Speech therapist',
 }
 
+/**
+ * Names and places as people typed them can be all small ("meera nair") or all capitals ("VADODARA"). Words like that
+ * get a capital first letter. Mixed-case words ("McKenzie", "iRehabCare") and short capitals ("IB", "ENT") are kept.
+ */
+export const tidyCase = (text = '') =>
+  String(text || '')
+    .trim()
+    .replace(/\s+/g, ' ')
+    .replace(/[^\s-]+/g, (word) => {
+      const letters = word.replace(/[^A-Za-z]/g, '')
+      if (!letters) return word
+      const allLower = letters === letters.toLowerCase()
+      const allUpper = letters === letters.toUpperCase() && letters.length > 3
+      if (!allLower && !allUpper) return word
+      const lower = word.toLowerCase()
+      const at = lower.search(/[a-z]/)
+      return lower.slice(0, at) + lower[at].toUpperCase() + lower.slice(at + 1)
+    })
+
+/** "meera nair" -> "Dr. Meera Nair". A name that already starts with Dr. or Prof. keeps it. */
+export const withTitle = (name = '') => {
+  const tidy = tidyCase(name)
+  return /^(dr|prof)\.?\s/i.test(tidy) ? tidy : `Dr. ${tidy}`
+}
+
 export const specialtyLabel = (specialty = '') => SPECIALTY_LABELS[String(specialty).trim().toLowerCase()] || specialty
 
 // "Dr. Meera Nair" -> "MN". Titles are skipped so an avatar is always made of the person's own initials.
@@ -42,7 +67,7 @@ export const qualificationText = (qualification = '') => {
 /** "Plot no. 101", "Hyderabad" -> "Plot no. 101, Hyderabad". Empty parts and repeats are left out. */
 export const locationLine = (doctor) => {
   const firstLine = String(doctor.address || '').split(',')[0].trim()
-  const parts = [firstLine, doctor.locality, doctor.city].map((p) => String(p || '').trim()).filter(Boolean)
+  const parts = [firstLine, doctor.locality, doctor.city].map((p) => tidyCase(p)).filter(Boolean)
   const unique = parts.filter((p, i) => parts.findIndex((q) => q.toLowerCase() === p.toLowerCase()) === i)
   return unique.join(', ')
 }

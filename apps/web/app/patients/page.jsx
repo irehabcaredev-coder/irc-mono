@@ -16,7 +16,6 @@ import AppointmentCard from '@/components/patients/AppointmentCard'
 import ChangeRequestDialog from '@/components/patients/ChangeRequestDialog'
 import MessageThreadDialog from '@/components/MessageThreadDialog'
 
-const withTitle = (name = '') => (/^(dr|prof)\.?\s/i.test(name.trim()) ? name.trim() : `Dr. ${name.trim()}`)
 import CityPicker from '@/components/CityPicker'
 import DoctorCard from '@/components/patients/DoctorCard'
 import DashboardOverview from '@/components/patients/DashboardOverview'
@@ -32,6 +31,7 @@ import { useEffect, useState, useRef, useCallback } from 'react'
 const languages = ['English', 'Hindi', 'Bengali', 'Assamese', 'Tamil', 'Telugu', 'Marathi', 'Gujarati', 'Kannada', 'Malayalam', 'Punjabi', 'Urdu']
 
 import { Suspense } from 'react'
+import { withTitle } from '@/lib/doctorDisplay'
 
 // Doctors are loaded a page at a time as the patient scrolls, until every doctor has been shown
 const PAGE_SIZE = 12
