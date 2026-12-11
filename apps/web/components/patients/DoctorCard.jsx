@@ -9,7 +9,7 @@ import { experienceText, tidyCase, languagesPreview, locationLine, qualification
 import Avatar from '@/components/Avatar'
 
 const iconButton =
-  'flex h-11 w-11 shrink-0 items-center justify-center rounded-control border border-line-strong bg-surface transition-colors'
+  'inline-flex min-h-[44px] shrink-0 items-center gap-2 rounded-control border border-line-strong bg-surface px-3 text-[14px] font-semibold transition-colors'
 
 /**
  * One doctor in the list. It shows only what the doctor entered, and shows nothing for anything they left empty.
@@ -178,11 +178,13 @@ export default function DoctorCard({ doctor }) {
           {isRequested ? 'Request sent' : isAuthed ? 'Request appointment' : 'Log in to request appointment'}
         </button>
         <span className="ml-auto flex gap-2">
-          <button type="button" onClick={handleCall} className={`${iconButton} text-primary hover:border-primary hover:bg-primary-light`} aria-label={`Call ${doctor.name}`} title="Call">
+          <button type="button" onClick={handleCall} className={`${iconButton} text-primary hover:border-primary hover:bg-primary-light`} aria-label={`Call ${doctor.name}`}>
             <Phone className="h-5 w-5" aria-hidden="true" />
+            Call
           </button>
-          <button type="button" onClick={handleWhatsApp} className={`${iconButton} text-success hover:border-success hover:bg-success-light`} aria-label={`Message ${doctor.name} on WhatsApp`} title="WhatsApp">
+          <button type="button" onClick={handleWhatsApp} className={`${iconButton} text-success hover:border-success hover:bg-success-light`} aria-label={`Message ${doctor.name} on WhatsApp`}>
             <MessageCircle className="h-5 w-5" aria-hidden="true" />
+            WhatsApp
           </button>
         </span>
       </div>
