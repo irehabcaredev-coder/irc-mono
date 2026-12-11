@@ -158,7 +158,7 @@ export default function UploadFromPhonePage() {
           Choose a file
         </button>
       </div>
-      <p className="mt-3 text-[12px] text-muted">PDF, JPG, PNG or iPhone photos, up to 30 MB. Photos are made smaller before they are sent.</p>
+      <p className="mt-3 text-[13px] text-muted">PDF, JPG, PNG or iPhone photos, up to 30 MB. Photos are made smaller before they are sent.</p>
 
       {busy && (
         <p role="status" className="mt-4 text-[14px] text-body">

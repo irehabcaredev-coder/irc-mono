@@ -133,12 +133,12 @@ export default function ProfilePage() {
                 <div className="flex flex-wrap items-center gap-2">
                   <p className="text-[22px] font-bold leading-[1.25] text-ink">{profile.name || 'Your name'}</p>
                   {verified ? (
-                    <span className="inline-flex items-center gap-1 rounded-sm bg-success-light px-2 py-0.5 text-[12px] font-semibold text-success-text">
+                    <span className="inline-flex items-center gap-1 rounded-sm bg-success-light px-2 py-0.5 text-[13px] font-semibold text-success-text">
                       <BadgeCheck className="h-3.5 w-3.5" aria-hidden="true" />
                       Verified
                     </span>
                   ) : usa ? null : (
-                    <span className="rounded-sm bg-warning-light px-2 py-0.5 text-[12px] font-semibold text-warning-text">Verification pending</span>
+                    <span className="rounded-sm bg-warning-light px-2 py-0.5 text-[13px] font-semibold text-warning-text">Verification pending</span>
                   )}
                 </div>
                 <p className="mt-1 text-[15px] text-body">{[specialty, place].filter(Boolean).join(' · ')}</p>

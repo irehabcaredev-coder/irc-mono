@@ -163,20 +163,20 @@ export default function BankDetailsTab() {
             <>
               <dl className="grid gap-4 sm:grid-cols-2">
                 <div>
-                  <dt className="text-[12px] font-semibold uppercase tracking-wide text-muted">Name on the account</dt>
+                  <dt className="text-[13px] font-semibold uppercase tracking-wide text-muted">Name on the account</dt>
                   <dd className="mt-0.5 text-[15px] text-ink">{data.account.holderName}</dd>
                 </div>
                 <div>
-                  <dt className="text-[12px] font-semibold uppercase tracking-wide text-muted">Account number</dt>
+                  <dt className="text-[13px] font-semibold uppercase tracking-wide text-muted">Account number</dt>
                   <dd className="mt-0.5 text-[15px] text-ink tabular">•••• {data.account.accountLast4}</dd>
                 </div>
                 <div>
-                  <dt className="text-[12px] font-semibold uppercase tracking-wide text-muted">{cfg.bank.codeLabel}</dt>
+                  <dt className="text-[13px] font-semibold uppercase tracking-wide text-muted">{cfg.bank.codeLabel}</dt>
                   <dd className="mt-0.5 text-[15px] text-ink tabular">{data.account.bankCode}</dd>
                 </div>
                 {usa && data.account.accountType && (
                   <div>
-                    <dt className="text-[12px] font-semibold uppercase tracking-wide text-muted">Account type</dt>
+                    <dt className="text-[13px] font-semibold uppercase tracking-wide text-muted">Account type</dt>
                     <dd className="mt-0.5 text-[15px] text-ink">{data.account.accountType === 'CHECKING' ? 'Checking' : 'Savings'}</dd>
                   </div>
                 )}
@@ -302,7 +302,7 @@ export default function BankDetailsTab() {
               </button>
             )}
           </div>
-          <p className="text-[12px] leading-[1.5] text-muted">Your account number is stored encrypted, and only the last four digits are ever shown.</p>
+          <p className="text-[13px] leading-[1.5] text-muted">Your account number is stored encrypted, and only the last four digits are ever shown.</p>
         </form>
       )}
     </section>

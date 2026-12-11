@@ -86,7 +86,7 @@ export default function DoctorCard({ doctor }) {
               <h3 className="flex flex-wrap items-center gap-x-2 text-[18px] font-semibold leading-[1.35] text-ink">
                 {shownName}
                 {doctor.verified && (
-                  <span className="inline-flex items-center gap-1 rounded-sm bg-success-light px-2 py-0.5 text-[12px] font-semibold text-success-text">
+                  <span className="inline-flex items-center gap-1 rounded-sm bg-success-light px-2 py-0.5 text-[13px] font-semibold text-success-text">
                     <BadgeCheck className="h-3.5 w-3.5" aria-hidden="true" />
                     Verified
                   </span>

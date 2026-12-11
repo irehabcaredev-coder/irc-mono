@@ -85,7 +85,7 @@ export default function AgreementForm({ alreadyAccepted = false, onAccepted, onC
     <div className="space-y-5">
       <div>
         <h2 className="text-lg font-bold text-gray-900">{agreement.title}</h2>
-        <p className="text-xs text-gray-500">
+        <p className="text-[13px] text-gray-500">
           Version {agreement.version} ·{' '}
           <Link href="/provider-agreement" target="_blank" className="underline hover:text-gray-700">Open in a new page</Link>
         </p>

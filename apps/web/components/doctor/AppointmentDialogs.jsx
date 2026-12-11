@@ -69,7 +69,7 @@ export function SummaryDialog({ appointment, onClose, onSaved, onAttachPdf }) {
         {label}
       </label>
       <textarea id={id} value={value} onChange={(e) => set(e.target.value.slice(0, max))} rows={rows} className={`${field} resize-y`} />
-      <p className="mt-1 flex justify-between gap-3 text-[12px] text-muted">
+      <p className="mt-1 flex justify-between gap-3 text-[13px] text-muted">
         <span>{hint}</span>
         <span className="tabular">
           {value.length}/{max}
@@ -142,7 +142,7 @@ export function RescheduleDialog({ appointment, onClose, onDone }) {
             New date and time
           </label>
           <input id="resched-start" type="datetime-local" value={start} min={toLocalInput(new Date())} onChange={(e) => setStart(e.target.value)} className={`${field} min-h-[48px]`} />
-          <p className="mt-1 text-[12px] text-muted">The call stays {minutes} minutes long. The patient is emailed the new time.</p>
+          <p className="mt-1 text-[13px] text-muted">The call stays {minutes} minutes long. The patient is emailed the new time.</p>
         </div>
         {error && (
           <p role="alert" className="mt-3 text-[14px] text-error">
@@ -187,7 +187,7 @@ export function CancelDialog({ appointment, onClose, onDone }) {
           Note for the patient (optional)
         </label>
         <textarea id="cancel-reason" value={reason} onChange={(e) => setReason(e.target.value.slice(0, 300))} rows={3} className={`${field} resize-none`} />
-        <p className="mt-1 text-[12px] text-muted">The patient is emailed straight away. This cannot be undone.</p>
+        <p className="mt-1 text-[13px] text-muted">The patient is emailed straight away. This cannot be undone.</p>
       </div>
       {error && (
         <p role="alert" className="mt-3 text-[14px] text-error">

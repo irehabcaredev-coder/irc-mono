@@ -193,7 +193,7 @@ export default function CityPicker({
                   <MapPin className="h-4 w-4 shrink-0 text-muted" aria-hidden="true" />
                   <span className="text-ink">{c.name}</span>
                   <span className="text-body">{c.state}</span>
-                  <span className="ml-auto text-[12px] text-muted">{c.country}</span>
+                  <span className="ml-auto text-[13px] text-muted">{c.country}</span>
                 </button>
               ))}
               {!loading && results.length === 0 && trimmed && (

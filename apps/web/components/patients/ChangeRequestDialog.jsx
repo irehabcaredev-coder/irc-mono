@@ -100,7 +100,7 @@ export default function ChangeRequestDialog({ appointment, doctorName, onClose }
                 {type === 'RESCHEDULE' ? 'Days or times that suit you (optional)' : 'Reason (optional)'}
               </label>
               <textarea id="change-note" value={note} onChange={(e) => setNote(e.target.value.slice(0, NOTE_LIMIT))} rows={3} className="w-full resize-none rounded-control border border-line-input bg-surface px-3 py-2.5 text-[16px] text-ink hover:border-muted" />
-              <p className="mt-1 text-right text-[12px] text-muted tabular">
+              <p className="mt-1 text-right text-[13px] text-muted tabular">
                 {note.length}/{NOTE_LIMIT}
               </p>
             </div>

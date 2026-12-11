@@ -252,7 +252,7 @@ export default function DashboardOverview() {
                           {day}, {time}
                         </p>
                       </div>
-                      <span className="rounded-sm bg-subtle px-2 py-0.5 text-[12px] font-semibold text-body">Completed</span>
+                      <span className="rounded-sm bg-subtle px-2 py-0.5 text-[13px] font-semibold text-body">Completed</span>
                     </li>
                   )
                 })}

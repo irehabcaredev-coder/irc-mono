@@ -189,7 +189,7 @@ export default function ChatInterface({ useChat = useRehabAIChat, copy = PATIENT
                                 <MessageSquare className={`h-4 w-4 shrink-0 ${current ? 'text-primary' : 'text-muted'}`} aria-hidden="true" />
                                 <span className="min-w-0 flex-1">
                                     <span className={`block truncate text-[14px] ${current ? 'font-semibold text-primary' : 'font-medium text-ink'}`}>{chat.title || 'Untitled chat'}</span>
-                                    <span className="block text-[12px] text-muted">{formatChatDate(chat.updated_at || chat.created_at)}</span>
+                                    <span className="block text-[13px] text-muted">{formatChatDate(chat.updated_at || chat.created_at)}</span>
                                 </span>
                             </button>
                         </li>
@@ -227,7 +227,7 @@ export default function ChatInterface({ useChat = useRehabAIChat, copy = PATIENT
                         </span>
                         <div className="min-w-0">
                             <h2 className="truncate text-[16px] font-semibold leading-[1.3] text-ink">Ask AI</h2>
-                            <p className="flex items-center gap-1.5 text-[12px] text-muted">
+                            <p className="flex items-center gap-1.5 text-[13px] text-muted">
                                 <span className={`h-2 w-2 rounded-full ${sessionId ? 'bg-success' : 'bg-warning'}`} aria-hidden="true" />
                                 {sessionId ? 'Ready' : 'Connecting...'}
                             </p>
@@ -329,7 +329,7 @@ export default function ChatInterface({ useChat = useRehabAIChat, copy = PATIENT
                                                 msg.text
                                             )}
                                         </div>
-                                        <p className={`mt-1 text-[12px] text-muted tabular ${msg.sender === 'user' ? 'text-right' : 'text-left'}`}>{msg.time}</p>
+                                        <p className={`mt-1 text-[13px] text-muted tabular ${msg.sender === 'user' ? 'text-right' : 'text-left'}`}>{msg.time}</p>
                                     </div>
                                 </div>
                             ))}
@@ -409,7 +409,7 @@ export default function ChatInterface({ useChat = useRehabAIChat, copy = PATIENT
                             </button>
                         )}
                     </div>
-                    <p className="mx-auto mt-2 max-w-4xl text-[12px] leading-[1.5] text-muted">{copy.disclaimer}</p>
+                    <p className="mx-auto mt-2 max-w-4xl text-[13px] leading-[1.5] text-muted">{copy.disclaimer}</p>
                 </div>
             </div>
 
@@ -420,7 +420,7 @@ export default function ChatInterface({ useChat = useRehabAIChat, copy = PATIENT
             >
                 <div className="min-w-[20rem] border-b border-line p-4">{newChatButton}</div>
                 <div className="min-w-[20rem] flex-1 overflow-y-auto p-4">
-                    <h3 className="mb-2 text-[12px] font-semibold uppercase tracking-wide text-muted">Recent</h3>
+                    <h3 className="mb-2 text-[13px] font-semibold uppercase tracking-wide text-muted">Recent</h3>
                     {historyList}
                 </div>
             </aside>
@@ -436,7 +436,7 @@ export default function ChatInterface({ useChat = useRehabAIChat, copy = PATIENT
                     </div>
                     <div className="flex-1 overflow-y-auto p-4">
                         <div className="mb-4">{newChatButton}</div>
-                        <h3 className="mb-2 text-[12px] font-semibold uppercase tracking-wide text-muted">Recent</h3>
+                        <h3 className="mb-2 text-[13px] font-semibold uppercase tracking-wide text-muted">Recent</h3>
                         {historyList}
                     </div>
                 </div>

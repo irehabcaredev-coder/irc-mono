@@ -158,7 +158,7 @@ export default function RequestAppointmentDialog() {
                 placeholder="For example: what you need help with, or the days and times that suit you."
                 className="w-full resize-none rounded-control border border-line-input bg-surface px-3 py-2.5 text-[16px] text-ink hover:border-muted"
               />
-              <p className="mt-1 text-right text-[12px] text-muted tabular">
+              <p className="mt-1 text-right text-[13px] text-muted tabular">
                 {note.length}/{NOTE_LIMIT}
               </p>
             </div>

@@ -384,7 +384,7 @@ function PatientsContent() {
             <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
             Filters
             {extraFilterCount > 0 && (
-              <span className="flex h-5 min-w-[20px] items-center justify-center rounded-full bg-primary px-1.5 text-[12px] font-semibold text-white tabular">
+              <span className="flex h-5 min-w-[20px] items-center justify-center rounded-full bg-primary px-1.5 text-[13px] font-semibold text-white tabular">
                 {extraFilterCount}
               </span>
             )}

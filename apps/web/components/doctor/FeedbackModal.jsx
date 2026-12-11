@@ -151,7 +151,7 @@ export default function FeedbackModal({ isOpen, onClose }) {
               maxLength={1500}
               className="w-full resize-y rounded-control border border-line-input bg-surface px-3 py-2.5 text-[16px] text-ink hover:border-muted disabled:bg-subtle"
             />
-            <p className="mt-1 flex justify-between text-[12px] text-muted">
+            <p className="mt-1 flex justify-between text-[13px] text-muted">
               <span>At least 10 characters</span>
               <span className="tabular">{feedback.length}/1500</span>
             </p>

@@ -188,7 +188,7 @@ export default function Sidebar() {
                     }}
                     aria-current={active ? 'page' : undefined}
                     aria-label={tab.label}
-                    className={`flex min-h-[56px] w-full flex-col items-center justify-center gap-0.5 rounded-card text-[11px] font-semibold transition-colors ${
+                    className={`flex min-h-[56px] w-full flex-col items-center justify-center gap-0.5 rounded-card text-[13px] font-semibold transition-colors ${
                       active ? 'bg-primary-light text-primary' : 'text-body'
                     }`}
                   >
@@ -204,7 +204,7 @@ export default function Sidebar() {
                 onClick={() => setIsCircleUserOpen((open) => !open)}
                 aria-expanded={isCircleUserOpen}
                 aria-label="Profile"
-                className={`flex min-h-[56px] w-full flex-col items-center justify-center gap-0.5 rounded-card text-[11px] font-semibold transition-colors ${
+                className={`flex min-h-[56px] w-full flex-col items-center justify-center gap-0.5 rounded-card text-[13px] font-semibold transition-colors ${
                   isCircleUserOpen || pathname === '/patients/settings' ? 'bg-primary-light text-primary' : 'text-body'
                 }`}
               >

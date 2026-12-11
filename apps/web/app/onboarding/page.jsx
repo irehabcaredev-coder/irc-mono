@@ -565,7 +565,7 @@ function OnboardingContent() {
                     </span>
                   </label>
                 ))}
-                <p className="text-xs text-gray-500">You cannot change this after registering. Contact support if you picked the wrong one.</p>
+                <p className="text-[13px] text-gray-500">You cannot change this after registering. Contact support if you picked the wrong one.</p>
               </fieldset>
             )}
 
@@ -612,7 +612,7 @@ function OnboardingContent() {
                           {rciLoading ? <BusyLabel>Verifying...</BusyLabel> : 'Verify'}
                         </button>
                       </div>
-                      <p className="mt-1 text-xs text-gray-500">
+                      <p className="mt-1 text-[13px] text-gray-500">
                         Your registration must be active with the Rehabilitation Council of India. Each RCI number can be linked to one account only.
                       </p>
                     </>
@@ -899,7 +899,7 @@ function OnboardingContent() {
                       <label htmlFor="ob-certfile" className={`inline-flex min-h-[44px] cursor-pointer items-center rounded-lg border border-gray-300 px-4 text-sm font-medium text-gray-700 hover:bg-gray-50 ${certUploading ? 'opacity-60' : ''}`}>
                         {certUploading ? <BusyLabel>Uploading...</BusyLabel> : certUpload && certUpload !== 'REJECTED' ? 'Replace the file' : 'Choose a PDF, JPG or PNG'}
                       </label>
-                      <p className="mt-1 text-xs text-gray-500">Up to 5 MB. Only our review team can see it.</p>
+                      <p className="mt-1 text-[13px] text-gray-500">Up to 5 MB. Only our review team can see it.</p>
                       {certUpload === 'PENDING' && <p className="mt-2 text-sm text-green-700" role="status">Certificate uploaded. It will be reviewed.</p>}
                       {certUpload === 'APPROVED' && <p className="mt-2 text-sm text-green-700" role="status">Certificate verified.</p>}
                       {certUpload === 'REJECTED' && <p className="mt-2 text-sm text-accent-red">The last upload could not be verified. Upload a clearer copy.</p>}
@@ -1094,7 +1094,7 @@ function OnboardingContent() {
                         placeholder="Select a time zone"
                         options={cfg.timezones.map((z) => ({ value: z.value, label: z.label }))}
                       />
-                      <p className="mt-1 text-xs text-gray-500">Patients see your hours in this time zone, and in their own time too.</p>
+                      <p className="mt-1 text-[13px] text-gray-500">Patients see your hours in this time zone, and in their own time too.</p>
                       {errors.timezone && <p className="mt-1 text-sm text-accent-red">{errors.timezone}</p>}
                     </>
                   ) : (
@@ -1120,7 +1120,7 @@ function OnboardingContent() {
                     placeholder={country === 'USA' ? '90' : '500'}
                   />
                   {errors.consultationFee && <p className="mt-1 text-sm text-accent-red">{errors.consultationFee}</p>}
-                  <p className="mt-1 text-xs text-gray-500">You can add your bank details later from your profile. They are only needed before you receive a payout.</p>
+                  <p className="mt-1 text-[13px] text-gray-500">You can add your bank details later from your profile. They are only needed before you receive a payout.</p>
                 </div>
               </div>
             )}

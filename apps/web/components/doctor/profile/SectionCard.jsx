@@ -100,7 +100,7 @@ export function Fact({ label, children }) {
   const empty = children === null || children === undefined || children === ''
   return (
     <div>
-      <dt className="text-[12px] font-semibold uppercase tracking-wide text-muted">{label}</dt>
+      <dt className="text-[13px] font-semibold uppercase tracking-wide text-muted">{label}</dt>
       <dd className={`mt-0.5 text-[15px] ${empty ? 'text-muted' : 'text-ink'}`}>{empty ? 'Not set' : children}</dd>
     </div>
   )

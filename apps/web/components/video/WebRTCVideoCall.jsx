@@ -819,7 +819,7 @@ export default function WebRTCVideoCall({
   const remoteLabel = remotePeer?.name || otherName;
   const controlBtn = (on) =>
     `flex h-12 w-12 items-center justify-center rounded-full transition-colors active:scale-95 ${on ? 'bg-white/15 text-white hover:bg-white/25' : 'bg-white/15 text-white hover:bg-white/25'}`;
-  const labelCls = 'text-[11px] font-medium text-white/80';
+  const labelCls = 'text-[13px] font-medium text-white/80';
 
   return (
     <div className="flex h-dvh flex-col bg-ink text-white select-none">
@@ -915,10 +915,10 @@ export default function WebRTCVideoCall({
             {!showLocalVideo && (
               <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#1B2740] text-center">
                 <span className="flex h-12 w-12 items-center justify-center rounded-full bg-white/15 font-heading text-[20px] font-bold">{(name || 'Y').replace(/^dr\.?\s+/i, '').charAt(0).toUpperCase()}</span>
-                <span className="mt-1 text-[11px] text-white/70">Camera off</span>
+                <span className="mt-1 text-[13px] text-white/70">Camera off</span>
               </div>
             )}
-            <span className="absolute bottom-1.5 left-1.5 flex items-center gap-1 rounded-sm bg-black/50 px-1.5 py-0.5 text-[11px] font-medium">
+            <span className="absolute bottom-1.5 left-1.5 flex items-center gap-1 rounded-sm bg-black/50 px-1.5 py-0.5 text-[13px] font-medium">
               You{isScreenSharing ? ' · sharing' : ''}
               {isMicMuted && <MicOff className="h-3 w-3 text-warning" aria-label="Muted" />}
             </span>
@@ -932,7 +932,7 @@ export default function WebRTCVideoCall({
                   <FileText className="h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-[14px] font-semibold">{t.file.name}</p>
-                    <p className="text-[12px] text-muted">{isDoctor ? 'Shared by the patient' : 'Shared by your doctor'}</p>
+                    <p className="text-[13px] text-muted">{isDoctor ? 'Shared by the patient' : 'Shared by your doctor'}</p>
                   </div>
                   <button type="button" onClick={() => viewFile(t.file)} className="min-h-[44px] rounded-control px-3 text-[14px] font-semibold text-primary hover:bg-primary-light">
                     View

@@ -57,30 +57,30 @@ function PatientRow({ p }) {
           <span className="block truncate text-[13px] text-muted">{[bits, (p.issues || []).join(', ')].filter(Boolean).join(' · ') || ' '}</span>
           <span className="mt-1.5 flex flex-wrap items-center gap-1.5">
             {p.waiting && (
-              <span className="inline-flex items-center gap-1 rounded-sm bg-primary-light px-2 py-0.5 text-[12px] font-semibold text-primary">
+              <span className="inline-flex items-center gap-1 rounded-sm bg-primary-light px-2 py-0.5 text-[13px] font-semibold text-primary">
                 <UserPlus className="h-3 w-3" aria-hidden="true" />
                 Request · {timeAgo(p.requestedAt)}
               </span>
             )}
             {p.unreadNotes > 0 && (
-              <span className="inline-flex items-center gap-1 rounded-sm bg-warning-light px-2 py-0.5 text-[12px] font-semibold text-warning-text">
+              <span className="inline-flex items-center gap-1 rounded-sm bg-warning-light px-2 py-0.5 text-[13px] font-semibold text-warning-text">
                 <MessageSquare className="h-3 w-3" aria-hidden="true" />
                 {p.unreadNotes} new {p.unreadNotes === 1 ? 'note' : 'notes'}
               </span>
             )}
             {p.nextAppointment && (
-              <span className="inline-flex items-center gap-1 rounded-sm bg-success-light px-2 py-0.5 text-[12px] font-semibold text-success-text tabular">
+              <span className="inline-flex items-center gap-1 rounded-sm bg-success-light px-2 py-0.5 text-[13px] font-semibold text-success-text tabular">
                 <CalendarClock className="h-3 w-3" aria-hidden="true" />
                 {dayTime(p.nextAppointment)}
               </span>
             )}
             {p.needsSummary > 0 && (
-              <span className="inline-flex items-center gap-1 rounded-sm bg-warning-light px-2 py-0.5 text-[12px] font-semibold text-warning-text">
+              <span className="inline-flex items-center gap-1 rounded-sm bg-warning-light px-2 py-0.5 text-[13px] font-semibold text-warning-text">
                 <ClipboardList className="h-3 w-3" aria-hidden="true" />
                 {p.needsSummary} to write up
               </span>
             )}
-            {!p.waiting && !p.nextAppointment && p.lastVisit && <span className="text-[12px] text-muted tabular">Last visit {dateText(p.lastVisit)}</span>}
+            {!p.waiting && !p.nextAppointment && p.lastVisit && <span className="text-[13px] text-muted tabular">Last visit {dateText(p.lastVisit)}</span>}
           </span>
         </span>
         <ChevronRight className="h-5 w-5 shrink-0 text-muted" aria-hidden="true" />
@@ -146,7 +146,7 @@ export default function PatientsPage() {
                 }`}
               >
                 {t.label}
-                <span className={`rounded-full px-2 text-[12px] tabular ${tab === t.id ? 'bg-primary text-white' : 'bg-subtle text-body'}`}>{counts[t.id] ?? 0}</span>
+                <span className={`rounded-full px-2 text-[13px] tabular ${tab === t.id ? 'bg-primary text-white' : 'bg-subtle text-body'}`}>{counts[t.id] ?? 0}</span>
                 {t.id === 'notes' && unreadTotal > 0 && <span className="h-2 w-2 rounded-full bg-warning" aria-label={`${unreadTotal} unread`} />}
               </button>
             ))}

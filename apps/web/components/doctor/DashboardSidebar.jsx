@@ -63,7 +63,7 @@ export default function DashboardSidebar() {
             <LifeBuoy className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
             <span>
               Help
-              <span className="block text-[12px] font-normal text-body">{HELP_EMAIL}</span>
+              <span className="block text-[13px] font-normal text-body">{HELP_EMAIL}</span>
             </span>
           </a>
           <button type="button" onClick={handleLogout} className={`${rowCls(false)} hover:!bg-error-light hover:!text-error`}>
@@ -100,7 +100,7 @@ export default function DashboardSidebar() {
                   href={item.href}
                   aria-current={active ? 'page' : undefined}
                   aria-label={item.label}
-                  className={`flex min-h-[56px] w-full flex-col items-center justify-center gap-0.5 rounded-card text-[11px] font-semibold transition-colors ${active ? 'bg-primary-light text-primary' : 'text-body'}`}
+                  className={`flex min-h-[56px] w-full flex-col items-center justify-center gap-0.5 rounded-card text-[13px] font-semibold transition-colors ${active ? 'bg-primary-light text-primary' : 'text-body'}`}
                 >
                   <Icon className="h-6 w-6" aria-hidden="true" />
                   {item.short}
