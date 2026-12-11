@@ -55,13 +55,15 @@ export default function SettingsPage() {
       return
     }
 
+    // The browser's copy of the profile is often partial (no phone, age or city), so it only fills boxes that are
+    // still empty. It must never blank what the server's full profile below has already filled in.
     if (patientProfile) {
-      setName(patientProfile.name || '')
-      setAge(patientProfile.age?.toString() || '')
-      setGender(patientProfile.gender || '')
-      setPhone(patientProfile.phone || '')
-      setCity(patientProfile.city || '')
-      setProfileImageUrl(patientProfile.profileImageUrl || null)
+      setName((v) => v || patientProfile.name || '')
+      setAge((v) => v || patientProfile.age?.toString() || '')
+      setGender((v) => v || patientProfile.gender || '')
+      setPhone((v) => v || patientProfile.phone || '')
+      setCity((v) => v || patientProfile.city || '')
+      setProfileImageUrl((v) => v || patientProfile.profileImageUrl || null)
     }
   }, [hydrated, isAuthed, patientProfile, router])
 
@@ -250,7 +252,7 @@ export default function SettingsPage() {
               <label htmlFor="p-phone" className={labelCls}>
                 Phone number
               </label>
-              <PhoneInput value={phone} onChange={handlePhoneChange} placeholder="Phone number" inputClassName={inputCls} />
+              <PhoneInput id="p-phone" value={phone} onChange={handlePhoneChange} placeholder="Phone number" inputClassName={inputCls} defaultIso={country === 'USA' ? 'US' : 'IN'} />
               {phoneError && <p className={errorCls}>{phoneError}</p>}
             </div>
 
