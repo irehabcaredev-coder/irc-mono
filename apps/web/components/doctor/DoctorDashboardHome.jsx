@@ -262,6 +262,14 @@ export default function DoctorDashboardHome() {
               </div>
               <span className="text-[14px] font-semibold text-ink tabular">{checklist.percent}%</span>
             </div>
+            {!checklist.verified && !checklist.usa && (
+              <p className="mt-2 text-[14px] leading-[1.5] text-body">
+                To get verified, add your RCI registration number.{' '}
+                <Link href="/dashboard/profile#verify" className="font-semibold text-primary hover:text-primary-hover">
+                  Show me how
+                </Link>
+              </p>
+            )}
             {checklist.missing.length > 0 ? <p className="mt-2 text-[14px] leading-[1.5] text-body">Still to add: {checklist.missing.join(', ')}.</p> : <p className="mt-2 text-[14px] text-body">Your profile is complete.</p>}
             <Link href="/dashboard/profile" className="mt-3 inline-flex min-h-[44px] items-center text-[14px] font-semibold text-primary hover:text-primary-hover">
               {checklist.missing.length > 0 ? 'Complete your profile' : 'View your profile'}

@@ -22,7 +22,7 @@ function timeLeft(deadline) {
   return hours >= 1 ? `${hours}h ${Math.floor((ms % 36e5) / 6e4)}m` : `${Math.max(1, Math.floor(ms / 6e4))} min`
 }
 
-function RciForm({ onVerified }) {
+export function RciForm({ onVerified }) {
   const [value, setValue] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')

@@ -22,6 +22,7 @@ import AvatarUpload from '@/components/AvatarUpload'
 import SelectMenu from '@/components/ui/SelectMenu'
 import PhoneInput from '@/components/PhoneInput'
 import CityPicker from '@/components/CityPicker'
+import GetVerifiedCard from '@/components/doctor/GetVerifiedCard'
 
 const timingParts = (t) => {
   const [from = '', to = ''] = String(t || '').split('-')
@@ -139,6 +140,14 @@ export default function ProfilePage() {
                   )}
                 </div>
                 <p className="mt-1 text-[15px] text-body">{[specialty, place].filter(Boolean).join(' · ')}</p>
+                {!verified && !usa && (
+                  <p className="mt-2 text-[14px] text-body">
+                    Not verified yet.{' '}
+                    <a href="#verify" className="font-semibold text-primary hover:text-primary-hover">
+                      How to get verified
+                    </a>
+                  </p>
+                )}
                 <Link href={`/doctor/${doctorAuth.doctorId}`} target="_blank" rel="noopener noreferrer" className="mt-3 inline-flex min-h-[44px] items-center gap-2 text-[14px] font-semibold text-primary hover:text-primary-hover">
                   See how patients see your profile
                   <ExternalLink className="h-4 w-4" aria-hidden="true" />
@@ -165,6 +174,7 @@ export default function ProfilePage() {
                 <BankDetailsTab />
               ) : (
                 <>
+              {!verified && !usa && <GetVerifiedCard onVerified={refresh} />}
 
               <SectionCard
                 id="personal"
