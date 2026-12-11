@@ -2,6 +2,7 @@
 import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
 import { OnboardingStep, PatientOnboardingStep } from '@prisma/client';
+import { releaseDeletedAccounts } from './account-release';
 import prisma from '../config/prisma';
 import { AppError } from '../utils/AppError';
 import { BAD_REQUEST, INTERNAL_SERVER_ERROR } from '../utils/httpStatusCodes';
@@ -222,6 +223,8 @@ const hasAccount = async (role: 'doctor' | 'patient', googleId: string, email: s
  */
 export const handleGoogleAuth = async (googleId: string, email: string, name: string, userType: 'doctor' | 'patient', opts: { consent?: boolean } = {}) => {
     email = email.trim().toLowerCase();
+    // A deleted account must not be reused or block a new sign-up with the same email or Google account
+    await releaseDeletedAccounts(email, googleId);
     const other = userType === 'doctor' ? 'patient' : 'doctor';
     if (!(await hasAccount(userType, googleId, email)) && (await hasAccount(other, googleId, email))) {
         const result = await googleAuthForRole(googleId, email, name, other, opts);
