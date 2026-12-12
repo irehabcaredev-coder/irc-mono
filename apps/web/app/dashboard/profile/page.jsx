@@ -24,7 +24,7 @@ import PhoneInput from '@/components/PhoneInput'
 import CityPicker from '@/components/CityPicker'
 import GetVerifiedCard from '@/components/doctor/GetVerifiedCard'
 import TimeSelect, { hoursSummary } from '@/components/ui/TimeSelect'
-import { experienceError } from '@/lib/experience'
+import { experienceError } from '@/lib/experience.mjs'
 
 const timingParts = (t) => {
   const [from = '', to = ''] = String(t || '').split('-')
