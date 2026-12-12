@@ -34,7 +34,7 @@ import { isValidE164, PHONE_ERROR } from '@/lib/phone'
 import BusyLabel from '@/components/ui/BusyLabel'
 import HelpLink from '@/components/HelpLink'
 import TimeSelect, { hoursSummary } from '@/components/ui/TimeSelect'
-import { experienceError } from '@/lib/experience'
+import { experienceError } from '@/lib/experience.mjs'
 
 const genders = ['Male', 'Female', 'Other', 'Prefer not to say']
 const specialties = ['Audiologist', 'Speech Therapist', 'Both']

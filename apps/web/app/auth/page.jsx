@@ -10,7 +10,7 @@ import Link from 'next/link'
 import BrandWordmark from '@/components/BrandWordmark'
 import { BRAND_NAME } from '@/lib/brand'
 import PasswordInput from '@/components/ui/PasswordInput'
-import { savePendingSignup, readPendingSignup, clearPendingSignup } from '@/lib/pendingSignup'
+import { savePendingSignup, readPendingSignup, clearPendingSignup } from '@/lib/pendingSignup.mjs'
 import BusyLabel from '@/components/ui/BusyLabel'
 import HelpLink from '@/components/HelpLink'
 

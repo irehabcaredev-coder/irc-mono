@@ -15,7 +15,7 @@ import CityPicker from '@/components/CityPicker'
 import PhoneInput from '@/components/PhoneInput'
 import { isValidE164, whatsappUrl, PHONE_ERROR } from '@/lib/phone'
 import PasswordInput from '@/components/ui/PasswordInput'
-import { savePendingSignup, readPendingSignup, clearPendingSignup } from '@/lib/pendingSignup'
+import { savePendingSignup, readPendingSignup, clearPendingSignup } from '@/lib/pendingSignup.mjs'
 import BusyLabel from '@/components/ui/BusyLabel'
 
 const GENDER_OPTIONS = ['Male', 'Female', 'Other', 'Prefer not to say'].map((g) => ({ value: g, label: g }))
@@ -80,6 +80,12 @@ export default function AuthModal({ variant = 'modal' }) {
   useEffect(() => {
     const pending = readPendingSignup('patient')
     if (!pending || (variant !== 'page' && !usePatientStore.getState().authModalOpen)) return
+    // The details step needs the login that the email code created. If it is gone (cleared, or another tab signed out),
+    // starting over is better than a form that cannot be saved.
+    if (pending.step === 'details' && !localStorage.getItem('patient_token')) {
+      clearPendingSignup()
+      return
+    }
     setAuthMode('register')
     setEmail(pending.email)
     if (pending.step === 'code') {
