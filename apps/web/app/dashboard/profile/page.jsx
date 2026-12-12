@@ -22,6 +22,9 @@ import AvatarUpload from '@/components/AvatarUpload'
 import SelectMenu from '@/components/ui/SelectMenu'
 import PhoneInput from '@/components/PhoneInput'
 import CityPicker from '@/components/CityPicker'
+import GetVerifiedCard from '@/components/doctor/GetVerifiedCard'
+import TimeSelect, { hoursSummary } from '@/components/ui/TimeSelect'
+import { experienceError } from '@/lib/experience'
 
 const timingParts = (t) => {
   const [from = '', to = ''] = String(t || '').split('-')
@@ -130,15 +133,23 @@ export default function ProfilePage() {
                 <div className="flex flex-wrap items-center gap-2">
                   <p className="text-[22px] font-bold leading-[1.25] text-ink">{profile.name || 'Your name'}</p>
                   {verified ? (
-                    <span className="inline-flex items-center gap-1 rounded-sm bg-success-light px-2 py-0.5 text-[12px] font-semibold text-success-text">
+                    <span className="inline-flex items-center gap-1 rounded-sm bg-success-light px-2 py-0.5 text-[13px] font-semibold text-success-text">
                       <BadgeCheck className="h-3.5 w-3.5" aria-hidden="true" />
                       Verified
                     </span>
                   ) : usa ? null : (
-                    <span className="rounded-sm bg-warning-light px-2 py-0.5 text-[12px] font-semibold text-warning-text">Verification pending</span>
+                    <span className="rounded-sm bg-warning-light px-2 py-0.5 text-[13px] font-semibold text-warning-text">Verification pending</span>
                   )}
                 </div>
                 <p className="mt-1 text-[15px] text-body">{[specialty, place].filter(Boolean).join(' · ')}</p>
+                {!verified && !usa && (
+                  <p className="mt-2 text-[14px] text-body">
+                    Not verified yet.{' '}
+                    <a href="#verify" className="font-semibold text-primary hover:text-primary-hover">
+                      How to get verified
+                    </a>
+                  </p>
+                )}
                 <Link href={`/doctor/${doctorAuth.doctorId}`} target="_blank" rel="noopener noreferrer" className="mt-3 inline-flex min-h-[44px] items-center gap-2 text-[14px] font-semibold text-primary hover:text-primary-hover">
                   See how patients see your profile
                   <ExternalLink className="h-4 w-4" aria-hidden="true" />
@@ -165,6 +176,7 @@ export default function ProfilePage() {
                 <BankDetailsTab />
               ) : (
                 <>
+              {!verified && !usa && <GetVerifiedCard onVerified={refresh} />}
 
               <SectionCard
                 id="personal"
@@ -337,6 +349,8 @@ export default function ProfilePage() {
                   if (!d.specialty) fail('Choose a specialty')
                   if (!(years >= 0 && years <= 50)) fail('Years of experience must be between 0 and 50')
                   if (d.qualification.trim().length < 2) fail('Enter your qualification')
+                  const tooMuch = experienceError(years, d.qualification)
+                  if (tooMuch) fail(tooMuch)
                   const extra = {}
                   if (usa) {
                     const no = d.certNumber.trim()
@@ -403,17 +417,18 @@ export default function ProfilePage() {
                     <div className="grid gap-5 sm:grid-cols-2">
                       <div>
                         <label htmlFor="pf-from" className={labelCls}>
-                          From
+                          Opening time
                         </label>
-                        <input id="pf-from" type="time" value={d.from} onChange={(e) => set({ from: e.target.value })} className={fieldCls} />
+                        <TimeSelect id="pf-from" value={d.from} onChange={(v) => set({ from: v })} className={fieldCls} />
                       </div>
                       <div>
                         <label htmlFor="pf-to" className={labelCls}>
-                          To
+                          Closing time
                         </label>
-                        <input id="pf-to" type="time" value={d.to} onChange={(e) => set({ to: e.target.value })} className={fieldCls} />
+                        <TimeSelect id="pf-to" value={d.to} onChange={(v) => set({ to: v })} className={fieldCls} />
                       </div>
                     </div>
+                    {hoursSummary(d.from, d.to) && <p className="-mt-2 text-[14px] text-body">{hoursSummary(d.from, d.to)} Patients see these hours.</p>}
                     <div>
                       <label htmlFor="pf-tz" className={labelCls}>
                         Time zone of your hours

@@ -131,7 +131,7 @@ const SessionNotesPanel = forwardRef(function SessionNotesPanel({ appointmentId,
                     <button type="button" onClick={() => openFile(f)} className="block max-w-full truncate text-left text-[14px] font-semibold text-primary hover:text-primary-hover">
                       {f.name}
                     </button>
-                    <p className="text-[12px] text-muted tabular">
+                    <p className="text-[13px] text-muted tabular">
                       {f.fromMe ? 'You' : patientName || 'Patient'} · {sizeText(f.sizeBytes)} · {when(f.createdAt)}
                     </p>
                   </div>
@@ -142,7 +142,7 @@ const SessionNotesPanel = forwardRef(function SessionNotesPanel({ appointmentId,
         </div>
       </div>
 
-      <p className="border-t border-line px-5 py-3 text-[12px] leading-[1.5] text-muted">After the call you can finish or change these under Appointments. The patient sees them only once you save the write-up.</p>
+      <p className="border-t border-line px-5 py-3 text-[13px] leading-[1.5] text-muted">After the call you can finish or change these under Appointments. The patient sees them only once you save the write-up.</p>
     </div>
   )
 })

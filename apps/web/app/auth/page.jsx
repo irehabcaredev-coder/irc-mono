@@ -9,6 +9,10 @@ import { ApiError } from '@/lib/apiClient'
 import Link from 'next/link'
 import BrandWordmark from '@/components/BrandWordmark'
 import { BRAND_NAME } from '@/lib/brand'
+import PasswordInput from '@/components/ui/PasswordInput'
+import { savePendingSignup, readPendingSignup, clearPendingSignup } from '@/lib/pendingSignup'
+import BusyLabel from '@/components/ui/BusyLabel'
+import HelpLink from '@/components/HelpLink'
 
 export default function AuthPage() {
   const router = useRouter()
@@ -23,6 +27,14 @@ export default function AuthPage() {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search)
     if (params.get('mode') === 'register') setMode('register')
+    // Back from the email app (or the phone reloaded the tab): reopen the code screen for the account just created
+    const pending = readPendingSignup('doctor')
+    if (pending) {
+      setMode('register')
+      setEmail(pending.email)
+      setOtpSent(true)
+      return
+    }
     if (params.get('auth_error') === 'consent_required') {
       setMode('register')
       setConsentError('Please accept the Privacy Policy to create your account, then continue with Google again.')
@@ -143,6 +155,7 @@ export default function AuthPage() {
       const result = await createDoctorAccount(email, password, consent, confirmOtherRole === true)
       if (result.success && result.data) {
         setDoctorId(result.data.doctorId)
+        savePendingSignup('doctor', email, 'code')
         setSuccess('Account created! Check your email for the verification code.')
         setOtpSent(true)
       }
@@ -183,6 +196,7 @@ export default function AuthPage() {
         // Store auth in Zustand — force EMAIL_VERIFIED for registration flow
         // so onboarding always starts at step 1 (Personal Information)
         setAuth(email, 'email', verifiedDoctorId, token, 'EMAIL_VERIFIED')
+        clearPendingSignup()
 
         // Also store token in localStorage (apiClient handles this, but ensure it's set)
         if (typeof window !== 'undefined' && token) {
@@ -225,6 +239,7 @@ export default function AuthPage() {
   }
 
   const switchMode = (next) => {
+    clearPendingSignup()
     setMode(next)
     setOtpSent(false)
     setOtp('')
@@ -302,9 +317,8 @@ export default function AuthPage() {
                   <label htmlFor="password" className="mb-1.5 block text-[13px] font-medium text-ink">
                     Password
                   </label>
-                  <input
+                  <PasswordInput
                     id="password"
-                    type="password"
                     autoComplete={isLogin ? 'current-password' : 'new-password'}
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
@@ -352,7 +366,7 @@ export default function AuthPage() {
                 )}
 
                 <button type="submit" disabled={loading} className={primaryBtn}>
-                  {loading ? (isLogin ? 'Logging in...' : 'Creating account...') : isLogin ? 'Log in' : 'Create account'}
+                  {loading ? (isLogin ? <BusyLabel>Logging in...</BusyLabel> : <BusyLabel>Creating account...</BusyLabel>) : isLogin ? 'Log in' : 'Create account'}
                 </button>
                 {!isLogin && <p className="-mt-2 text-center text-[13px] text-muted">We'll email you a one-time code to confirm your address.</p>}
               </form>
@@ -425,12 +439,13 @@ export default function AuthPage() {
               </div>
 
               <button type="submit" disabled={loading} className={primaryBtn}>
-                {loading ? 'Verifying...' : 'Verify and continue'}
+                {loading ? <BusyLabel>Verifying...</BusyLabel> : 'Verify and continue'}
               </button>
 
               <button
                 type="button"
                 onClick={() => {
+                  clearPendingSignup()
                   setOtpSent(false)
                   setOtp('')
                   setDoctorId(null)
@@ -444,6 +459,7 @@ export default function AuthPage() {
             </form>
           )}
         </div>
+        <HelpLink className="mt-6" />
       </main>
     </div>
   )

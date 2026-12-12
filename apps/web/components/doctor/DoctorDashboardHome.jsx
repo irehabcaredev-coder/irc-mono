@@ -121,7 +121,7 @@ export default function DoctorDashboardHome() {
                     </button>
                   )}
                 </div>
-                {!joinSoon && <p className="mt-2 text-[12px] text-muted">You can join 10 minutes before it starts.</p>}
+                {!joinSoon && <p className="mt-2 text-[13px] text-muted">You can join 10 minutes before it starts.</p>}
                 {later.length > 0 && (
                   <ul className="mt-3 divide-y divide-line border-t border-line">
                     {later.map((a) => (
@@ -248,12 +248,12 @@ export default function DoctorDashboardHome() {
                 Your profile
               </h2>
               {checklist.verified ? (
-                <span className="inline-flex items-center gap-1 rounded-sm bg-success-light px-2 py-0.5 text-[12px] font-semibold text-success-text">
+                <span className="inline-flex items-center gap-1 rounded-sm bg-success-light px-2 py-0.5 text-[13px] font-semibold text-success-text">
                   <BadgeCheck className="h-3.5 w-3.5" aria-hidden="true" />
                   Verified
                 </span>
               ) : checklist.usa ? null : (
-                <span className="rounded-sm bg-warning-light px-2 py-0.5 text-[12px] font-semibold text-warning-text">Verification pending</span>
+                <span className="rounded-sm bg-warning-light px-2 py-0.5 text-[13px] font-semibold text-warning-text">Verification pending</span>
               )}
             </div>
             <div className="mt-3 flex items-center gap-3">
@@ -262,6 +262,14 @@ export default function DoctorDashboardHome() {
               </div>
               <span className="text-[14px] font-semibold text-ink tabular">{checklist.percent}%</span>
             </div>
+            {!checklist.verified && !checklist.usa && (
+              <p className="mt-2 text-[14px] leading-[1.5] text-body">
+                To get verified, add your RCI registration number.{' '}
+                <Link href="/dashboard/profile#verify" className="font-semibold text-primary hover:text-primary-hover">
+                  Show me how
+                </Link>
+              </p>
+            )}
             {checklist.missing.length > 0 ? <p className="mt-2 text-[14px] leading-[1.5] text-body">Still to add: {checklist.missing.join(', ')}.</p> : <p className="mt-2 text-[14px] text-body">Your profile is complete.</p>}
             <Link href="/dashboard/profile" className="mt-3 inline-flex min-h-[44px] items-center text-[14px] font-semibold text-primary hover:text-primary-hover">
               {checklist.missing.length > 0 ? 'Complete your profile' : 'View your profile'}
@@ -287,7 +295,7 @@ export default function DoctorDashboardHome() {
                 ))}
               </ul>
             )}
-            <p className="mt-2 text-[12px] leading-[1.5] text-muted">A name shows only if the patient chose to share it.</p>
+            <p className="mt-2 text-[13px] leading-[1.5] text-muted">A name shows only if the patient chose to share it.</p>
           </section>
         </div>
       </div>

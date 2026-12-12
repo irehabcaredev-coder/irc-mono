@@ -12,7 +12,7 @@ export const DOCTOR_TYPES = [
 ]
 
 export const SORT_OPTIONS = [
-  { value: '', label: 'Default order' },
+  { value: '', label: 'Most experienced first (usual order)' },
   { value: 'experience_desc', label: 'Most experienced first' },
   { value: 'experience_asc', label: 'Least experienced first' },
 ]

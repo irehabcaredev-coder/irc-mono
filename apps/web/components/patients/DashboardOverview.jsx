@@ -12,7 +12,7 @@ import ChangeRequestDialog from '@/components/patients/ChangeRequestDialog'
 import { fetchUnread } from '@/lib/messageApi'
 import { fetchAllDoctors } from '@/lib/doctorApi'
 import { transformApiDoctorToCard } from '@/lib/dataTransformers'
-import { locationLine, specialtyLabel } from '@/lib/doctorDisplay'
+import { locationLine, specialtyLabel, withTitle } from '@/lib/doctorDisplay'
 import Avatar from '@/components/Avatar'
 import { whatsappUrl } from '@/lib/phone'
 import DoctorCard from '@/components/patients/DoctorCard'
@@ -35,7 +35,6 @@ const CONCERN_FROM_SIGNUP = {
   'adult / age-related': 'ADULT_SPEECH',
 }
 
-const withTitle = (name = '') => (/^(dr|prof)\.?\s/i.test(name.trim()) ? name.trim() : `Dr. ${name.trim()}`)
 
 const timeAgo = (iso) => {
   const days = Math.floor((Date.now() - new Date(iso).getTime()) / 86400000)
@@ -70,7 +69,8 @@ const secondaryButton =
   'inline-flex min-h-[44px] items-center justify-center gap-2 rounded-control border border-line-strong bg-surface px-4 text-[14px] font-semibold text-ink transition-colors hover:bg-subtle'
 const primaryButton =
   'inline-flex min-h-[44px] items-center justify-center gap-2 rounded-control bg-primary px-5 text-[14px] font-semibold text-white transition-colors hover:bg-primary-hover active:bg-primary-pressed'
-const iconButton = 'flex h-11 w-11 shrink-0 items-center justify-center rounded-control border border-line-strong bg-surface transition-colors'
+const iconButton =
+  'inline-flex min-h-[44px] shrink-0 items-center gap-2 rounded-control border border-line-strong bg-surface px-3 text-[14px] font-semibold transition-colors'
 
 /**
  * The patient's home. It shows only what applies to them, in the order they are most likely to want it:
@@ -136,8 +136,9 @@ export default function DashboardOverview() {
                       <p className="text-[14px] text-body">Asked {timeAgo(r.requestedAt)}</p>
                     </div>
                     <div className="flex w-full items-center gap-2 sm:w-auto">
-                      <a href={`tel:${r.doctor.contactNumber}`} className={`${iconButton} text-primary hover:border-primary hover:bg-primary-light`} aria-label={`Call ${r.doctor.name}`} title="Call">
+                      <a href={`tel:${r.doctor.contactNumber}`} className={`${iconButton} text-primary hover:border-primary hover:bg-primary-light`} aria-label={`Call ${r.doctor.name}`}>
                         <Phone className="h-5 w-5" aria-hidden="true" />
+            Call
                       </a>
                       <a
                         href={whatsappUrl(r.doctor.whatsappNumber || r.doctor.contactNumber)}
@@ -145,9 +146,10 @@ export default function DashboardOverview() {
                         rel="noopener noreferrer"
                         className={`${iconButton} text-success hover:border-success hover:bg-success-light`}
                         aria-label={`Message ${r.doctor.name} on WhatsApp`}
-                        title="WhatsApp"
+                       
                       >
                         <MessageCircle className="h-5 w-5" aria-hidden="true" />
+            WhatsApp
                       </a>
                       <button type="button" onClick={() => setThread({ id: r.doctor.id, name: withTitle(r.doctor.name || '') })} className={secondaryButton}>
                         {hasReply(r.doctor.id) ? 'New reply' : 'Send a note'}
@@ -250,7 +252,7 @@ export default function DashboardOverview() {
                           {day}, {time}
                         </p>
                       </div>
-                      <span className="rounded-sm bg-subtle px-2 py-0.5 text-[12px] font-semibold text-body">Completed</span>
+                      <span className="rounded-sm bg-subtle px-2 py-0.5 text-[13px] font-semibold text-body">Completed</span>
                     </li>
                   )
                 })}

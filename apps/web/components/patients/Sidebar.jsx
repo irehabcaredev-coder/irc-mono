@@ -6,6 +6,7 @@ import { Bookmark, Calendar, ChevronUp, CircleUser, LayoutDashboard, Search, Spa
 import { usePatientStore } from '@/store/usePatientStore'
 import { usePatientActivity } from '@/hooks/usePatientActivity'
 import { deletePatientAccount } from '@/lib/patientApi'
+import { patientViewUrl } from '@/lib/patientViews'
 
 // Signed-in patients only. A signed-out visitor sees no menu at all: the page is just the list of doctors.
 // `when` decides whether a place is worth showing yet. A new patient (no appointment so far) sees the short menu:
@@ -55,7 +56,8 @@ export default function Sidebar() {
       return
     }
     setActiveTab(tabId)
-    if (pathname !== '/patients') router.push('/patients')
+    // Coming from Saved doctors or Settings, the address says which section to open
+    if (pathname !== '/patients') router.push(patientViewUrl(tabId))
   }
 
   const handleUpdateProfile = () => {
@@ -186,7 +188,7 @@ export default function Sidebar() {
                     }}
                     aria-current={active ? 'page' : undefined}
                     aria-label={tab.label}
-                    className={`flex min-h-[56px] w-full flex-col items-center justify-center gap-0.5 rounded-card text-[11px] font-semibold transition-colors ${
+                    className={`flex min-h-[56px] w-full flex-col items-center justify-center gap-0.5 rounded-card text-[13px] font-semibold transition-colors ${
                       active ? 'bg-primary-light text-primary' : 'text-body'
                     }`}
                   >
@@ -202,7 +204,7 @@ export default function Sidebar() {
                 onClick={() => setIsCircleUserOpen((open) => !open)}
                 aria-expanded={isCircleUserOpen}
                 aria-label="Profile"
-                className={`flex min-h-[56px] w-full flex-col items-center justify-center gap-0.5 rounded-card text-[11px] font-semibold transition-colors ${
+                className={`flex min-h-[56px] w-full flex-col items-center justify-center gap-0.5 rounded-card text-[13px] font-semibold transition-colors ${
                   isCircleUserOpen || pathname === '/patients/settings' ? 'bg-primary-light text-primary' : 'text-body'
                 }`}
               >

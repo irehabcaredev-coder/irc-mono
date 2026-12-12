@@ -16,7 +16,6 @@ import AppointmentCard from '@/components/patients/AppointmentCard'
 import ChangeRequestDialog from '@/components/patients/ChangeRequestDialog'
 import MessageThreadDialog from '@/components/MessageThreadDialog'
 
-const withTitle = (name = '') => (/^(dr|prof)\.?\s/i.test(name.trim()) ? name.trim() : `Dr. ${name.trim()}`)
 import CityPicker from '@/components/CityPicker'
 import DoctorCard from '@/components/patients/DoctorCard'
 import DashboardOverview from '@/components/patients/DashboardOverview'
@@ -32,6 +31,8 @@ import { useEffect, useState, useRef, useCallback } from 'react'
 const languages = ['English', 'Hindi', 'Bengali', 'Assamese', 'Tamil', 'Telugu', 'Marathi', 'Gujarati', 'Kannada', 'Malayalam', 'Punjabi', 'Urdu']
 
 import { Suspense } from 'react'
+import { withTitle } from '@/lib/doctorDisplay'
+import { patientViewUrl, tabForView, viewForTab } from '@/lib/patientViews'
 
 // Doctors are loaded a page at a time as the patient scrolls, until every doctor has been shown
 const PAGE_SIZE = 12
@@ -52,6 +53,7 @@ function PatientsContent() {
   const { token: tokenFromUrl, pending: oauthPending } = useOAuthToken(searchParams)
   const searchFromUrl = searchParams.get('search')
   const tabFromUrl = searchParams.get('tab')
+  const viewFromUrl = searchParams.get('view')
   const [isHydrated, setIsHydrated] = useState(false)
 
   const activeTab = usePatientStore((state) => state.activeTab)
@@ -92,7 +94,7 @@ function PatientsContent() {
         setSelectedConcern(tabFromUrl)
         setActiveTab('FIND_SPECIALIST')
       }
-      router.replace('/patients')
+      router.replace(tabFromUrl ? patientViewUrl('FIND_SPECIALIST') : '/patients')
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchFromUrl, tabFromUrl])
@@ -100,12 +102,42 @@ function PatientsContent() {
   // A signed-in patient who opens or reloads the page lands on their dashboard,
   // unless they arrived from the home page search or are finishing something they started signed out
   const openedDashboard = useRef(false)
+  // Lists wait until the starting tab is settled, so a signed-in patient does not load a doctor list they never see
+  const [tabReady, setTabReady] = useState(false)
   useEffect(() => {
-    if (!isHydrated || !isAuthed || openedDashboard.current) return
-    openedDashboard.current = true
-    if (!searchFromUrl && !tabFromUrl && !usePatientStore.getState().pendingAction) setActiveTab('DASHBOARD')
+    if (!isHydrated) return
+    if (isAuthed && !openedDashboard.current) {
+      openedDashboard.current = true
+      if (tabForView(viewFromUrl)) setActiveTab(tabForView(viewFromUrl))
+      else if (!searchFromUrl && !tabFromUrl && !usePatientStore.getState().pendingAction) setActiveTab('DASHBOARD')
+    }
+    setTabReady(true)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isHydrated, isAuthed])
+
+  // The address follows the section: a tap on a section adds a step to the browser history, so Back returns to the
+  // section before it. The first address of a visit is replaced instead, so Back still leaves the page.
+  useEffect(() => {
+    if (!tabReady || !isAuthed || oauthPending || tokenFromUrl || searchFromUrl || tabFromUrl) return
+    const view = viewForTab(activeTab)
+    if (!view) return
+    const current = new URLSearchParams(window.location.search).get('view')
+    if (current === view) return
+    if (current) router.push(patientViewUrl(activeTab), { scroll: false })
+    else router.replace(patientViewUrl(activeTab), { scroll: false })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeTab, tabReady, isAuthed])
+
+  // ...and the section follows the address, when Back or Forward changes it
+  const lastView = useRef(viewFromUrl)
+  useEffect(() => {
+    const previous = lastView.current
+    lastView.current = viewFromUrl
+    if (!tabReady || !isAuthed) return
+    const tab = tabForView(viewFromUrl) || (previous ? 'DASHBOARD' : null)
+    if (tab && tab !== usePatientStore.getState().activeTab) setActiveTab(tab)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [viewFromUrl])
 
   // Handle Auth
   useEffect(() => {
@@ -182,6 +214,11 @@ function PatientsContent() {
   const SPECIALTY_TABS = ['AUDIOLOGIST', 'SPEECH_THERAPIST', 'CHILD_SPEECH', 'ADULT_SPEECH', 'HEARING_TEST']
   const getSpecialtyFromTab = (tab) => (SPECIALTY_TABS.includes(tab) ? tab : undefined)
 
+  // The doctor list shows on every tab except the patient's dashboard, Ask AI and appointments
+  const listShown = tabReady && activeTab !== 'APPOINTMENTS' && !(isAuthed && (activeTab === 'DASHBOARD' || activeTab === 'CHAT_AI'))
+  const listSpecialty = SPECIALTY_TABS.includes(selectedConcern) ? selectedConcern : getSpecialtyFromTab(activeTab)
+  const listSaved = activeTab === 'SAVED_DOCTORS' ? 'true' : undefined
+
   // Does the chosen city have any doctors for the other filters? If not, the list shows doctors from other cities
   // instead of an empty page.
   const specialtyForQuery = SPECIALTY_TABS.includes(selectedConcern) ? selectedConcern : getSpecialtyFromTab(activeTab)
@@ -200,7 +237,7 @@ function PatientsContent() {
       })
       return response?.meta?.total ?? response?.count ?? (Array.isArray(response?.data) ? response.data.length : 0)
     },
-    enabled: !!selectedCity && activeTab !== 'APPOINTMENTS' && activeTab !== 'SAVED_DOCTORS',
+    enabled: !!selectedCity && listShown && activeTab !== 'SAVED_DOCTORS',
   })
   const showingOtherCities = !!selectedCity && cityMatches === 0
   const effectiveCity = showingOtherCities ? '' : selectedCity
@@ -213,10 +250,12 @@ function PatientsContent() {
     hasNextPage,
     isFetchingNextPage
   } = useInfiniteQuery({
-    queryKey: ['allDoctorsInfinite', activeTab, selectedConcern, effectiveCity, selectedDoctorType, sortBy, verifiedOnly, searchQuery, selectedLanguage, savedDoctorIds],
+    // The key holds only what changes the request, so switching tabs or saving a doctor does not fetch the same list
+    // again (the saved list is the one exception: it changes when a doctor is saved)
+    queryKey: ['allDoctorsInfinite', listSpecialty, listSaved, effectiveCity, selectedDoctorType, sortBy, verifiedOnly, searchQuery, selectedLanguage, listSaved ? savedDoctorIds : null],
     queryFn: async ({ pageParam = 1 }) => {
-      const specialty = SPECIALTY_TABS.includes(selectedConcern) ? selectedConcern : getSpecialtyFromTab(activeTab)
-      const saved = activeTab === 'SAVED_DOCTORS' ? 'true' : undefined
+      const specialty = listSpecialty
+      const saved = listSaved
 
       const response = await fetchAllDoctors({
         page: pageParam,
@@ -256,7 +295,7 @@ function PatientsContent() {
       return lastPage.doctors.length === PAGE_SIZE ? allPages.length + 1 : undefined
     },
     // With a city chosen, wait to learn whether that city has doctors before asking for the list
-    enabled: activeTab !== 'APPOINTMENTS' && (!selectedCity || !probing),
+    enabled: listShown && (!selectedCity || !probing),
   })
   const listLoading = isLoading || probing
 
@@ -345,7 +384,7 @@ function PatientsContent() {
             <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
             Filters
             {extraFilterCount > 0 && (
-              <span className="flex h-5 min-w-[20px] items-center justify-center rounded-full bg-primary px-1.5 text-[12px] font-semibold text-white tabular">
+              <span className="flex h-5 min-w-[20px] items-center justify-center rounded-full bg-primary px-1.5 text-[13px] font-semibold text-white tabular">
                 {extraFilterCount}
               </span>
             )}
@@ -375,6 +414,11 @@ function PatientsContent() {
         <div className="mt-6 flex min-h-[44px] items-center justify-between gap-4 border-b border-line pb-3">
           <p className="text-[15px] text-body" aria-live="polite">
             {listLoading ? 'Finding doctors...' : total > 0 ? `${total} ${total === 1 ? 'doctor' : 'doctors'}${showingOtherCities ? ' in other cities' : selectedCity ? ` in ${selectedCity}` : ''}` : ''}
+            {!listLoading && total > 1 && (
+              <span className="block text-[13px] text-muted">
+                Verified doctors first, then {sortBy === 'experience_asc' ? 'the least' : 'the most'} experienced.
+              </span>
+            )}
           </p>
           {hasFilters && (
             <button type="button" onClick={clearFilters} className="min-h-[44px] rounded-control px-2 text-[14px] font-semibold text-primary hover:text-primary-hover">
@@ -500,6 +544,9 @@ function PatientAppointments({ isAuthed, openAuthModal }) {
   const router = useRouter()
   const setActiveTab = usePatientStore((state) => state.setActiveTab)
   const { stage } = usePatientActivity()
+  // All hooks come before the early returns below (loading, error), or React crashes when they change
+  const [thread, setThread] = useState(null)
+  const [changeFor, setChangeFor] = useState(null)
   // Import dynamically inside component or use a hook to avoid circular dependency issues if any
   // But standard import is fine. We need to import API function.
 
@@ -543,8 +590,6 @@ function PatientAppointments({ isAuthed, openAuthModal }) {
   }
 
   const appointments = appointmentsData?.data || []
-  const [thread, setThread] = useState(null)
-  const [changeFor, setChangeFor] = useState(null)
   // Still to come (or live) first, soonest at the top; then finished ones, newest first
   const endOf = (a) => new Date(a.scheduledEnd || a.scheduledAt).getTime()
   const upcomingList = appointments.filter((a) => a.status !== 'CANCELLED' && endOf(a) > Date.now()).sort((x, y) => new Date(x.scheduledAt) - new Date(y.scheduledAt))

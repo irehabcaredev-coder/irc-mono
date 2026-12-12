@@ -6,6 +6,7 @@ import { X } from 'lucide-react'
 import { fetchThread, sendThreadMessage } from '@/lib/messageApi'
 import { ApiError } from '@/lib/apiClient'
 import FilesPanel from '@/components/FilesPanel'
+import BusyLabel from '@/components/ui/BusyLabel'
 
 const LIMIT = 1000
 
@@ -128,7 +129,7 @@ export default function MessageThreadDialog({ otherId, otherName, asPatient, onC
             messages.map((m) => (
               <div key={m.id} className={`flex flex-col ${m.fromMe ? 'items-end' : 'items-start'}`}>
                 <p className={`max-w-[85%] whitespace-pre-wrap break-words rounded-card px-3.5 py-2.5 text-[15px] leading-[1.5] ${m.fromMe ? 'bg-primary-light text-ink' : 'bg-subtle text-ink'}`}>{m.body}</p>
-                <span className="mt-1 text-[12px] text-muted tabular">{when(m.createdAt)}</span>
+                <span className="mt-1 text-[13px] text-muted tabular">{when(m.createdAt)}</span>
               </div>
             ))
           )}
@@ -157,16 +158,16 @@ export default function MessageThreadDialog({ otherId, otherName, asPatient, onC
                 </p>
               )}
               <div className="mt-3 flex items-center justify-between gap-3">
-                <span className="text-[12px] text-muted tabular">
+                <span className="text-[13px] text-muted tabular">
                   {text.length}/{LIMIT}
                 </span>
                 <button type="submit" disabled={!text.trim() || sending || !data} className="min-h-[44px] rounded-control bg-primary px-6 text-[14px] font-semibold text-white transition-colors hover:bg-primary-hover active:bg-primary-pressed disabled:cursor-not-allowed disabled:bg-disabled-bg disabled:text-disabled-text">
-                  {sending ? 'Sending...' : 'Send'}
+                  {sending ? <BusyLabel>Sending...</BusyLabel> : 'Send'}
                 </button>
               </div>
             </>
           )}
-          {asPatient && <p className="mt-3 text-[12px] leading-[1.5] text-muted">Not for emergencies. In an emergency, call your local emergency number.</p>}
+          {asPatient && <p className="mt-3 text-[13px] leading-[1.5] text-muted">Not for emergencies. In an emergency, call your local emergency number.</p>}
         </form>
         </>
         )}

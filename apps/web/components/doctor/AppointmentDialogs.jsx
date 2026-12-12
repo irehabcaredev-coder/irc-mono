@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { X } from 'lucide-react'
 import { cancelAppointment, rescheduleAppointment, saveAppointmentSummary } from '@/lib/appointmentApi'
 import { ApiError } from '@/lib/apiClient'
+import BusyLabel from '@/components/ui/BusyLabel'
 
 const field = 'w-full rounded-control border border-line-input bg-surface px-3 py-2.5 text-[16px] text-ink hover:border-muted'
 const labelCls = 'mb-1.5 block text-[13px] font-medium text-ink'
@@ -68,7 +69,7 @@ export function SummaryDialog({ appointment, onClose, onSaved, onAttachPdf }) {
         {label}
       </label>
       <textarea id={id} value={value} onChange={(e) => set(e.target.value.slice(0, max))} rows={rows} className={`${field} resize-y`} />
-      <p className="mt-1 flex justify-between gap-3 text-[12px] text-muted">
+      <p className="mt-1 flex justify-between gap-3 text-[13px] text-muted">
         <span>{hint}</span>
         <span className="tabular">
           {value.length}/{max}
@@ -92,7 +93,7 @@ export function SummaryDialog({ appointment, onClose, onSaved, onAttachPdf }) {
         )}
         <div className="mt-5 flex flex-col gap-2 sm:flex-row-reverse">
           <button type="submit" disabled={saving} className={primaryBtn}>
-            {saving ? 'Saving...' : 'Save'}
+            {saving ? <BusyLabel>Saving...</BusyLabel> : 'Save'}
           </button>
           <button type="button" onClick={onAttachPdf} className={secondaryBtn}>
             Attach a PDF
@@ -141,7 +142,7 @@ export function RescheduleDialog({ appointment, onClose, onDone }) {
             New date and time
           </label>
           <input id="resched-start" type="datetime-local" value={start} min={toLocalInput(new Date())} onChange={(e) => setStart(e.target.value)} className={`${field} min-h-[48px]`} />
-          <p className="mt-1 text-[12px] text-muted">The call stays {minutes} minutes long. The patient is emailed the new time.</p>
+          <p className="mt-1 text-[13px] text-muted">The call stays {minutes} minutes long. The patient is emailed the new time.</p>
         </div>
         {error && (
           <p role="alert" className="mt-3 text-[14px] text-error">
@@ -150,7 +151,7 @@ export function RescheduleDialog({ appointment, onClose, onDone }) {
         )}
         <div className="mt-5 flex flex-col gap-2 sm:flex-row-reverse">
           <button type="submit" disabled={saving} className={primaryBtn}>
-            {saving ? 'Saving...' : 'Change time'}
+            {saving ? <BusyLabel>Saving...</BusyLabel> : 'Change time'}
           </button>
           <button type="button" onClick={onClose} className={secondaryBtn}>
             Keep the current time
@@ -186,7 +187,7 @@ export function CancelDialog({ appointment, onClose, onDone }) {
           Note for the patient (optional)
         </label>
         <textarea id="cancel-reason" value={reason} onChange={(e) => setReason(e.target.value.slice(0, 300))} rows={3} className={`${field} resize-none`} />
-        <p className="mt-1 text-[12px] text-muted">The patient is emailed straight away. This cannot be undone.</p>
+        <p className="mt-1 text-[13px] text-muted">The patient is emailed straight away. This cannot be undone.</p>
       </div>
       {error && (
         <p role="alert" className="mt-3 text-[14px] text-error">
@@ -195,7 +196,7 @@ export function CancelDialog({ appointment, onClose, onDone }) {
       )}
       <div className="mt-5 flex flex-col gap-2 sm:flex-row-reverse">
         <button type="button" onClick={confirm} disabled={saving} className="min-h-[48px] flex-1 rounded-control bg-error px-4 text-[14px] font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-60">
-          {saving ? 'Cancelling...' : 'Cancel appointment'}
+          {saving ? <BusyLabel>Cancelling...</BusyLabel> : 'Cancel appointment'}
         </button>
         <button type="button" onClick={onClose} className={secondaryBtn}>
           Keep it

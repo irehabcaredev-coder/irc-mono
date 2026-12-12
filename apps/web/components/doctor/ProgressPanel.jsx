@@ -14,7 +14,7 @@ export default function ProgressPanel({ range, onRangeChange, dash, loading, tit
     <div className="rounded-control bg-subtle p-3">
       <p className="text-[24px] font-bold leading-[1.1] text-ink tabular">{loading && !dash ? '–' : value}</p>
       <p className="mt-1 text-[13px] font-semibold text-ink">{label}</p>
-      <p className="text-[12px] leading-[1.4] text-muted">{hint}</p>
+      <p className="text-[13px] leading-[1.4] text-muted">{hint}</p>
     </div>
   )
 
@@ -45,7 +45,7 @@ export default function ProgressPanel({ range, onRangeChange, dash, loading, tit
         {tile('Requests', p?.requests, 'Asked you for an appointment')}
         {tile('Profile views', p?.profileViews, 'Patients who looked')}
       </div>
-      <p className="mt-3 text-[12px] leading-[1.5] text-muted">A consultation counts once its time has passed and it was not cancelled.</p>
+      <p className="mt-3 text-[13px] leading-[1.5] text-muted">A consultation counts once its time has passed and it was not cancelled.</p>
     </section>
   )
 }

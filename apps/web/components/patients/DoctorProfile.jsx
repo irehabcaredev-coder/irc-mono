@@ -2,14 +2,14 @@
 
 import { useEffect, useRef } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { BadgeCheck, Clock, Globe, GraduationCap, MapPin, MessageCircle, Phone, X } from 'lucide-react'
+import { BadgeCheck, Clock, Globe, GraduationCap, MapPin, MessageCircle, Phone, Video, X } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import { usePatientStore } from '@/store/usePatientStore'
 import { fetchDoctorProfile } from '@/lib/doctorApi'
 import { transformApiDoctorToCard } from '@/lib/dataTransformers'
 import { whatsappUrl } from '@/lib/phone'
 import { describeAvailability } from '@/lib/availability'
-import { experienceText, locationLine, qualificationText, specialtyLabel } from '@/lib/doctorDisplay'
+import { experienceText, tidyCase, locationLine, qualificationText, specialtyLabel } from '@/lib/doctorDisplay'
 import Avatar from '@/components/Avatar'
 
 export default function DoctorProfile() {
@@ -72,7 +72,7 @@ export default function DoctorProfile() {
 
   // Signed-out visitors go to the login page; what they were doing is remembered and finished after they sign in
   const requireLogin = (action) => {
-    setPendingAction(action)
+    setPendingAction({ ...action, doctorName: doctor.name })
     closeProfileDrawer()
     router.push('/login')
   }
@@ -96,6 +96,7 @@ export default function DoctorProfile() {
   const qualification = qualificationText(doctor.qualification)
   const experience = experienceText(doctor.experienceYears)
   const location = locationLine(doctor)
+  const shownName = tidyCase(doctor.name)
   const availability = describeAvailability({ days: doctor.availableDays, timing: doctor.availableTiming, country: doctor.country, timeZone: doctor.timezone })
   const isRequested = requestedDoctorIds.includes(doctor.id)
 
@@ -116,9 +117,9 @@ export default function DoctorProfile() {
         <Avatar src={doctor.profileImageUrl} name={doctor.name} fallback="DR" size="xl" />
         <div className="min-w-0">
           <h2 className="flex flex-wrap items-center gap-x-2 text-[22px] font-bold leading-[1.25] text-ink">
-            {doctor.name}
+            {shownName}
             {doctor.verified && (
-              <span className="inline-flex items-center gap-1 rounded-sm bg-success-light px-2 py-0.5 text-[12px] font-semibold text-success-text">
+              <span className="inline-flex items-center gap-1 rounded-sm bg-success-light px-2 py-0.5 text-[13px] font-semibold text-success-text">
                 <BadgeCheck className="h-3.5 w-3.5" aria-hidden="true" />
                 Verified
               </span>
@@ -149,6 +150,7 @@ export default function DoctorProfile() {
           ),
         )}
         {row(Globe, 'Languages', doctor.languages.join(', '))}
+        {row(Video, 'How the appointment happens', 'By video call, on your phone or computer. Nothing to install: you join from a link.')}
       </dl>
 
       <div className="mt-8 flex flex-col gap-2 sm:flex-row">
@@ -157,7 +159,7 @@ export default function DoctorProfile() {
           onClick={handleRequest}
           className="min-h-[48px] flex-1 rounded-control bg-primary px-4 text-[14px] font-semibold text-white transition-colors hover:bg-primary-hover active:bg-primary-pressed"
         >
-          {isRequested ? 'Request sent' : 'Request appointment'}
+          {isRequested ? 'Request sent' : isAuthed ? 'Request appointment' : 'Log in to request appointment'}
         </button>
         <button
           type="button"

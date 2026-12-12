@@ -8,10 +8,11 @@ import { usePatientStore } from '@/store/usePatientStore'
 import { fetchDoctorProfile, requestAppointment } from '@/lib/doctorApi'
 import { fetchPatientProfile } from '@/lib/patientApi'
 import { ApiError } from '@/lib/apiClient'
+import BusyLabel from '@/components/ui/BusyLabel'
+import { withTitle } from '@/lib/doctorDisplay'
 
 const NOTE_LIMIT = 300
 
-const withTitle = (name = '') => (/^(dr|prof)\.?\s/i.test(name.trim()) ? name.trim() : `Dr. ${name.trim()}`)
 
 /**
  * The one place a patient asks a doctor for an appointment. It states exactly what the doctor will see, because
@@ -35,7 +36,7 @@ export default function RequestAppointmentDialog() {
     enabled: !!doctorId,
   })
   const { data: patientData, isLoading: patientLoading } = useQuery({
-    queryKey: ['patientProfileForRequest', patientId],
+    queryKey: ['dashboardProfile', patientId], // same request the dashboard already made, so it is not fetched again
     queryFn: () => fetchPatientProfile(patientId),
     enabled: !!doctorId && !!patientId,
   })
@@ -114,6 +115,10 @@ export default function RequestAppointmentDialog() {
               Request an appointment
             </h2>
             <p className="mt-1 text-[15px] text-body">with {doctorName}</p>
+            <p className="mt-3 rounded-control border border-line px-4 py-3 text-[14px] leading-[1.5] text-body">
+              <span className="font-semibold text-ink">This is a video call.</span> The doctor will contact you to agree a time. You
+              join from your phone or computer using the link on your appointments page. Nothing to install.
+            </p>
 
             <div className="mt-5 rounded-control bg-subtle p-4">
               <p className="text-[13px] font-medium text-ink">Shared with {doctorName}</p>
@@ -153,7 +158,7 @@ export default function RequestAppointmentDialog() {
                 placeholder="For example: what you need help with, or the days and times that suit you."
                 className="w-full resize-none rounded-control border border-line-input bg-surface px-3 py-2.5 text-[16px] text-ink hover:border-muted"
               />
-              <p className="mt-1 text-right text-[12px] text-muted tabular">
+              <p className="mt-1 text-right text-[13px] text-muted tabular">
                 {note.length}/{NOTE_LIMIT}
               </p>
             </div>
@@ -174,7 +179,7 @@ export default function RequestAppointmentDialog() {
                 disabled={state === 'sending' || !hasContact}
                 className="min-h-[48px] flex-1 rounded-control bg-primary px-4 text-[14px] font-semibold text-white transition-colors hover:bg-primary-hover active:bg-primary-pressed disabled:cursor-not-allowed disabled:bg-disabled-bg disabled:text-disabled-text"
               >
-                {state === 'sending' ? 'Sending...' : 'Send request'}
+                {state === 'sending' ? <BusyLabel>Sending...</BusyLabel> : 'Send request'}
               </button>
               <button
                 type="button"

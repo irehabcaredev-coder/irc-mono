@@ -239,7 +239,7 @@ export default function MeetingPage() {
             Log in as a doctor
           </a>
         </div>
-        <p className="mt-4 text-center text-[12px] text-muted">By joining, you allow this site to use your camera and microphone.</p>
+        <p className="mt-4 text-center text-[13px] text-muted">By joining, you allow this site to use your camera and microphone.</p>
       </>,
     );
   }

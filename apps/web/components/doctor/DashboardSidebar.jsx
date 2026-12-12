@@ -2,7 +2,8 @@
 
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
-import { Calendar, LayoutDashboard, LogOut, Sparkles, User, Users } from 'lucide-react'
+import { Calendar, LayoutDashboard, LogOut, Sparkles, User, Users, LifeBuoy, CalendarClock } from 'lucide-react'
+import { BOOKING_URL, HELP_EMAIL, HELP_MAILTO } from '@/lib/contact'
 import { useDoctorStore } from '@/store/useDoctorStore'
 import BrandWordmark from '@/components/BrandWordmark'
 
@@ -52,6 +53,19 @@ export default function DashboardSidebar() {
           })}
         </nav>
         <div className="space-y-1 border-t border-line p-4">
+          {BOOKING_URL && (
+            <a href={BOOKING_URL} target="_blank" rel="noopener noreferrer" className={rowCls(false)}>
+              <CalendarClock className="h-5 w-5 shrink-0" aria-hidden="true" />
+              Talk to our team
+            </a>
+          )}
+          <a href={HELP_MAILTO} className={`${rowCls(false)} !items-start py-2`}>
+            <LifeBuoy className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
+            <span>
+              Help
+              <span className="block text-[13px] font-normal text-body">{HELP_EMAIL}</span>
+            </span>
+          </a>
           <button type="button" onClick={handleLogout} className={`${rowCls(false)} hover:!bg-error-light hover:!text-error`}>
             <LogOut className="h-5 w-5 shrink-0" aria-hidden="true" />
             Log out
@@ -64,7 +78,11 @@ export default function DashboardSidebar() {
         <Link href="/dashboard" className="rounded-control" aria-label="iRehabCare dashboard">
           <BrandWordmark size="md" />
         </Link>
-        <div className="flex items-center">
+        <div className="flex items-center gap-1">
+          <a href={HELP_MAILTO} className="flex h-11 items-center gap-1.5 rounded-control px-3 text-[14px] font-semibold text-body hover:bg-subtle" aria-label="Help: email us">
+            <LifeBuoy className="h-5 w-5" aria-hidden="true" />
+            Help
+          </a>
           <button type="button" onClick={handleLogout} className="flex h-11 w-11 items-center justify-center rounded-control text-body hover:bg-error-light hover:text-error" aria-label="Log out">
             <LogOut className="h-5 w-5" aria-hidden="true" />
           </button>
@@ -82,7 +100,7 @@ export default function DashboardSidebar() {
                   href={item.href}
                   aria-current={active ? 'page' : undefined}
                   aria-label={item.label}
-                  className={`flex min-h-[56px] w-full flex-col items-center justify-center gap-0.5 rounded-card text-[11px] font-semibold transition-colors ${active ? 'bg-primary-light text-primary' : 'text-body'}`}
+                  className={`flex min-h-[56px] w-full flex-col items-center justify-center gap-0.5 rounded-card text-[13px] font-semibold transition-colors ${active ? 'bg-primary-light text-primary' : 'text-body'}`}
                 >
                   <Icon className="h-6 w-6" aria-hidden="true" />
                   {item.short}

@@ -20,6 +20,19 @@ export const onboardingPersonalInfoSchema = z.object({
 });
 
 export const CERTIFICATION_NUMBER = /^[A-Za-z0-9-]{4,20}$/;
+
+/**
+ * Years of experience cannot be more than the years since graduating. The graduation year is the last 4-digit year in
+ * the qualification ("Audiologist (2024)"); with no year there, nothing is checked.
+ */
+export const experienceFitsGraduation = (years: number | undefined, qualification: string | undefined) => {
+    if (years === undefined || !qualification) return true;
+    const found = qualification.match(/\b(19|20)\d{2}\b/g);
+    if (!found) return true;
+    const graduated = Number(found[found.length - 1]);
+    return years <= Math.max(0, new Date().getFullYear() - graduated);
+};
+const EXPERIENCE_TOO_HIGH = 'Your years of experience cannot be more than the years since you graduated. Please check both.';
 export const US_POSTAL_CODE = /^\d{5}(-\d{4})?$/;
 
 export const onboardingProfessionalInfoSchema = z.object({
@@ -33,7 +46,7 @@ export const onboardingProfessionalInfoSchema = z.object({
         certificationType: z.nativeEnum(CertificationType).optional(),
         certificationNumber: z.string().trim().regex(CERTIFICATION_NUMBER, 'Enter the certification number as shown on your ASHA certificate').optional(),
         stateLicenseNumber: z.string().trim().max(40).optional(),
-    }),
+    }).refine((b) => experienceFitsGraduation(b.yearsOfExperience, b.latestQualification), { message: EXPERIENCE_TOO_HIGH, path: ['yearsOfExperience'] }),
 });
 
 export const concernsSchema = z.object({
@@ -95,5 +108,6 @@ export const profileUpdateSchema = z.object({
             stateLicenseNumber: z.string().trim().max(40).nullable(),
         })
         .partial()
-        .strict(), // nothing outside this list can be changed from here (no verification, payout or consent fields)
+        .strict() // nothing outside this list can be changed from here (no verification, payout or consent fields)
+        .refine((b) => experienceFitsGraduation(b.yearsOfExperience, b.latestQualification), { message: EXPERIENCE_TOO_HIGH, path: ['yearsOfExperience'] }),
 });

@@ -6,6 +6,23 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import AuthModal from '@/components/patients/AuthModal'
 import BrandWordmark from '@/components/BrandWordmark'
 import { usePatientStore } from '@/store/usePatientStore'
+import { readPendingSignup } from '@/lib/pendingSignup'
+import HelpLink from '@/components/HelpLink'
+
+// What the visitor was doing when they were asked to log in
+function loginReason(action) {
+  if (!action) return null
+  const who = action.doctorName || 'this doctor'
+  const start = 'Log in, or create a free account,'
+  switch (action.type) {
+    case 'REQUEST': return `${start} to request an appointment with ${who}.`
+    case 'CALL':
+    case 'WHATSAPP': return `${start} to contact ${who}.`
+    case 'SAVE': return `${start} to save ${who} to your list.`
+    case 'PROFILE': return `${start} to see ${who}'s full profile.`
+    default: return null
+  }
+}
 
 // Only ever send people to a page on this site
 const safeNext = (value) => (value && value.startsWith('/') && !value.startsWith('//') ? value : '/patients')
@@ -15,11 +32,14 @@ function LoginScreen() {
   const searchParams = useSearchParams()
   const isAuthed = usePatientStore((state) => state.isAuthed)
   const setAuthMode = usePatientStore((state) => state.setAuthMode)
+  const pendingAction = usePatientStore((state) => state.pendingAction)
+  const reason = loginReason(pendingAction)
   const next = safeNext(searchParams.get('next'))
   const mode = searchParams.get('mode')
 
-  // Open on the right tab, whatever the store remembered from last time
+  // Open on the right tab, whatever the store remembered from last time (unless a sign-up is waiting for its code)
   useEffect(() => {
+    if (readPendingSignup('patient')) return
     setAuthMode(mode === 'register' ? 'register' : 'login')
   }, [mode, setAuthMode])
 
@@ -35,8 +55,14 @@ function LoginScreen() {
           <BrandWordmark size="lg" />
         </Link>
       </header>
-      <main className="mx-auto mt-8 flex justify-center sm:mt-12">
+      <main className="mx-auto mt-8 flex flex-col items-center sm:mt-12">
+        {reason && (
+          <p role="status" className="mb-4 w-full max-w-[440px] rounded-card border border-primary/30 bg-primary-light px-4 py-3 text-[15px] text-ink">
+            {reason} After that, you will come straight back to this doctor.
+          </p>
+        )}
         <AuthModal variant="page" />
+        <HelpLink className="mt-6 max-w-[440px]" />
       </main>
     </div>
   )

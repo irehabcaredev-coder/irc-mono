@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
+import { clearSignedInData } from '@/lib/clearSignedInData'
 
 export const usePatientStore = create(
   persist(
@@ -180,11 +181,6 @@ export const usePatientStore = create(
       },
 
       logout: () => {
-        if (typeof window !== 'undefined') {
-          localStorage.removeItem('patient_token')
-          localStorage.removeItem('patient_id')
-          window.location.href = '/patients'
-        }
         set({
           isAuthed: false,
           userEmail: null,
@@ -194,6 +190,9 @@ export const usePatientStore = create(
           pendingAction: null,
           tempPatientId: null,
         })
+        // Then wipe everything kept in the browser (Ask AI chats included) and reload the page fresh, so nothing of
+        // this patient stays in memory or keeps calling the server
+        clearSignedInData('/patients')
       },
 
       // Viewed doctors actions
@@ -250,6 +249,7 @@ export const usePatientStore = create(
         authModalOpen: state.authModalOpen,
         authMode: state.authMode,
         authStep: state.authStep,
+        pendingAction: state.pendingAction, // finished after they sign in, even if they left to read their email
       }),
     }
   )

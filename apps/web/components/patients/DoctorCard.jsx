@@ -1,15 +1,15 @@
 'use client'
 
 import { useRouter } from 'next/navigation'
-import { BadgeCheck, Bookmark, BookmarkCheck, Clock, Globe, MapPin, MessageCircle, Phone } from 'lucide-react'
+import { BadgeCheck, Bookmark, BookmarkCheck, Clock, Globe, MapPin, MessageCircle, Phone, Video } from 'lucide-react'
 import { usePatientStore } from '@/store/usePatientStore'
 import { whatsappUrl } from '@/lib/phone'
 import { describeAvailability } from '@/lib/availability'
-import { experienceText, languagesPreview, locationLine, qualificationText, specialtyLabel } from '@/lib/doctorDisplay'
+import { experienceText, tidyCase, languagesPreview, locationLine, qualificationText, specialtyLabel } from '@/lib/doctorDisplay'
 import Avatar from '@/components/Avatar'
 
 const iconButton =
-  'flex h-11 w-11 shrink-0 items-center justify-center rounded-control border border-line-strong bg-surface transition-colors'
+  'inline-flex min-h-[44px] shrink-0 items-center gap-2 rounded-control border border-line-strong bg-surface px-3 text-[14px] font-semibold transition-colors'
 
 /**
  * One doctor in the list. It shows only what the doctor entered, and shows nothing for anything they left empty.
@@ -32,7 +32,7 @@ export default function DoctorCard({ doctor }) {
 
   // Signed-out visitors go to the login page; what they were doing is remembered and finished after they sign in
   const requireLogin = (action) => {
-    setPendingAction(action)
+    setPendingAction({ ...action, doctorName: doctor.name })
     router.push('/login')
   }
 
@@ -71,6 +71,7 @@ export default function DoctorCard({ doctor }) {
   const qualification = qualificationText(doctor.qualification)
   const experience = experienceText(doctor.experienceYears)
   const location = locationLine(doctor)
+  const shownName = tidyCase(doctor.name)
   const availability = describeAvailability({ days: doctor.availableDays, timing: doctor.availableTiming, country: doctor.country, timeZone: doctor.timezone })
   const { shown: languages, extra } = languagesPreview(doctor.languages)
 
@@ -83,9 +84,9 @@ export default function DoctorCard({ doctor }) {
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
               <h3 className="flex flex-wrap items-center gap-x-2 text-[18px] font-semibold leading-[1.35] text-ink">
-                {doctor.name}
+                {shownName}
                 {doctor.verified && (
-                  <span className="inline-flex items-center gap-1 rounded-sm bg-success-light px-2 py-0.5 text-[12px] font-semibold text-success-text">
+                  <span className="inline-flex items-center gap-1 rounded-sm bg-success-light px-2 py-0.5 text-[13px] font-semibold text-success-text">
                     <BadgeCheck className="h-3.5 w-3.5" aria-hidden="true" />
                     Verified
                   </span>
@@ -151,6 +152,10 @@ export default function DoctorCard({ doctor }) {
             </span>
           </li>
         )}
+        <li className="flex items-start gap-2.5">
+          <Video className="mt-0.5 h-4 w-4 shrink-0 text-muted" aria-hidden="true" />
+          <span>Video call appointment</span>
+        </li>
       </ul>
 
       <div className="mt-5 flex flex-wrap items-center gap-2">
@@ -170,14 +175,16 @@ export default function DoctorCard({ doctor }) {
               : 'border-primary bg-surface text-primary hover:bg-primary-light'
           }`}
         >
-          {isRequested ? 'Request sent' : 'Request appointment'}
+          {isRequested ? 'Request sent' : isAuthed ? 'Request appointment' : 'Log in to request appointment'}
         </button>
         <span className="ml-auto flex gap-2">
-          <button type="button" onClick={handleCall} className={`${iconButton} text-primary hover:border-primary hover:bg-primary-light`} aria-label={`Call ${doctor.name}`} title="Call">
+          <button type="button" onClick={handleCall} className={`${iconButton} text-primary hover:border-primary hover:bg-primary-light`} aria-label={`Call ${doctor.name}`}>
             <Phone className="h-5 w-5" aria-hidden="true" />
+            Call
           </button>
-          <button type="button" onClick={handleWhatsApp} className={`${iconButton} text-success hover:border-success hover:bg-success-light`} aria-label={`Message ${doctor.name} on WhatsApp`} title="WhatsApp">
+          <button type="button" onClick={handleWhatsApp} className={`${iconButton} text-success hover:border-success hover:bg-success-light`} aria-label={`Message ${doctor.name} on WhatsApp`}>
             <MessageCircle className="h-5 w-5" aria-hidden="true" />
+            WhatsApp
           </button>
         </span>
       </div>

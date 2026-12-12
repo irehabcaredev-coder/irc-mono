@@ -14,6 +14,9 @@ import { mapGenderToAPI } from '@/lib/dataTransformers'
 import CityPicker from '@/components/CityPicker'
 import PhoneInput from '@/components/PhoneInput'
 import { isValidE164, whatsappUrl, PHONE_ERROR } from '@/lib/phone'
+import PasswordInput from '@/components/ui/PasswordInput'
+import { savePendingSignup, readPendingSignup, clearPendingSignup } from '@/lib/pendingSignup'
+import BusyLabel from '@/components/ui/BusyLabel'
 
 const GENDER_OPTIONS = ['Male', 'Female', 'Other', 'Prefer not to say'].map((g) => ({ value: g, label: g }))
 const issuesOptions = ['Speech & Communication', 'Hearing', 'Child-related', 'Adult / Age-related', 'Not sure']
@@ -61,6 +64,31 @@ export default function AuthModal({ variant = 'modal' }) {
   const [consent, setConsent] = useState(false) // Privacy Policy accepted
   const [consentError, setConsentError] = useState('')
   const [shareWithDoctors, setShareWithDoctors] = useState(false) // optional: show my details to doctors I view
+  // Google sign-in sends people back here with ?auth_error=... when it could not finish: say why instead of a silent reload
+  const [googleError, setGoogleError] = useState('')
+  useEffect(() => {
+    const reason = new URLSearchParams(window.location.search).get('auth_error')
+    if (reason === 'consent_required') {
+      setAuthMode('register')
+      setConsentError('To create your account, tick the box to accept the Privacy Policy, then continue with Google again.')
+    } else if (reason) {
+      setGoogleError('Google sign-in could not be completed. Please try again.')
+    }
+  }, [setAuthMode])
+
+  // Back from the email app (or the phone reloaded the tab): reopen the code screen, or the details form, where they left it
+  useEffect(() => {
+    const pending = readPendingSignup('patient')
+    if (!pending || (variant !== 'page' && !usePatientStore.getState().authModalOpen)) return
+    setAuthMode('register')
+    setEmail(pending.email)
+    if (pending.step === 'code') {
+      setOtpSent(true)
+      setAuthStep(2)
+    } else {
+      setAuthStep(3)
+    }
+  }, [variant, setAuthMode, setAuthStep])
 
   // Forgot Password State
   const [forgotPasswordStep, setForgotPasswordStep] = useState(0) // 0: email, 1: otp, 2: new password
@@ -129,6 +157,7 @@ export default function AuthModal({ variant = 'modal' }) {
           if (result.data.mockOtp) {
             setMockOtp(result.data.mockOtp)
           }
+          savePendingSignup('patient', email, 'code')
           setOtpSent(true)
           setAuthStep(2)
           setResendTimer(30)
@@ -178,6 +207,7 @@ export default function AuthModal({ variant = 'modal' }) {
           }
           console.log('OTP verified, patientId:', pId)
           // Token is already stored in localStorage by verifyPatientOTP
+          savePendingSignup('patient', email, 'details')
           setAuthStep(3) // Move to personal info step
         }
       } else {
@@ -226,6 +256,7 @@ export default function AuthModal({ variant = 'modal' }) {
         // Token is already stored in localStorage by loginPatient
         // Update store with patient data
         const profile = { name, email: patientEmail, patientId, onboardingStep }
+        clearPendingSignup()
         setAuthSuccess(patientEmail, profile)
         // If they were in the middle of something (asking a doctor for an appointment, saving a doctor), take them
         // back to the doctor list and finish it. Otherwise open their dashboard.
@@ -291,6 +322,7 @@ export default function AuthModal({ variant = 'modal' }) {
   }
 
   const handleAuthSuccess = (patientEmail, patientProfile) => {
+    clearPendingSignup()
     setAuthSuccess(patientEmail, patientProfile)
     setEmail('')
     setPassword('')
@@ -407,6 +439,7 @@ export default function AuthModal({ variant = 'modal' }) {
   }
 
   const handleChangeEmail = () => {
+    clearPendingSignup()
     setOtp('')
     setOtpSent(false)
     setOtpError('')
@@ -435,6 +468,7 @@ export default function AuthModal({ variant = 'modal' }) {
   }
 
   const handleGoogleSignIn = () => {
+    setGoogleError('')
     setEmailError('')
     setPasswordError('')
     if (authMode === 'register' && !consent) {
@@ -566,7 +600,7 @@ export default function AuthModal({ variant = 'modal' }) {
             <p className="mt-1.5 text-[13px] text-muted">We will email you a code to reset your password.</p>
           </div>
           <button type="button" onClick={handleForgotPassword} disabled={!resetEmail || isLoading} className={primaryBtn}>
-            {isLoading ? 'Sending...' : 'Send code'}
+            {isLoading ? <BusyLabel>Sending...</BusyLabel> : 'Send code'}
           </button>
         </>
       )}
@@ -603,9 +637,8 @@ export default function AuthModal({ variant = 'modal' }) {
             <label htmlFor="reset-password" className={labelCls}>
               New password
             </label>
-            <input
+            <PasswordInput
               id="reset-password"
-              type="password"
               autoComplete="new-password"
               value={newPassword}
               onChange={(e) => {
@@ -620,7 +653,7 @@ export default function AuthModal({ variant = 'modal' }) {
             </p>
           </div>
           <button type="button" onClick={handleResetPassword} disabled={!newPassword || isLoading} className={primaryBtn}>
-            {isLoading ? 'Saving...' : 'Reset password'}
+            {isLoading ? <BusyLabel>Saving...</BusyLabel> : 'Reset password'}
           </button>
         </>
       )}
@@ -670,6 +703,7 @@ export default function AuthModal({ variant = 'modal' }) {
   }
 
   const switchMode = (mode) => {
+    clearPendingSignup()
     setAuthMode(mode)
     resetForm()
   }
@@ -776,9 +810,8 @@ export default function AuthModal({ variant = 'modal' }) {
                         </button>
                       )}
                     </div>
-                    <input
+                    <PasswordInput
                       id="auth-password"
-                      type="password"
                       autoComplete={isLogin ? 'current-password' : 'new-password'}
                       value={password}
                       onChange={(e) => {
@@ -835,7 +868,7 @@ export default function AuthModal({ variant = 'modal' }) {
                   )}
 
                   <button type="submit" disabled={isLoading} className={primaryBtn}>
-                    {isRegister ? (isLoading ? 'Sending code...' : 'Continue') : isLoading ? 'Logging in...' : 'Log in'}
+                    {isRegister ? (isLoading ? <BusyLabel>Sending code...</BusyLabel> : 'Continue') : isLoading ? <BusyLabel>Logging in...</BusyLabel> : 'Log in'}
                   </button>
                   {isRegister && (
                     <p className="-mt-2 text-center text-[13px] text-muted">We'll email you a one-time code to confirm your address.</p>
@@ -862,6 +895,11 @@ export default function AuthModal({ variant = 'modal' }) {
                   </svg>
                   Continue with Google
                 </button>
+                {googleError && (
+                  <p role="alert" className="mt-2 text-center text-[13px] text-error">
+                    {googleError}
+                  </p>
+                )}
 
                 <p className="mt-8 text-center text-[14px] text-body">
                   {isLogin ? (
@@ -929,7 +967,7 @@ export default function AuthModal({ variant = 'modal' }) {
                     </p>
                   )}
                   <button type="button" onClick={handleVerifyOTP} disabled={otp.length !== 6 || isLoading} className={primaryBtn}>
-                    {isLoading ? 'Verifying...' : 'Verify and continue'}
+                    {isLoading ? <BusyLabel>Verifying...</BusyLabel> : 'Verify and continue'}
                   </button>
                   <div className="flex items-center justify-between text-[14px]">
                     <button type="button" onClick={handleChangeEmail} className={`min-h-[44px] ${linkBtn}`}>
@@ -1041,7 +1079,7 @@ export default function AuthModal({ variant = 'modal' }) {
                     disabled={!name || !age || !gender || !phone || !city || isLoading || parseInt(age) < 0 || parseInt(age) > 120 || !isValidE164(phone)}
                     className={primaryBtn}
                   >
-                    {isLoading ? 'Saving...' : 'Finish'}
+                    {isLoading ? <BusyLabel>Saving...</BusyLabel> : 'Finish'}
                   </button>
                 </div>
               )}

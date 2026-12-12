@@ -15,7 +15,7 @@ export default function ConcernPicker({ specialty, value = [], onChange, error }
   return (
     <fieldset className="mt-6" aria-describedby="concern-help">
       <legend className="text-sm font-medium text-gray-700">What do you treat? *</legend>
-      <p id="concern-help" className="mt-1 text-xs text-gray-500">
+      <p id="concern-help" className="mt-1 text-[13px] text-gray-500">
         Tick everything that applies. Patients searching for these concerns will find you. This is used only for matching and is not shown on your public profile.
       </p>
 

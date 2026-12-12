@@ -24,7 +24,7 @@ router.get('/google/patient', startGoogle('patient'));
 
 // Callback
 router.get('/google/callback', 
-    passport.authenticate('google', { session: false, failureRedirect: `${FRONTEND_URL}/patients?auth_error=google_failed` }),
+    passport.authenticate('google', { session: false, failureRedirect: `${FRONTEND_URL}/login?auth_error=google_failed` }),
     (req: any, res) => {
         const oauthType = req.session.oauth?.type;
         delete req.session.oauth;
@@ -43,7 +43,9 @@ router.get('/google/callback',
             res.redirect(redirectUrl);
         } else {
             const reason = result?.reason || 'google_failed';
-            res.redirect(oauthType === 'doctor' ? `${DOCTORS_FRONTEND_URL}/auth?auth_error=${reason}` : `${FRONTEND_URL}/patients?auth_error=${reason}`);
+            // A new patient who has not ticked the Privacy Policy goes to the sign-up form, which asks them to tick it
+            const patientPage = reason === 'consent_required' ? '/login?mode=register&' : '/login?';
+            res.redirect(oauthType === 'doctor' ? `${DOCTORS_FRONTEND_URL}/auth?auth_error=${reason}` : `${FRONTEND_URL}${patientPage}auth_error=${reason}`);
         }
     }
 );

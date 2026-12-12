@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
+import { clearSignedInData } from '@/lib/clearSignedInData'
 
 export const useDoctorStore = create(
   persist(
@@ -125,11 +126,7 @@ export const useDoctorStore = create(
         })),
 
       logout: () => {
-        // Clear token from localStorage
-        if (typeof window !== 'undefined') {
-          localStorage.removeItem('doctor_token')
-        }
-        return set({
+        set({
           doctorAuth: {
             isAuthed: false,
             email: null,
@@ -170,6 +167,8 @@ export const useDoctorStore = create(
             },
           },
         })
+        // Then wipe everything kept in the browser (Ask AI chats included) and reload the home page fresh
+        clearSignedInData('/')
       },
     }),
     {

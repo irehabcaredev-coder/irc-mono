@@ -59,12 +59,15 @@ const googleAuthForRole = async (googleId: string, email: string, name: string, 
 
             if (doctor) {
                 if (doctor.onboardingStep !== OnboardingStep.COMPLETE) {
+                    // Keep the doctor's progress and the name they typed. Google proves the email, so an account still
+                    // waiting for its email code moves on to the first sign-up step; any later step stays where it is.
+                    const unverified = doctor.onboardingStep === OnboardingStep.EMAIL_VERIFIED;
                     const updatedDoctor = await prisma.doctor.update({
                         where: { email },
-                        data: { 
+                        data: {
                             googleId,
-                            name: name || doctor.name, 
-                            onboardingStep: OnboardingStep.PERSONAL_INFO_COMPLETE 
+                            name: doctor.name || name,
+                            ...(unverified ? { onboardingStep: OnboardingStep.PERSONAL_INFO_COMPLETE, otp: null, otpExpiry: null } : {})
                         } as any
                     });
 
@@ -148,7 +151,7 @@ const googleAuthForRole = async (googleId: string, email: string, name: string, 
                         where: { email },
                         data: { 
                             googleId,
-                            name: name || patient.name, 
+                            name: patient.name || name,
                             onboardingStep: PatientOnboardingStep.PERSONAL_INFO_COMPLETE
                         } as any
                     });
