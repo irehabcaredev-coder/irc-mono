@@ -6,7 +6,7 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import AuthModal from '@/components/patients/AuthModal'
 import BrandWordmark from '@/components/BrandWordmark'
 import { usePatientStore } from '@/store/usePatientStore'
-import { readPendingSignup } from '@/lib/pendingSignup'
+import { readPendingSignup } from '@/lib/pendingSignup.mjs'
 import HelpLink from '@/components/HelpLink'
 
 // What the visitor was doing when they were asked to log in
