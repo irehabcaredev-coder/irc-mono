@@ -5,6 +5,7 @@ import { AppError } from '../utils/AppError';
 import validate from '../middlewares/validateResource';
 import { patientPersonalInfoSchema, patientPreferencesSchema } from './patient.schema';
 import { loginAnyRole, loginResponse } from '../google-auth-service/login.service';
+import * as recovery from '../google-auth-service/recovery.service';
 import * as patientService from './patient.service';
 import { patientSignupSchema, loginSchema, verifyOtpSchema, forgotPasswordSchema, resetPasswordSchema } from '../google-auth-service/auth.schema';
 import { authenticateJWT, AuthenticatedRequest } from '../middlewares/auth.middleware';
@@ -63,19 +64,19 @@ router.post('/onboarding/personal-info', authenticateJWT, validate(patientPerson
 
 // Auth Routes - Password Reset
 router.post('/forgot-password', authLimiter, validate(forgotPasswordSchema), asyncHandler(async (req: Request, res: Response) => {
-    const result = await patientService.forgotPassword(req.body.email);
+    const result = await recovery.requestReset(req.body.email);
     res.json({ ...result });
 }));
 
 router.post('/verify-reset-otp', otpLimiter, validate(verifyOtpSchema), asyncHandler(async (req: Request, res: Response) => {
     const { email, otp } = req.body;
-    const result = await patientService.verifyResetOtp(email, otp);
+    const result = await recovery.verifyResetCode(email, otp);
     res.json({ success: true, data: result });
 }));
 
 router.post('/reset-password', otpLimiter, validate(resetPasswordSchema), asyncHandler(async (req: Request, res: Response) => {
     const { email, otp, newPassword } = req.body;
-    const result = await patientService.resetPassword(email, otp, newPassword);
+    const result = await recovery.resetPassword(email, otp, newPassword);
     res.json({ ...result });
 }));
 

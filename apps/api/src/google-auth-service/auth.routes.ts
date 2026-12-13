@@ -1,7 +1,11 @@
 
 import { Router } from 'express';
 import passport from 'passport';
-import { authLimiter } from '../middlewares/rateLimit';
+import { authLimiter, otpLimiter } from '../middlewares/rateLimit';
+import validate from '../middlewares/validateResource';
+import asyncHandler from '../utils/asyncHandler';
+import { forgotPasswordSchema, verifyOtpSchema, resetPasswordSchema } from './auth.schema';
+import * as recovery from './recovery.service';
 import { issueAuthCode, redeemAuthCode } from './authCode';
 
 const router = Router();
@@ -57,5 +61,18 @@ router.post('/exchange', authLimiter, (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     res.json({ success: true, data: { token } });
 });
+
+// Password recovery. The same three steps work from the patient page and the doctor page (see recovery.service.ts).
+router.post('/forgot-password', authLimiter, validate(forgotPasswordSchema), asyncHandler(async (req, res) => {
+    res.json(await recovery.requestReset(req.body.email));
+}));
+
+router.post('/verify-reset-otp', otpLimiter, validate(verifyOtpSchema), asyncHandler(async (req, res) => {
+    res.json({ success: true, data: await recovery.verifyResetCode(req.body.email, req.body.otp) });
+}));
+
+router.post('/reset-password', otpLimiter, validate(resetPasswordSchema), asyncHandler(async (req, res) => {
+    res.json(await recovery.resetPassword(req.body.email, req.body.otp, req.body.newPassword));
+}));
 
 export default router;
