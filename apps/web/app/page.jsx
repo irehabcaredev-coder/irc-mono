@@ -13,7 +13,7 @@ import { CONCERN_OPTIONS } from '@/lib/patientConcerns.mjs'
 const CONCERNS = CONCERN_OPTIONS
 
 const STEPS = [
-  { title: 'Search', text: 'Choose what you need help with and your city. You can narrow the results by language.' },
+  { title: 'Search', text: 'Choose what you need help with and your city. You can narrow the results by age, online or in-person visits, and language.' },
   { title: 'Compare', text: 'Read each specialist’s profile: their qualification, years of experience and the languages they speak.' },
   { title: 'Get in touch', text: 'Call the specialist, message them on WhatsApp, or arrange an online consultation.' },
 ]
