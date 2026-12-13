@@ -12,7 +12,7 @@ import HelpLink from '@/components/HelpLink'
 // What the visitor was doing when they were asked to log in
 function loginReason(action) {
   if (!action) return null
-  const who = action.doctorName || 'this doctor'
+  const who = action.doctorName || 'this specialist'
   const start = 'Log in, or create a free account,'
   switch (action.type) {
     case 'REQUEST': return `${start} to request an appointment with ${who}.`

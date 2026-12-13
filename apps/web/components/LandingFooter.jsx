@@ -18,7 +18,7 @@ export default function LandingFooter() {
           <div>
             <BrandWordmark size="lg" variant="dark" />
             <p className="mt-4 max-w-[26rem] text-[14px] leading-[1.6] text-on-ink-muted">
-              Helping people find audiologists and speech therapists, and helping those doctors reach the patients who need them.
+              Helping people find audiologists and speech-language pathologists, and helping those specialists reach the patients who need them.
             </p>
           </div>
 
@@ -27,7 +27,7 @@ export default function LandingFooter() {
             <ul className="mt-3">
               <li>
                 <Link href="/patients" className={link}>
-                  Find doctors
+                  Find specialists
                 </Link>
               </li>
             </ul>

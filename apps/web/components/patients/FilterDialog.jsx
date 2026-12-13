@@ -4,11 +4,11 @@ import { useEffect, useRef } from 'react'
 import { X } from 'lucide-react'
 import SelectMenu from '@/components/ui/SelectMenu'
 
+// A specialist who is both an audiologist and a speech-language pathologist is listed under either choice
 export const DOCTOR_TYPES = [
   { value: '', label: 'Any' },
   { value: 'AUDIOLOGIST', label: 'Audiologist' },
-  { value: 'SPEECH_THERAPIST', label: 'Speech therapist' },
-  { value: 'BOTH', label: 'Both' },
+  { value: 'SPEECH_THERAPIST', label: 'Speech-Language Pathologist' },
 ]
 
 export const SORT_OPTIONS = [
@@ -20,7 +20,7 @@ export const SORT_OPTIONS = [
 const label = 'mb-1.5 block text-[13px] font-medium text-ink'
 
 /**
- * The extra filters, kept out of the main row so the page stays simple: language, the kind of doctor, how to
+ * The extra filters, kept out of the main row so the page stays simple: language, the specialist type, how to
  * sort, and a name search. Changes apply straight away; the count in the button shows how many are on.
  */
 export default function FilterDialog({ open, onClose, languageOptions, values, onChange, onClear, resultCount }) {
@@ -56,14 +56,14 @@ export default function FilterDialog({ open, onClose, languageOptions, values, o
         <div className="mt-6 space-y-6">
           <div>
             <label htmlFor="filter-language" className={label}>
-              Language
+              Preferred language
             </label>
             <SelectMenu id="filter-language" value={values.language} onChange={(v) => onChange({ language: v })} options={languageOptions} />
           </div>
 
           <fieldset>
-            <legend className={label}>Type of doctor</legend>
-            <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Type of doctor">
+            <legend className={label}>Specialist type</legend>
+            <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Specialist type">
               {DOCTOR_TYPES.map((option) => {
                 const selected = values.doctorType === option.value
                 return (
@@ -87,10 +87,10 @@ export default function FilterDialog({ open, onClose, languageOptions, values, o
           <div className="flex items-start justify-between gap-4">
             <div>
               <p id="verified-label" className="text-[14px] font-semibold text-ink">
-                Verified doctors only
+                Verified specialists only
               </p>
               <p id="verified-hint" className="mt-0.5 text-[13px] leading-[1.45] text-muted">
-                Their registration has been checked. Verified doctors are listed first either way.
+                Their registration has been checked. Verified specialists are listed first either way.
               </p>
             </div>
             <button
@@ -118,7 +118,7 @@ export default function FilterDialog({ open, onClose, languageOptions, values, o
 
           <div>
             <label htmlFor="filter-name" className={label}>
-              Doctor or clinic name
+              Specialist or clinic name
             </label>
             <input
               id="filter-name"
@@ -143,7 +143,7 @@ export default function FilterDialog({ open, onClose, languageOptions, values, o
             onClick={onClose}
             className="min-h-[48px] flex-1 rounded-control bg-primary px-4 text-[14px] font-semibold text-white transition-colors hover:bg-primary-hover active:bg-primary-pressed"
           >
-            {resultCount > 0 ? `Show ${resultCount} ${resultCount === 1 ? 'doctor' : 'doctors'}` : 'Done'}
+            {resultCount > 0 ? `Show ${resultCount} ${resultCount === 1 ? 'specialist' : 'specialists'}` : 'Done'}
           </button>
         </div>
       </div>

@@ -6,7 +6,7 @@ import { useDoctorStore } from '@/store/useDoctorStore'
 import { fetchDoctorProfile } from '@/lib/doctorApi'
 import ConcernsEditor from '@/components/doctor/ConcernsEditor'
 
-/** "What you treat" on the doctor's profile page. Saved straight to the server; not shown on the public profile. */
+/** "What you treat" on the doctor's profile page. Saved straight to the server; shown on the public profile. */
 export default function ConcernsSection() {
   const doctorAuth = useDoctorStore((state) => state.doctorAuth)
   const [saved, setSaved] = useState(false)

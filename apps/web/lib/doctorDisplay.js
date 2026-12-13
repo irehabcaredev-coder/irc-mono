@@ -2,10 +2,10 @@
 // invents or fills in missing information.
 
 const SPECIALTY_LABELS = {
-  both: 'Audiologist and speech therapist',
+  both: 'Audiologist and Speech-Language Pathologist',
   audiologist: 'Audiologist',
-  'speech therapist': 'Speech therapist',
-  speech_therapist: 'Speech therapist',
+  'speech therapist': 'Speech-Language Pathologist',
+  speech_therapist: 'Speech-Language Pathologist',
 }
 
 /**

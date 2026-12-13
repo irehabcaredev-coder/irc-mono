@@ -364,6 +364,8 @@ router.get('/:id',authenticateJWT, asyncHandler(async (req: AuthenticatedRequest
     const doctor = await doctorService.findDoctorById(req.params.id as string);
     if (!doctor) throw new AppError('Doctor not found', NOT_FOUND);
     const viewerDoctorId = req.user?.type === 'doctor' ? req.user.doctorId : null;
+    // A deleted profile is only readable by its owner
+    if (doctor.deletedAt && viewerDoctorId !== doctor.id) throw new AppError('Doctor not found', NOT_FOUND);
     if (viewerDoctorId === doctor.id) await rciService.startComplianceGraceIfNeeded(doctor);
     const current = viewerDoctorId === doctor.id ? (await doctorService.findDoctorById(doctor.id)) || doctor : doctor;
     const data: Record<string, any> = presentDoctor(current, viewerDoctorId);

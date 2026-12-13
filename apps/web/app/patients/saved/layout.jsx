@@ -1,5 +1,5 @@
-// The browser tab title for this part of the site ("Saved doctors - iRehabCare")
-export const metadata = { title: 'Saved doctors' }
+// The browser tab title for this part of the site ("Saved specialists - iRehabCare")
+export const metadata = { title: 'Saved specialists' }
 
 export default function Layout({ children }) {
   return children

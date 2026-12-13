@@ -35,9 +35,9 @@ import BusyLabel from '@/components/ui/BusyLabel'
 import HelpLink from '@/components/HelpLink'
 import TimeSelect, { hoursSummary } from '@/components/ui/TimeSelect'
 import { experienceError } from '@/lib/experience.mjs'
+import { SPECIALTY_OPTIONS } from '@/lib/doctorOptions'
 
 const genders = ['Male', 'Female', 'Other', 'Prefer not to say']
-const specialties = ['Audiologist', 'Speech Therapist', 'Both']
 const daysOfWeek = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 
 const currentYear = new Date().getFullYear()
@@ -786,7 +786,7 @@ function OnboardingContent() {
                       if (errors.specialty) setErrors((prev) => ({ ...prev, specialty: null }))
                     }}
                     placeholder="Select specialty"
-                    options={specialties.map((spec) => ({ value: spec, label: spec }))}
+                    options={SPECIALTY_OPTIONS}
                   />
                   {errors.specialty && (
                     <p className="mt-1 text-sm text-accent-red">{errors.specialty}</p>

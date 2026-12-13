@@ -34,20 +34,20 @@ function PublicDoctor() {
           <div className="h-[260px] animate-pulse rounded-card border border-line bg-subtle" aria-busy="true" aria-label="Loading" />
         ) : error || !data ? (
           <section className="rounded-card border border-line bg-surface p-6 text-center sm:p-10">
-            <h1 className="text-[24px] font-bold leading-[1.2] text-ink">We could not find this doctor</h1>
+            <h1 className="text-[24px] font-bold leading-[1.2] text-ink">We could not find this specialist</h1>
             <p className="mt-2 text-[15px] text-body">The link may be wrong, or the profile is no longer listed.</p>
             <Link href="/patients" className="mt-6 inline-flex min-h-[48px] items-center rounded-control bg-primary px-6 text-[14px] font-semibold text-white hover:bg-primary-hover">
-              Find a doctor
+              Find a specialist
             </Link>
           </section>
         ) : (
           <>
             <h1 className="sr-only">{data.name}</h1>
-            <DoctorCard doctor={data} />
+            <DoctorCard doctor={data} showExpertise />
             <p className="mt-6 text-center text-[14px] text-body">
               Looking for someone else?{' '}
               <Link href="/patients" className="font-semibold text-primary hover:text-primary-hover">
-                Find doctors
+                Find specialists
               </Link>
             </p>
           </>

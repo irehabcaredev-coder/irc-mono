@@ -1,7 +1,7 @@
 
 import { PrismaClient, Doctor, OnboardingStep, DayOfWeek, Gender } from '@prisma/client';
 import prisma from '../config/prisma';
-import { CONCERNS_FOR_FILTER } from './concerns';
+import { concernRuleFor } from './concerns';
 import * as fileService from '../file-service/file.service';
 import { removeAvatar } from '../file-service/avatar.service';
 import bcrypt from 'bcrypt';
@@ -169,14 +169,11 @@ const buildSearchFilter = (search: string) => {
     });
 };
 
-// The patient page filters by tab key (AUDIOLOGIST, CHILD_SPEECH, ...); doctors store AUDIOLOGIST, SPEECH_THERAPIST or BOTH,
-// and BOTH covers either side. Child/adult speech and hearing test are not stored separately.
+// Which kinds of clinician can offer what the patient picked: the concern's own rule (see concerns.ts), or "both" alone.
 const specialtiesForFilter = (specialty: string): string[] | null => {
     const key = specialty.trim().toUpperCase().replace(/[\s-]+/g, '_');
-    if (key === 'AUDIOLOGIST' || key === 'HEARING_TEST') return ['AUDIOLOGIST', 'BOTH'];
-    if (['SPEECH_THERAPIST', 'CHILD_SPEECH', 'ADULT_SPEECH'].includes(key)) return ['SPEECH_THERAPIST', 'BOTH'];
     if (key === 'BOTH') return ['BOTH'];
-    return null;
+    return concernRuleFor(key)?.specialties ?? null;
 };
 
 // Doctors' specialties are stored as typed by the sign-up form ("Audiologist", "Speech Therapist", "Both"), so
@@ -191,9 +188,13 @@ const specialtyIn = (keys: string[]) => ({
     OR: keys.flatMap((k) => SPECIALTY_SPELLINGS[k] ?? []).map((v) => ({ specialty: { equals: v, mode: 'insensitive' as const } })),
 });
 
-/** Exactly this kind of doctor: only audiologists, only speech therapists, or only those who are both. */
+/**
+ * The specialist-type filter. A clinician who is both an audiologist and a speech-language pathologist is listed under
+ * either choice. (BOTH alone still means only those who are both.)
+ */
 const doctorTypeFilter = (type: string) => {
     const key = type.trim().toUpperCase().replace(/[\s-]+/g, '_');
+    if (key === 'AUDIOLOGIST' || key === 'SPEECH_THERAPIST') return specialtyIn([key, 'BOTH']);
     return SPECIALTY_SPELLINGS[key] ? specialtyIn([key]) : null;
 };
 
@@ -211,6 +212,7 @@ const NOT_VERIFIED = { AND: [{ rciRegistrationId: null }, { rciCardVerifiedAt: n
 
 const LIST_SELECT = {
     id: true,
+    concerns: true,
     name: true,
     profileImageKey: true,
     specialty: true,
@@ -250,10 +252,13 @@ export const getAllDoctors = async (page: number = 1, limit: number = 10, specia
 
         if (specialty) {
             const allowed = specialtiesForFilter(specialty);
-            const wanted = CONCERNS_FOR_FILTER[specialty.trim().toUpperCase().replace(/[\s-]+/g, '_')];
-            if (allowed && wanted) {
-                // Doctors who ticked a matching concern, plus doctors who have not ticked any yet and fit by specialty
-                and.push({ OR: [{ concerns: { hasSome: wanted } }, { AND: [{ concerns: { isEmpty: true } }, specialtyIn(allowed)] }] });
+            const rule = concernRuleFor(specialty);
+            if (allowed && rule) {
+                const ticked = { concerns: { hasSome: rule.expertise } };
+                // Services only appropriately qualified clinicians may be shown for (swallowing and feeding, balance, cochlear
+                // implants) need the clinician to have ticked them. For the rest, a clinician who has not ticked anything yet
+                // is still shown when their specialty fits.
+                and.push(rule.strict ? { AND: [ticked, specialtyIn(allowed)] } : { OR: [ticked, { AND: [{ concerns: { isEmpty: true } }, specialtyIn(allowed)] }] });
             } else {
                 and.push(allowed ? specialtyIn(allowed) : { specialty: { contains: specialty, mode: 'insensitive' } });
             }

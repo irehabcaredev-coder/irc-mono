@@ -32,18 +32,11 @@ const languages = ['English', 'Hindi', 'Bengali', 'Assamese', 'Tamil', 'Telugu',
 
 import { Suspense } from 'react'
 import { withTitle } from '@/lib/doctorDisplay'
+import { CONCERN_OPTIONS, isConcernValue, normalizeConcern } from '@/lib/patientConcerns.mjs'
 import { patientViewUrl, tabForView, viewForTab } from '@/lib/patientViews'
 
 // Doctors are loaded a page at a time as the patient scrolls, until every doctor has been shown
 const PAGE_SIZE = 12
-
-const CONCERN_OPTIONS = [
-  { value: '', label: 'Any concern' },
-  { value: 'AUDIOLOGIST', label: 'Hearing loss or hearing test' },
-  { value: 'SPEECH_THERAPIST', label: 'Speech and communication' },
-  { value: 'CHILD_SPEECH', label: "Child's speech development" },
-  { value: 'ADULT_SPEECH', label: 'Adult speech difficulty' },
-]
 
 const LANGUAGE_OPTIONS = [{ value: '', label: 'Any language' }, ...languages.map((l) => ({ value: l, label: l }))]
 
@@ -63,7 +56,8 @@ function PatientsContent() {
   const setSearchQuery = usePatientStore((state) => state.setSearchQuery)
   const setActiveTab = usePatientStore((state) => state.setActiveTab)
   const setSelectedLanguage = usePatientStore((state) => state.setSelectedLanguage)
-  const selectedConcern = usePatientStore((state) => state.selectedConcern)
+  // A concern saved by an older version (or a bad link) counts as "All concerns"
+  const selectedConcern = normalizeConcern(usePatientStore((state) => state.selectedConcern))
   const selectedCity = usePatientStore((state) => state.selectedCity)
   const setSelectedConcern = usePatientStore((state) => state.setSelectedConcern)
   const setSelectedCity = usePatientStore((state) => state.setSelectedCity)
@@ -210,18 +204,17 @@ function PatientsContent() {
     }
   }, [isHydrated, oauthPending, tokenFromUrl, searchParams, setAuthSuccess, router, openAuthModal, setAuthStep, setTempPatientId])
 
-  // The API maps these tab keys to the specialties doctors actually store
-  const SPECIALTY_TABS = ['AUDIOLOGIST', 'SPEECH_THERAPIST', 'CHILD_SPEECH', 'ADULT_SPEECH', 'HEARING_TEST']
-  const getSpecialtyFromTab = (tab) => (SPECIALTY_TABS.includes(tab) ? tab : undefined)
+  // The API turns the chosen concern into the clinical expertise it means (see concerns.ts)
+  const getSpecialtyFromTab = (tab) => (isConcernValue(tab) ? tab : undefined)
 
   // The doctor list shows on every tab except the patient's dashboard, Ask AI and appointments
   const listShown = tabReady && activeTab !== 'APPOINTMENTS' && !(isAuthed && (activeTab === 'DASHBOARD' || activeTab === 'CHAT_AI'))
-  const listSpecialty = SPECIALTY_TABS.includes(selectedConcern) ? selectedConcern : getSpecialtyFromTab(activeTab)
+  const listSpecialty = selectedConcern || getSpecialtyFromTab(activeTab)
   const listSaved = activeTab === 'SAVED_DOCTORS' ? 'true' : undefined
 
   // Does the chosen city have any doctors for the other filters? If not, the list shows doctors from other cities
   // instead of an empty page.
-  const specialtyForQuery = SPECIALTY_TABS.includes(selectedConcern) ? selectedConcern : getSpecialtyFromTab(activeTab)
+  const specialtyForQuery = selectedConcern || getSpecialtyFromTab(activeTab)
   const { data: cityMatches, isLoading: probing } = useQuery({
     queryKey: ['cityProbe', selectedCity, specialtyForQuery, selectedDoctorType, verifiedOnly, selectedLanguage, searchQuery],
     queryFn: async () => {
@@ -346,18 +339,18 @@ function PatientsContent() {
 
     return (
       <div className="mx-auto max-w-[920px] px-4 pb-16 pt-8 sm:px-6 lg:px-8">
-        <h1 className="text-[28px] font-bold leading-[1.2] text-ink sm:text-[32px]">Find a doctor</h1>
+        <h1 className="text-[28px] font-bold leading-[1.2] text-ink sm:text-[32px]">Find a specialist</h1>
 
         {/* The two things most people filter by sit in the row; everything else is behind the Filters button */}
         <form
           role="search"
-          aria-label="Find a doctor"
+          aria-label="Find a specialist"
           onSubmit={(e) => e.preventDefault()}
           className="mt-6 grid gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end"
         >
           <div>
             <label htmlFor="filter-concern" className={filterLabel}>
-              Concern
+              How can we help you?
             </label>
             <SelectMenu id="filter-concern" value={selectedConcern} onChange={setSelectedConcern} options={CONCERN_OPTIONS} />
           </div>
@@ -413,10 +406,10 @@ function PatientsContent() {
         {/* How many, and a way back */}
         <div className="mt-6 flex min-h-[44px] items-center justify-between gap-4 border-b border-line pb-3">
           <p className="text-[15px] text-body" aria-live="polite">
-            {listLoading ? 'Finding doctors...' : total > 0 ? `${total} ${total === 1 ? 'doctor' : 'doctors'}${showingOtherCities ? ' in other cities' : selectedCity ? ` in ${selectedCity}` : ''}` : ''}
+            {listLoading ? 'Finding specialists...' : total > 0 ? `${total} ${total === 1 ? 'specialist' : 'specialists'}${showingOtherCities ? ' in other cities' : selectedCity ? ` in ${selectedCity}` : ''}` : ''}
             {!listLoading && total > 1 && (
               <span className="block text-[13px] text-muted">
-                Verified doctors first, then {sortBy === 'experience_asc' ? 'the least' : 'the most'} experienced.
+                Verified specialists first, then {sortBy === 'experience_asc' ? 'the least' : 'the most'} experienced.
               </span>
             )}
           </p>
@@ -447,7 +440,7 @@ function PatientsContent() {
           <div role="status" className="mt-6 rounded-card border border-line bg-surface p-4 sm:p-5">
             <p className="text-[15px] font-semibold text-ink">No doctors found in {selectedCity}</p>
             <p className="mt-1 text-[14px] leading-[1.5] text-body">
-              Here are doctors in other cities who match your other filters.
+              Here are specialists in other cities who match your other filters.
             </p>
             <button
               type="button"
@@ -461,7 +454,7 @@ function PatientsContent() {
 
         <div className="mt-6">
           {listLoading ? (
-            <div className="space-y-4" aria-busy="true" aria-label="Loading doctors">
+            <div className="space-y-4" aria-busy="true" aria-label="Loading specialists">
               {[1, 2, 3].map((i) => (
                 <div key={i} className="h-[230px] animate-pulse rounded-card border border-line bg-subtle" />
               ))}
@@ -485,14 +478,14 @@ function PatientsContent() {
                     disabled={isFetchingNextPage}
                     className="mt-3 min-h-[48px] rounded-control border border-line-strong bg-surface px-6 text-[14px] font-semibold text-ink transition-colors hover:bg-subtle disabled:opacity-60"
                   >
-                    {isFetchingNextPage ? 'Loading...' : 'Show more doctors'}
+                    {isFetchingNextPage ? 'Loading...' : 'Show more specialists'}
                   </button>
                 </div>
               ) : null}
             </div>
           ) : (
             <div className="rounded-card border border-line bg-surface px-6 py-12 text-center">
-              <h2 className="text-[18px] font-semibold text-ink">No doctors match these filters</h2>
+              <h2 className="text-[18px] font-semibold text-ink">No specialists match these filters</h2>
               <p className="mt-2 text-[15px] text-body">Try a different city or language, or clear the filters to see everyone.</p>
               {hasFilters && (
                 <button
@@ -605,11 +598,11 @@ function PatientAppointments({ isAuthed, openAuthModal }) {
         </span>
         <h2 className="mt-4 text-[22px] font-bold leading-[1.25] text-ink">No appointments yet</h2>
         <p className="mx-auto mt-2 max-w-sm text-[15px] leading-[1.55] text-body">
-          Find a doctor and request an appointment. When the doctor confirms a time, it shows up here.
+          Find a specialist and request an appointment. When the specialist confirms a time, it shows up here.
         </p>
         <div className="mt-6 flex flex-col justify-center gap-2 sm:flex-row">
           <button type="button" onClick={findDoctors} className="min-h-[48px] rounded-control bg-primary px-6 text-[14px] font-semibold text-white transition-colors hover:bg-primary-hover active:bg-primary-pressed">
-            Find a doctor
+            Find a specialist
           </button>
           <button type="button" onClick={() => setActiveTab('CHAT_AI')} className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-control border border-line-strong bg-surface px-6 text-[14px] font-semibold text-ink transition-colors hover:bg-subtle">
             <Sparkles className="h-4 w-4" aria-hidden="true" />
@@ -634,7 +627,7 @@ function PatientAppointments({ isAuthed, openAuthModal }) {
                   key={apt.id}
                   appointment={apt}
                   onJoin={(id) => router.push(`/meeting/${id}`)}
-                  onNote={(a, tab) => setThread({ id: a.doctorId, name: withTitle(a.doctor?.name || 'your doctor'), tab })}
+                  onNote={(a, tab) => setThread({ id: a.doctorId, name: withTitle(a.doctor?.name || 'your specialist'), tab })}
                   onChange={setChangeFor}
                 />
               ))}
@@ -643,7 +636,7 @@ function PatientAppointments({ isAuthed, openAuthModal }) {
         ),
       )}
       {thread && <MessageThreadDialog otherId={thread.id} otherName={thread.name} initialTab={thread.tab} asPatient onClose={() => setThread(null)} />}
-      {changeFor && <ChangeRequestDialog appointment={changeFor} doctorName={withTitle(changeFor.doctor?.name || 'your doctor')} onClose={() => setChangeFor(null)} />}
+      {changeFor && <ChangeRequestDialog appointment={changeFor} doctorName={withTitle(changeFor.doctor?.name || 'your specialist')} onClose={() => setChangeFor(null)} />}
     </div>
   )
 }

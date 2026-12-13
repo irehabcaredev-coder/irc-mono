@@ -10,7 +10,7 @@ import { fetchDoctorProfile, removeDoctorAvatar, updateMyProfile, uploadCredenti
 import { countryOf, suggestTimezone, timezoneLabel } from '@/lib/countryConfig'
 import BankDetailsTab from '@/components/doctor/profile/BankDetailsTab'
 import { mapDaysFromAPI, mapDaysToAPI, mapGenderFromAPI, mapGenderToAPI, transformApiProfileToUI } from '@/lib/dataTransformers'
-import { DAYS, GENDERS, SPECIALTIES, normalizeSpecialty } from '@/lib/doctorOptions'
+import { DAYS, GENDERS, SPECIALTY_OPTIONS, normalizeSpecialty, specialtyName } from '@/lib/doctorOptions'
 import { isValidE164, PHONE_ERROR } from '@/lib/phone'
 import DashboardSidebar from '@/components/doctor/DashboardSidebar'
 import SectionCard, { ChipGroup, Fact, errCls, fieldCls, labelCls } from '@/components/doctor/profile/SectionCard'
@@ -141,7 +141,7 @@ export default function ProfilePage() {
                     <span className="rounded-sm bg-warning-light px-2 py-0.5 text-[13px] font-semibold text-warning-text">Verification pending</span>
                   )}
                 </div>
-                <p className="mt-1 text-[15px] text-body">{[specialty, place].filter(Boolean).join(' · ')}</p>
+                <p className="mt-1 text-[15px] text-body">{[specialtyName(specialty), place].filter(Boolean).join(' · ')}</p>
                 {!verified && !usa && (
                   <p className="mt-2 text-[14px] text-body">
                     Not verified yet.{' '}
@@ -251,7 +251,7 @@ export default function ProfilePage() {
                 title="Professional"
                 view={() => (
                   <dl className="grid gap-4 sm:grid-cols-2">
-                    <Fact label="Specialty">{specialty}</Fact>
+                    <Fact label="Specialty">{specialtyName(specialty)}</Fact>
                     <Fact label="Experience">{profile.yearsOfExperience != null ? `${profile.yearsOfExperience} years` : ''}</Fact>
                     <Fact label="Qualification">{profile.latestQualification}</Fact>
                     {usa && (
@@ -272,7 +272,7 @@ export default function ProfilePage() {
                       <label htmlFor="pf-specialty" className={labelCls}>
                         Specialty
                       </label>
-                      <SelectMenu id="pf-specialty" value={d.specialty} onChange={(v) => set({ specialty: v })} placeholder="Select" options={SPECIALTIES.map((s) => ({ value: s, label: s }))} />
+                      <SelectMenu id="pf-specialty" value={d.specialty} onChange={(v) => set({ specialty: v })} placeholder="Select" options={SPECIALTY_OPTIONS} />
                       <p className="mt-1.5 text-[13px] text-muted">Changing this can remove things you ticked under &ldquo;What you treat&rdquo; that no longer fit.</p>
                     </div>
                     {usa && (
