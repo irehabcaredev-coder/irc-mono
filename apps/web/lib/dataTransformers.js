@@ -281,6 +281,8 @@ export function transformApiDoctorToCard(apiDoctor) {
     availableTiming: apiDoctor.availableTiming || '',
     // Only doctors whose registration was actually verified get the badge
     verified: apiDoctor.rciVerified === true,
+    // Areas of clinical expertise the clinician ticked (keys; see lib/concerns.js for the words)
+    expertise: Array.isArray(apiDoctor.concerns) ? apiDoctor.concerns : [],
   }
 }
 

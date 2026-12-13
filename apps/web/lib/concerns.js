@@ -1,5 +1,5 @@
 // Areas of clinical expertise: what a clinician treats, in the professional terms used in the field. Clinicians tick these
-// when they register; patients never see them. Patients choose a concern in plain words (lib/patientConcerns.mjs) and the
+// when they register, and they are shown on the clinician's public profile. Patients choose a concern in plain words (lib/patientConcerns.mjs) and the
 // server maps it to the expertise here (apps/api/src/doctor-service/concerns.ts, which also checks them): keep both in step.
 
 export const CONCERN_GROUPS = [
@@ -45,4 +45,10 @@ export function groupsForSpecialty(specialty = '') {
 export function keepValidConcerns(specialty, concerns = []) {
   const allowed = new Set(groupsForSpecialty(specialty).flatMap((g) => g.items.map((i) => i.key)))
   return concerns.filter((c) => allowed.has(c))
+}
+
+/** The words for the expertise keys, in the order of the list above. Unknown keys (an old saved one) are left out. */
+export function expertiseLabels(keys = []) {
+  const wanted = new Set(keys)
+  return CONCERN_GROUPS.flatMap((g) => g.items).filter((i) => wanted.has(i.key)).map((i) => i.label)
 }

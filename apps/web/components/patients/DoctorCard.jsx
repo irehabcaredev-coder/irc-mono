@@ -1,11 +1,12 @@
 'use client'
 
 import { useRouter } from 'next/navigation'
-import { BadgeCheck, Bookmark, BookmarkCheck, Clock, Globe, MapPin, MessageCircle, Phone, Video } from 'lucide-react'
+import { BadgeCheck, Bookmark, BookmarkCheck, Clock, Globe, MapPin, MessageCircle, Phone, Video, Stethoscope } from 'lucide-react'
 import { usePatientStore } from '@/store/usePatientStore'
 import { whatsappUrl } from '@/lib/phone'
 import { describeAvailability } from '@/lib/availability'
 import { experienceText, tidyCase, languagesPreview, locationLine, qualificationText, specialtyLabel } from '@/lib/doctorDisplay'
+import { expertiseLabels } from '@/lib/concerns'
 import Avatar from '@/components/Avatar'
 
 const iconButton =
@@ -15,7 +16,8 @@ const iconButton =
  * One doctor in the list. It shows only what the doctor entered, and shows nothing for anything they left empty.
  * One main button (View profile); asking for an appointment, calling and WhatsApp are secondary.
  */
-export default function DoctorCard({ doctor }) {
+// `showExpertise` lists the clinician's areas of expertise on the card; the lists leave it off to stay short (the profile has it)
+export default function DoctorCard({ doctor, showExpertise = false }) {
   const router = useRouter()
   const savedDoctorIds = usePatientStore((state) => state.savedDoctorIds)
   const requestedDoctorIds = usePatientStore((state) => state.requestedDoctorIds)
@@ -74,6 +76,7 @@ export default function DoctorCard({ doctor }) {
   const shownName = tidyCase(doctor.name)
   const availability = describeAvailability({ days: doctor.availableDays, timing: doctor.availableTiming, country: doctor.country, timeZone: doctor.timezone })
   const { shown: languages, extra } = languagesPreview(doctor.languages)
+  const expertise = expertiseLabels(doctor.expertise)
 
   return (
     <article className="rounded-card border border-line bg-surface p-5 sm:p-6">
@@ -121,6 +124,12 @@ export default function DoctorCard({ doctor }) {
       </div>
 
       <ul className="mt-4 space-y-2 text-[14px] leading-[1.45] text-body">
+        {showExpertise && expertise.length > 0 && (
+          <li className="flex items-start gap-2.5">
+            <Stethoscope className="mt-0.5 h-4 w-4 shrink-0 text-muted" aria-hidden="true" />
+            <span>{expertise.join(', ')}</span>
+          </li>
+        )}
         {location && (
           <li className="flex items-start gap-2.5">
             <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-muted" aria-hidden="true" />

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { BadgeCheck, Clock, Globe, GraduationCap, MapPin, MessageCircle, Phone, Video, X } from 'lucide-react'
+import { BadgeCheck, Clock, Globe, GraduationCap, MapPin, MessageCircle, Phone, Stethoscope, Video, X } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import { usePatientStore } from '@/store/usePatientStore'
 import { fetchDoctorProfile } from '@/lib/doctorApi'
@@ -10,6 +10,7 @@ import { transformApiDoctorToCard } from '@/lib/dataTransformers'
 import { whatsappUrl } from '@/lib/phone'
 import { describeAvailability } from '@/lib/availability'
 import { experienceText, tidyCase, locationLine, qualificationText, specialtyLabel } from '@/lib/doctorDisplay'
+import { expertiseLabels } from '@/lib/concerns'
 import Avatar from '@/components/Avatar'
 
 export default function DoctorProfile() {
@@ -99,6 +100,7 @@ export default function DoctorProfile() {
   const shownName = tidyCase(doctor.name)
   const availability = describeAvailability({ days: doctor.availableDays, timing: doctor.availableTiming, country: doctor.country, timeZone: doctor.timezone })
   const isRequested = requestedDoctorIds.includes(doctor.id)
+  const expertise = expertiseLabels(doctor.expertise)
 
   const row = (Icon, label, content) =>
     content ? (
@@ -131,6 +133,19 @@ export default function DoctorProfile() {
 
       <dl className="mt-6 space-y-4">
         {row(GraduationCap, 'Qualification and experience', [qualification, experience].filter(Boolean).join(' · '))}
+        {row(
+          Stethoscope,
+          'Areas of expertise',
+          expertise.length > 0 && (
+            <ul className="mt-1 flex flex-wrap gap-2">
+              {expertise.map((label) => (
+                <li key={label} className="rounded-sm bg-subtle px-2.5 py-1 text-[13px] leading-[1.4] text-ink">
+                  {label}
+                </li>
+              ))}
+            </ul>
+          ),
+        )}
         {row(MapPin, 'Practice', location)}
         {row(
           Clock,
