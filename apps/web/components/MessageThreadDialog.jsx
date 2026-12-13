@@ -83,10 +83,10 @@ export default function MessageThreadDialog({ otherId, otherName, asPatient, onC
             <p className="mt-0.5 text-[13px] text-muted">
               {tab === 'files'
                 ? asPatient
-                  ? 'Share reports with this doctor. Only this doctor can see them.'
+                  ? 'Share reports with this specialist. Only this specialist can see them.'
                   : 'Files shared in this conversation. Only you and the patient can see them.'
                 : asPatient
-                  ? 'Ask a question or share an update. The doctor replies when they can.'
+                  ? 'Ask a question or share an update. The specialist replies when they can.'
                   : 'Reply when it suits you. There is no live chat.'}
             </p>
           </div>
@@ -137,7 +137,7 @@ export default function MessageThreadDialog({ otherId, otherName, asPatient, onC
 
         <form onSubmit={send} className="border-t border-line p-5" noValidate>
           {data && !canSend ? (
-            <p className="text-[14px] leading-[1.5] text-body">You have sent a few notes already. You can write again once the doctor replies.</p>
+            <p className="text-[14px] leading-[1.5] text-body">You have sent a few notes already. You can write again once the specialist replies.</p>
           ) : (
             <>
               <label htmlFor="thread-text" className="sr-only">
