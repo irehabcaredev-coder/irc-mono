@@ -148,6 +148,7 @@ export function transformProfessionalDetailsToAPI(professionalData) {
   return {
     specialty: professionalData.specialty || '',
     concerns: professionalData.concerns || [],
+    ageGroups: professionalData.ageGroups || [],
     certificationType: professionalData.certificationType || undefined,
     certificationNumber: professionalData.certificationNumber || undefined,
     stateLicenseNumber: professionalData.stateLicenseNumber || undefined,
@@ -170,6 +171,7 @@ export function transformPracticeDetailsToAPI(practiceData) {
     timezone: practiceData.timezone || '',
     availableDays: mapDaysToAPI(practiceData.availableDays || []),
     availableTiming: formatTimingToAPI(practiceData.timings),
+    consultationModes: practiceData.consultationModes || [],
   }
 }
 
@@ -214,6 +216,7 @@ export function transformApiProfileToUI(apiProfile) {
     professional: {
       specialty: apiProfile.specialty || '',
       concerns: apiProfile.concerns || [],
+      ageGroups: apiProfile.ageGroups || [],
       certificationType: apiProfile.certificationType || '',
       certificationNumber: apiProfile.certificationNumber || '',
       stateLicenseNumber: apiProfile.stateLicenseNumber || '',
@@ -230,6 +233,7 @@ export function transformApiProfileToUI(apiProfile) {
       timezone: apiProfile.timezone || '',
       availableDays: mapDaysFromAPI(apiProfile.availableDays || []),
       timings: formatTimingFromAPI(apiProfile.availableTiming),
+      consultationModes: apiProfile.consultationModes || [],
     },
     payment: {
       consultationFee: apiProfile.consultationFee || 0,
@@ -273,8 +277,10 @@ export function transformApiDoctorToCard(apiDoctor) {
     timezone: apiDoctor.timezone || '',
     experienceYears: apiDoctor.yearsOfExperience || 0,
     languages: apiDoctor.languages || [],
-    // Doctors are not asked how they consult, so nothing is shown for it
-    consultModes: [],
+    // How they see patients (empty on an older profile, which counts as online)
+    consultModes: Array.isArray(apiDoctor.consultationModes) ? apiDoctor.consultationModes : [],
+    // The ages they see (empty = not said yet)
+    ageGroups: Array.isArray(apiDoctor.ageGroups) ? apiDoctor.ageGroups : [],
     phone: apiDoctor.contactNumber || '',
     whatsapp: apiDoctor.whatsappNumber || apiDoctor.contactNumber || '',
     availableDays: apiDoctor.availableDays || [],

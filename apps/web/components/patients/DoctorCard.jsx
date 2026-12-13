@@ -1,12 +1,13 @@
 'use client'
 
 import { useRouter } from 'next/navigation'
-import { BadgeCheck, Bookmark, BookmarkCheck, Clock, Globe, MapPin, MessageCircle, Phone, Video, Stethoscope } from 'lucide-react'
+import { BadgeCheck, Bookmark, BookmarkCheck, Clock, Globe, MapPin, MessageCircle, Phone, Video, Stethoscope, Users } from 'lucide-react'
 import { usePatientStore } from '@/store/usePatientStore'
 import { whatsappUrl } from '@/lib/phone'
 import { describeAvailability } from '@/lib/availability'
 import { experienceText, tidyCase, languagesPreview, locationLine, qualificationText, specialtyLabel } from '@/lib/doctorDisplay'
 import { expertiseLabels } from '@/lib/concerns'
+import { agesText, visitLine } from '@/lib/practiceOptions.mjs'
 import Avatar from '@/components/Avatar'
 
 const iconButton =
@@ -130,6 +131,12 @@ export default function DoctorCard({ doctor, showExpertise = false }) {
             <span>{expertise.join(', ')}</span>
           </li>
         )}
+        {showExpertise && agesText(doctor.ageGroups) && (
+          <li className="flex items-start gap-2.5">
+            <Users className="mt-0.5 h-4 w-4 shrink-0 text-muted" aria-hidden="true" />
+            <span>Sees: {agesText(doctor.ageGroups)}</span>
+          </li>
+        )}
         {location && (
           <li className="flex items-start gap-2.5">
             <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-muted" aria-hidden="true" />
@@ -163,7 +170,7 @@ export default function DoctorCard({ doctor, showExpertise = false }) {
         )}
         <li className="flex items-start gap-2.5">
           <Video className="mt-0.5 h-4 w-4 shrink-0 text-muted" aria-hidden="true" />
-          <span>Video call appointment</span>
+          <span>{visitLine(doctor.consultModes)}</span>
         </li>
       </ul>
 

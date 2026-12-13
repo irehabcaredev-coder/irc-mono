@@ -3,6 +3,7 @@
 import { useEffect, useRef } from 'react'
 import { X } from 'lucide-react'
 import SelectMenu from '@/components/ui/SelectMenu'
+import { AGE_OPTIONS, MODE_OPTIONS, COUNTRY_OPTIONS } from '@/lib/practiceOptions.mjs'
 
 // A specialist who is both an audiologist and a speech-language pathologist is listed under either choice
 export const DOCTOR_TYPES = [
@@ -10,6 +11,10 @@ export const DOCTOR_TYPES = [
   { value: 'AUDIOLOGIST', label: 'Audiologist' },
   { value: 'SPEECH_THERAPIST', label: 'Speech-Language Pathologist' },
 ]
+
+export const AGE_FILTER_OPTIONS = [{ value: '', label: 'Any age' }, ...AGE_OPTIONS]
+export const MODE_FILTER_OPTIONS = [{ value: '', label: 'Any' }, ...MODE_OPTIONS]
+export const COUNTRY_FILTER_OPTIONS = [{ value: '', label: 'All countries' }, ...COUNTRY_OPTIONS]
 
 export const SORT_OPTIONS = [
   { value: '', label: 'Most experienced first (usual order)' },
@@ -19,8 +24,36 @@ export const SORT_OPTIONS = [
 
 const label = 'mb-1.5 block text-[13px] font-medium text-ink'
 
+/** A short question with a few answers shown as buttons (one can be picked) */
+function ChoiceRow({ legend, options, value, onPick }) {
+  return (
+    <fieldset>
+      <legend className={label}>{legend}</legend>
+      <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={legend}>
+        {options.map((option) => {
+          const selected = value === option.value
+          return (
+            <button
+              key={option.value || 'any'}
+              type="button"
+              role="radio"
+              aria-checked={selected}
+              onClick={() => onPick(option.value)}
+              className={`min-h-[44px] rounded-control border px-4 text-[14px] font-semibold transition-colors ${
+                selected ? 'border-primary bg-primary-light text-primary' : 'border-line-strong bg-surface text-ink hover:bg-subtle'
+              }`}
+            >
+              {option.label}
+            </button>
+          )
+        })}
+      </div>
+    </fieldset>
+  )
+}
+
 /**
- * The extra filters, kept out of the main row so the page stays simple: language, the specialist type, how to
+ * The extra filters, kept out of the main row so the page stays simple: specialist type, age, consultation type, language, country, how to
  * sort, and a name search. Changes apply straight away; the count in the button shows how many are on.
  */
 export default function FilterDialog({ open, onClose, languageOptions, values, onChange, onClear, resultCount }) {
@@ -54,6 +87,17 @@ export default function FilterDialog({ open, onClose, languageOptions, values, o
         </h2>
 
         <div className="mt-6 space-y-6">
+          <ChoiceRow legend="Specialist type" options={DOCTOR_TYPES} value={values.doctorType} onPick={(v) => onChange({ doctorType: v })} />
+
+          <div>
+            <label htmlFor="filter-age" className={label}>
+              Patient age
+            </label>
+            <SelectMenu id="filter-age" value={values.age} onChange={(v) => onChange({ age: v })} options={AGE_FILTER_OPTIONS} />
+          </div>
+
+          <ChoiceRow legend="Consultation type" options={MODE_FILTER_OPTIONS} value={values.mode} onPick={(v) => onChange({ mode: v })} />
+
           <div>
             <label htmlFor="filter-language" className={label}>
               Preferred language
@@ -61,28 +105,13 @@ export default function FilterDialog({ open, onClose, languageOptions, values, o
             <SelectMenu id="filter-language" value={values.language} onChange={(v) => onChange({ language: v })} options={languageOptions} />
           </div>
 
-          <fieldset>
-            <legend className={label}>Specialist type</legend>
-            <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Specialist type">
-              {DOCTOR_TYPES.map((option) => {
-                const selected = values.doctorType === option.value
-                return (
-                  <button
-                    key={option.value || 'any'}
-                    type="button"
-                    role="radio"
-                    aria-checked={selected}
-                    onClick={() => onChange({ doctorType: option.value })}
-                    className={`min-h-[44px] rounded-control border px-4 text-[14px] font-semibold transition-colors ${
-                      selected ? 'border-primary bg-primary-light text-primary' : 'border-line-strong bg-surface text-ink hover:bg-subtle'
-                    }`}
-                  >
-                    {option.label}
-                  </button>
-                )
-              })}
-            </div>
-          </fieldset>
+          <div>
+            <label htmlFor="filter-country" className={label}>
+              Country
+            </label>
+            <SelectMenu id="filter-country" value={values.country} onChange={(v) => onChange({ country: v })} options={COUNTRY_FILTER_OPTIONS} />
+            <p className="mt-1.5 text-[13px] leading-[1.45] text-muted">Specialists are registered to practise in one country. Pick yours to see who can see you.</p>
+          </div>
 
           <div className="flex items-start justify-between gap-4">
             <div>

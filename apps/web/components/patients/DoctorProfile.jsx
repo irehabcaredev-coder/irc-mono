@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { BadgeCheck, Clock, Globe, GraduationCap, MapPin, MessageCircle, Phone, Stethoscope, Video, X } from 'lucide-react'
+import { BadgeCheck, Clock, Globe, GraduationCap, MapPin, MessageCircle, Phone, Stethoscope, Users, Video, X } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import { usePatientStore } from '@/store/usePatientStore'
 import { fetchDoctorProfile } from '@/lib/doctorApi'
@@ -11,6 +11,7 @@ import { whatsappUrl } from '@/lib/phone'
 import { describeAvailability } from '@/lib/availability'
 import { experienceText, tidyCase, locationLine, qualificationText, specialtyLabel } from '@/lib/doctorDisplay'
 import { expertiseLabels } from '@/lib/concerns'
+import { agesText, visitSentence } from '@/lib/practiceOptions.mjs'
 import Avatar from '@/components/Avatar'
 
 export default function DoctorProfile() {
@@ -146,6 +147,7 @@ export default function DoctorProfile() {
             </ul>
           ),
         )}
+        {row(Users, 'Patient ages', agesText(doctor.ageGroups))}
         {row(MapPin, 'Practice', location)}
         {row(
           Clock,
@@ -165,7 +167,7 @@ export default function DoctorProfile() {
           ),
         )}
         {row(Globe, 'Languages', doctor.languages.join(', '))}
-        {row(Video, 'How the appointment happens', 'By video call, on your phone or computer. Nothing to install: you join from a link.')}
+        {row(Video, 'How the appointment happens', visitSentence(doctor.consultModes))}
       </dl>
 
       <div className="mt-8 flex flex-col gap-2 sm:flex-row">
