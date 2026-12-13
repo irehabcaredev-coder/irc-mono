@@ -12,6 +12,7 @@ import { BRAND_NAME } from '@/lib/brand'
 import PasswordInput from '@/components/ui/PasswordInput'
 import { savePendingSignup, readPendingSignup, clearPendingSignup } from '@/lib/pendingSignup.mjs'
 import BusyLabel from '@/components/ui/BusyLabel'
+import ForgotPasswordFlow from '@/components/auth/ForgotPasswordFlow'
 import HelpLink from '@/components/HelpLink'
 
 export default function AuthPage() {
@@ -20,6 +21,7 @@ export default function AuthPage() {
   const doctorAuth = useDoctorStore((state) => state.doctorAuth)
 
   const [mode, setMode] = useState('login') // 'login' | 'register'
+  const [forgot, setForgot] = useState(false) // the password reset screens, shown in place of the log-in form
 
   // The doctors' landing page links here with ?mode=register so "Join as a doctor" opens the sign-up form
   // ...and Google sign-in sends people back with ?auth_error=consent_required when a new account did not accept the policy
@@ -241,6 +243,7 @@ export default function AuthPage() {
   const switchMode = (next) => {
     clearPendingSignup()
     setMode(next)
+    setForgot(false)
     setOtpSent(false)
     setOtp('')
     setEmail('')
@@ -256,7 +259,7 @@ export default function AuthPage() {
   const primaryBtn =
     'w-full min-h-[48px] rounded-control bg-primary px-4 text-[14px] font-semibold text-white transition-colors hover:bg-primary-hover active:bg-primary-pressed disabled:cursor-not-allowed disabled:bg-disabled-bg disabled:text-disabled-text'
   const linkBtn = 'font-semibold text-primary hover:text-primary-hover'
-  const heading = otpSent ? 'Check your email' : isLogin ? 'Doctor log in' : `Join ${BRAND_NAME}`
+  const heading = forgot ? 'Reset your password' : otpSent ? 'Check your email' : isLogin ? 'Doctor log in' : `Join ${BRAND_NAME}`
 
   return (
     <div className="min-h-screen bg-page px-4 pb-16 pt-6 sm:px-6">
@@ -269,7 +272,7 @@ export default function AuthPage() {
       <main className="mx-auto mt-8 flex justify-center sm:mt-12">
         <div className="w-full max-w-[440px] rounded-card border border-line bg-surface p-6 sm:p-8">
           <h1 className="text-[26px] font-bold leading-[1.2] text-ink">{heading}</h1>
-          {!otpSent && !isLogin && <p className="mt-2 text-[15px] text-body">Create your doctor account to get started.</p>}
+          {!forgot && !otpSent && !isLogin && <p className="mt-2 text-[15px] text-body">Create your doctor account to get started.</p>}
 
           {error && (
             <p role="alert" className="mt-5 rounded-control bg-error-light p-3 text-[14px] text-error">
@@ -295,7 +298,24 @@ export default function AuthPage() {
             </p>
           )}
 
-          {!otpSent ? (
+          {forgot ? (
+            <div className="mt-6">
+              <ForgotPasswordFlow
+                initialEmail={email}
+                onBack={() => {
+                  setForgot(false)
+                  setError('')
+                }}
+                onDone={(doneEmail) => {
+                  setForgot(false)
+                  setEmail(doneEmail)
+                  setPassword('')
+                  setError('')
+                  setSuccess('Your password was changed. Please log in with the new one.')
+                }}
+              />
+            </div>
+          ) : !otpSent ? (
             <div className="mt-6">
               <form onSubmit={isLogin ? handleLogin : handleCreateAccount} noValidate className="space-y-5">
                 <div>
@@ -314,9 +334,24 @@ export default function AuthPage() {
                 </div>
 
                 <div>
-                  <label htmlFor="password" className="mb-1.5 block text-[13px] font-medium text-ink">
-                    Password
-                  </label>
+                  <div className="flex items-baseline justify-between">
+                    <label htmlFor="password" className="mb-1.5 block text-[13px] font-medium text-ink">
+                      Password
+                    </label>
+                    {isLogin && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setError('')
+                          setSuccess('')
+                          setForgot(true)
+                        }}
+                        className="mb-1.5 text-[13px] font-medium text-primary hover:text-primary-hover"
+                      >
+                        Forgot password?
+                      </button>
+                    )}
+                  </div>
                   <PasswordInput
                     id="password"
                     autoComplete={isLogin ? 'current-password' : 'new-password'}

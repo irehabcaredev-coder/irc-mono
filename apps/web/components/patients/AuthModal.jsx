@@ -15,6 +15,7 @@ import CityPicker from '@/components/CityPicker'
 import PhoneInput from '@/components/PhoneInput'
 import { isValidE164, whatsappUrl, PHONE_ERROR } from '@/lib/phone'
 import PasswordInput from '@/components/ui/PasswordInput'
+import ForgotPasswordFlow from '@/components/auth/ForgotPasswordFlow'
 import { savePendingSignup, readPendingSignup, clearPendingSignup } from '@/lib/pendingSignup.mjs'
 import BusyLabel from '@/components/ui/BusyLabel'
 
@@ -96,13 +97,8 @@ export default function AuthModal({ variant = 'modal' }) {
     }
   }, [variant, setAuthMode, setAuthStep])
 
-  // Forgot Password State
-  const [forgotPasswordStep, setForgotPasswordStep] = useState(0) // 0: email, 1: otp, 2: new password
-  const [resetEmail, setResetEmail] = useState('')
-  const [resetOtp, setResetOtp] = useState('')
-  const [newPassword, setNewPassword] = useState('')
-  const [resetError, setResetError] = useState('')
-  const [resetSuccess, setResetSuccess] = useState('')
+  // Set after a password was reset, shown above the log-in form
+  const [loginNotice, setLoginNotice] = useState('')
 
   useEffect(() => {
     if (resendTimer > 0) {
@@ -491,202 +487,6 @@ export default function AuthModal({ variant = 'modal' }) {
 
 
 
-  const handleForgotPassword = async () => {
-    if (!resetEmail || !resetEmail.includes('@')) {
-      setResetError('Please enter a valid email address')
-      return
-    }
-
-    setResetError('')
-    setIsLoading(true)
-
-    try {
-      const { forgotPassword } = await import('@/lib/patientApi')
-      await forgotPassword(resetEmail)
-      setForgotPasswordStep(1)
-      setResetSuccess('OTP sent to your email')
-    } catch (error) {
-      if (error instanceof ApiError) {
-        setResetError(error.message || 'Failed to send OTP')
-      } else {
-        setResetError('An error occurred. Please try again.')
-      }
-    } finally {
-      setIsLoading(false)
-    }
-  }
-
-  const handleVerifyResetOtp = async () => {
-    if (resetOtp.length !== 6) return
-
-    setResetError('')
-    setIsLoading(true)
-
-    try {
-      const { verifyResetOtp } = await import('@/lib/patientApi')
-      await verifyResetOtp(resetEmail, resetOtp)
-      setForgotPasswordStep(2)
-      setResetSuccess('OTP verified. Please enter new password.')
-    } catch (error) {
-      if (error instanceof ApiError) {
-        setResetError(error.message || 'Invalid OTP')
-      } else {
-        setResetError('An error occurred. Please try again.')
-      }
-    } finally {
-      setIsLoading(false)
-    }
-  }
-
-  const handleResetPassword = async () => {
-    if (!newPassword || newPassword.length < 8) {
-      setResetError('Password must be at least 8 characters')
-      return
-    }
-    const passwordRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,}$/
-    if (!newPassword || !passwordRegex.test(newPassword)) {
-      setResetError('Password must be at least 8 characters with uppercase, lowercase, and number')
-      return
-    }
-
-    setResetError('')
-    setIsLoading(true)
-
-    try {
-      const { resetPassword } = await import('@/lib/patientApi')
-      await resetPassword(resetEmail, resetOtp, newPassword)
-      setResetSuccess('Password reset successfully. Please login.')
-      setTimeout(() => {
-        setAuthMode('login')
-        setAuthStep(1)
-        setForgotPasswordStep(0)
-        setEmail(resetEmail)
-        setResetEmail('')
-        setResetOtp('')
-        setNewPassword('')
-        setResetSuccess('')
-      }, 2000)
-    } catch (error) {
-      if (error instanceof ApiError) {
-        setResetError(error.message || 'Failed to reset password')
-      } else {
-        setResetError('An error occurred. Please try again.')
-      }
-    } finally {
-      setIsLoading(false)
-    }
-  }
-
-  const renderForgotPassword = () => (
-    <div className="space-y-5">
-      {resetSuccess && (
-        <p role="status" className="rounded-control bg-success-light p-3 text-[14px] text-success-text">
-          {resetSuccess}
-        </p>
-      )}
-
-      {forgotPasswordStep === 0 && (
-        <>
-          <div>
-            <label htmlFor="reset-email" className={labelCls}>
-              Email
-            </label>
-            <input
-              id="reset-email"
-              type="email"
-              inputMode="email"
-              autoComplete="email"
-              value={resetEmail}
-              onChange={(e) => {
-                setResetEmail(e.target.value)
-                setResetError('')
-              }}
-              className={inputCls(false)}
-            />
-            <p className="mt-1.5 text-[13px] text-muted">We will email you a code to reset your password.</p>
-          </div>
-          <button type="button" onClick={handleForgotPassword} disabled={!resetEmail || isLoading} className={primaryBtn}>
-            {isLoading ? <BusyLabel>Sending...</BusyLabel> : 'Send code'}
-          </button>
-        </>
-      )}
-
-      {forgotPasswordStep === 1 && (
-        <>
-          <div>
-            <label htmlFor="reset-otp" className={labelCls}>
-              Enter the 6-digit code
-            </label>
-            <input
-              id="reset-otp"
-              type="text"
-              inputMode="numeric"
-              autoComplete="one-time-code"
-              value={resetOtp}
-              onChange={(e) => {
-                setResetOtp(e.target.value.replace(/\D/g, '').slice(0, 6))
-                setResetError('')
-              }}
-              maxLength={6}
-              className={`${inputCls(false)} text-center text-[24px] tracking-[0.4em] tabular`}
-            />
-          </div>
-          <button type="button" onClick={handleVerifyResetOtp} disabled={resetOtp.length !== 6 || isLoading} className={primaryBtn}>
-            {isLoading ? 'Checking...' : 'Continue'}
-          </button>
-        </>
-      )}
-
-      {forgotPasswordStep === 2 && (
-        <>
-          <div>
-            <label htmlFor="reset-password" className={labelCls}>
-              New password
-            </label>
-            <PasswordInput
-              id="reset-password"
-              autoComplete="new-password"
-              value={newPassword}
-              onChange={(e) => {
-                setNewPassword(e.target.value)
-                setResetError('')
-              }}
-              aria-describedby="reset-password-hint"
-              className={inputCls(false)}
-            />
-            <p id="reset-password-hint" className="mt-1.5 text-[13px] text-muted">
-              At least 8 characters, with an uppercase letter, a lowercase letter and a number.
-            </p>
-          </div>
-          <button type="button" onClick={handleResetPassword} disabled={!newPassword || isLoading} className={primaryBtn}>
-            {isLoading ? <BusyLabel>Saving...</BusyLabel> : 'Reset password'}
-          </button>
-        </>
-      )}
-
-      {resetError && (
-        <p role="alert" className="text-[14px] text-error">
-          {resetError}
-        </p>
-      )}
-
-      <p className="text-center text-[14px]">
-        <button
-          type="button"
-          onClick={() => {
-            setForgotPasswordStep(0)
-            setAuthMode('login')
-            setResetError('')
-            setResetSuccess('')
-          }}
-          className={linkBtn}
-        >
-          Back to log in
-        </button>
-      </p>
-    </div>
-  )
-
   const resetForm = () => {
     setAuthStep(1)
     setEmail('')
@@ -743,11 +543,29 @@ export default function AuthModal({ variant = 'modal' }) {
 
       <div className="mt-6">
         {authMode === 'forgot-password' ? (
-          renderForgotPassword()
+          <ForgotPasswordFlow
+            initialEmail={email}
+            onBack={() => {
+              setAuthMode('login')
+              setAuthStep(1)
+            }}
+            onDone={(doneEmail) => {
+              setEmail(doneEmail)
+              setPassword('')
+              setLoginNotice('Your password was changed. Please log in with the new one.')
+              setAuthMode('login')
+              setAuthStep(1)
+            }}
+          />
         ) : (
           <>
             {authStep === 1 && (
               <div>
+                {isLogin && loginNotice && (
+                  <p role="status" className="mb-5 rounded-control bg-success-light p-3 text-[14px] text-success-text">
+                    {loginNotice}
+                  </p>
+                )}
                 <form
                   noValidate
                   onSubmit={(e) => {
@@ -804,11 +622,8 @@ export default function AuthModal({ variant = 'modal' }) {
                         <button
                           type="button"
                           onClick={() => {
+                            setLoginNotice('')
                             setAuthMode('forgot-password')
-                            setForgotPasswordStep(0)
-                            setResetEmail(email) // Pre-fill email if available
-                            setResetError('')
-                            setResetSuccess('')
                           }}
                           className="mb-1.5 text-[13px] font-medium text-primary hover:text-primary-hover"
                         >
