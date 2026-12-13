@@ -152,13 +152,13 @@ router.post('/onboarding/professional-info', authenticateJWT, validate(onboardin
         if (certNumber && !certificationType) throw new AppError('Choose whether the number is a CCC-SLP or a CCC-A', BAD_REQUEST);
         credential = { certificationType, certificationNumber: certNumber || null, stateLicenseNumber: stateLicenseNumber?.trim() || null };
     }
-    const updated = await doctorService.updateDoctorProfile(doctorId, { ...professional, ...credential, concerns, onboardingStep: 'AVAILABILITY_COMPLETE' }); 
+    const updated = await doctorService.updateDoctorProfile(doctorId, { ...professional, ...credential, concerns, ...(professional.ageGroups ? { ageGroups: [...new Set(professional.ageGroups)] } : {}), onboardingStep: 'AVAILABILITY_COMPLETE' }); 
     res.json({ success: true, data: updated });
 }));
 
 router.post('/onboarding/availability', authenticateJWT, validate(onboardingAvailabilitySchema), asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
     const doctorId = onboardingDoctorId(req);
-    const { doctorId: _ignored, consultationFee, timezone, postalCode, ...data } = req.body;
+    const { doctorId: _ignored, consultationFee, timezone, postalCode, consultationModes, ...data } = req.body;
     await rciService.assertRciVerified(doctorId);
     await assertAgreementAccepted(doctorId);
     const doctor = await doctorService.findDoctorById(doctorId);
@@ -178,6 +178,7 @@ router.post('/onboarding/availability', authenticateJWT, validate(onboardingAvai
         postalCode: cfg.postalCodeRequired ? postalCode : null,
         timezone: clock,
         consultationFee: Math.round(consultationFee * 100),
+        consultationModes: [...new Set(consultationModes ?? ['ONLINE'])],
         onboardingStep: 'COMPLETE',
     });
     res.json({ success: true, data: presentDoctor(updated, doctorId) });
@@ -218,6 +219,9 @@ router.get('/', asyncHandler(async (req: Request, res: Response) => {
         verifiedOnly: req.query.verifiedOnly === 'true',
         savedOnly: req.query.saved === 'true',
         patientId: viewer?.type === 'patient' ? viewer.id : null,
+        age: typeof req.query.age === 'string' ? req.query.age : undefined,
+        mode: typeof req.query.mode === 'string' ? req.query.mode : undefined,
+        country: typeof req.query.country === 'string' ? req.query.country : undefined,
     });
     res.json({ success: true, ...result });
 }));
