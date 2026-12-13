@@ -25,6 +25,8 @@ import {
 import Header from '@/components/doctor/Header'
 import SelectMenu from '@/components/ui/SelectMenu'
 import ConcernPicker from '@/components/doctor/ConcernPicker'
+import ChoiceChips from '@/components/doctor/ChoiceChips'
+import { AGE_OPTIONS, MODE_OPTIONS } from '@/lib/practiceOptions.mjs'
 import { COUNTRY_LIST, countryOf, suggestTimezone } from '@/lib/countryConfig'
 import { checkFile } from '@/lib/imageCompress'
 import { keepValidConcerns } from '@/lib/concerns'
@@ -112,6 +114,7 @@ function OnboardingContent() {
   const [professionalData, setProfessionalData] = useState(doctorProfile.professional || {
     specialty: '',
     concerns: [],
+    ageGroups: [],
     certificationType: '',
     certificationNumber: '',
     stateLicenseNumber: '',
@@ -131,6 +134,8 @@ function OnboardingContent() {
       from: '',
       to: '',
     },
+    // Every appointment on the site is a video call, so online starts ticked; in-person is for those who also see patients at their practice
+    consultationModes: ['ONLINE'],
   })
 
   // Registration ends with the consultation fee, in the doctor's currency. Bank details are added later from the profile.
@@ -344,6 +349,7 @@ function OnboardingContent() {
       } else if (!(professionalData?.concerns?.length > 0)) {
         newErrors.concerns = 'Choose at least one thing you treat'
       }
+      if (!(professionalData?.ageGroups?.length > 0)) newErrors.ageGroups = 'Choose at least one age group'
       if (
         professionalData?.yearsOfExperience === null ||
         professionalData?.yearsOfExperience === undefined ||
@@ -379,6 +385,7 @@ function OnboardingContent() {
       if (!practiceData?.availableDays || practiceData.availableDays.length === 0) {
         newErrors.availableDays = 'Please select at least one day'
       }
+      if (!((practiceData?.consultationModes ?? ['ONLINE']).length > 0)) newErrors.consultationModes = 'Choose how you see patients'
       if (!practiceData?.timings?.from || !practiceData?.timings?.to) {
         newErrors.timings = 'Please select both start and end time'
       } else {
@@ -435,7 +442,7 @@ function OnboardingContent() {
         }
       } else if (stepNum === 4) {
         // Submit Availability
-        const apiData = transformPracticeDetailsToAPI({ ...practiceData, country, timezone: practiceData.timezone || cfg.defaultTimezone })
+        const apiData = transformPracticeDetailsToAPI({ ...practiceData, country, timezone: practiceData.timezone || cfg.defaultTimezone, consultationModes: practiceData.consultationModes ?? ['ONLINE'] })
         const result = await submitAvailability(doctorId, { ...apiData, consultationFee: Number(paymentData.consultationFee) })
 
         if (result.success && result.data) {
@@ -801,6 +808,21 @@ function OnboardingContent() {
                     }}
                     error={errors.concerns}
                   />
+
+                  <div className="mt-6">
+                    <ChoiceChips
+                      id="ob-ages"
+                      legend="Which ages do you see? *"
+                      hint="Tick everything that applies. Patients can search by age. It is shown on your public profile."
+                      options={AGE_OPTIONS}
+                      value={professionalData?.ageGroups || []}
+                      onChange={(ageGroups) => {
+                        setProfessionalData((prev) => ({ ...prev, ageGroups }))
+                        if (errors.ageGroups) setErrors((prev) => ({ ...prev, ageGroups: null }))
+                      }}
+                      error={errors.ageGroups}
+                    />
+                  </div>
                 </div>
 
                 <div className="grid grid-cols-2 gap-4">
@@ -1101,6 +1123,19 @@ function OnboardingContent() {
                     <p className="rounded-lg bg-gray-50 px-4 py-3 text-sm text-gray-700">{cfg.timezones[0].label}</p>
                   )}
                 </div>
+
+                <ChoiceChips
+                  id="ob-modes"
+                  legend="How do you see patients? *"
+                  hint="Online is by video call on this site. Choose in-person if patients can also visit you at the address above."
+                  options={MODE_OPTIONS}
+                  value={practiceData?.consultationModes ?? ['ONLINE']}
+                  onChange={(consultationModes) => {
+                    setPracticeData((prev) => ({ ...prev, consultationModes }))
+                    if (errors.consultationModes) setErrors((prev) => ({ ...prev, consultationModes: null }))
+                  }}
+                  error={errors.consultationModes}
+                />
 
                 <div>
                   <label htmlFor="ob-fee" className="block text-sm font-medium text-gray-700 mb-2">

@@ -39,6 +39,7 @@ function profileChecklist(p) {
     // India: the RCI registration. United States: the ASHA certification, as a number or a verified certificate.
     usa ? ['ASHA certification', !!p.certificationNumber || verified] : ['RCI verification', verified],
     ['What you treat', (p.concerns || []).length > 0],
+    ['The ages you see', (p.ageGroups || []).length > 0],
     ['Address and clinic', !!p.address],
     ['Available days and timing', (p.availableDays || []).length > 0 && !!p.availableTiming],
     ['Languages you speak', (p.languages || []).length > 0],

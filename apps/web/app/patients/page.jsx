@@ -33,6 +33,8 @@ const languages = ['English', 'Hindi', 'Bengali', 'Assamese', 'Tamil', 'Telugu',
 import { Suspense } from 'react'
 import { withTitle } from '@/lib/doctorDisplay'
 import { CONCERN_OPTIONS, isConcernValue, normalizeConcern } from '@/lib/patientConcerns.mjs'
+import { AGE_OPTIONS, MODE_OPTIONS, countryName } from '@/lib/practiceOptions.mjs'
+import { fetchPatientProfile } from '@/lib/patientApi'
 import { patientViewUrl, tabForView, viewForTab } from '@/lib/patientViews'
 
 // Doctors are loaded a page at a time as the patient scrolls, until every doctor has been shown
@@ -64,6 +66,13 @@ function PatientsContent() {
   const clearFilters = usePatientStore((state) => state.clearFilters)
   const selectedDoctorType = usePatientStore((state) => state.selectedDoctorType)
   const setSelectedDoctorType = usePatientStore((state) => state.setSelectedDoctorType)
+  const selectedAge = usePatientStore((state) => state.selectedAge)
+  const setSelectedAge = usePatientStore((state) => state.setSelectedAge)
+  const selectedMode = usePatientStore((state) => state.selectedMode)
+  const setSelectedMode = usePatientStore((state) => state.setSelectedMode)
+  const pickedCountry = usePatientStore((state) => state.selectedCountry)
+  const setSelectedCountry = usePatientStore((state) => state.setSelectedCountry)
+  const myPatientId = usePatientStore((state) => state.patientProfile?.patientId)
   const sortBy = usePatientStore((state) => state.sortBy)
   const setSortBy = usePatientStore((state) => state.setSortBy)
   const verifiedOnly = usePatientStore((state) => state.verifiedOnly)
@@ -207,6 +216,16 @@ function PatientsContent() {
   // The API turns the chosen concern into the clinical expertise it means (see concerns.ts)
   const getSpecialtyFromTab = (tab) => (isConcernValue(tab) ? tab : undefined)
 
+  // Specialists are registered to practise in one country, so a signed-in patient starts on their own country. They can
+  // pick another, or all countries (picking sets it; clearing it goes back to all, not to the default).
+  const { data: myCountry } = useQuery({
+    queryKey: ['patientCountry', myPatientId],
+    queryFn: async () => (await fetchPatientProfile(myPatientId))?.data?.country || '',
+    enabled: !!isAuthed && !!myPatientId,
+    staleTime: 10 * 60 * 1000,
+  })
+  const selectedCountry = pickedCountry === null ? myCountry || '' : pickedCountry
+
   // The doctor list shows on every tab except the patient's dashboard, Ask AI and appointments
   const listShown = tabReady && activeTab !== 'APPOINTMENTS' && !(isAuthed && (activeTab === 'DASHBOARD' || activeTab === 'CHAT_AI'))
   const listSpecialty = selectedConcern || getSpecialtyFromTab(activeTab)
@@ -216,7 +235,7 @@ function PatientsContent() {
   // instead of an empty page.
   const specialtyForQuery = selectedConcern || getSpecialtyFromTab(activeTab)
   const { data: cityMatches, isLoading: probing } = useQuery({
-    queryKey: ['cityProbe', selectedCity, specialtyForQuery, selectedDoctorType, verifiedOnly, selectedLanguage, searchQuery],
+    queryKey: ['cityProbe', selectedCity, specialtyForQuery, selectedDoctorType, selectedAge, selectedMode, selectedCountry, verifiedOnly, selectedLanguage, searchQuery],
     queryFn: async () => {
       const response = await fetchAllDoctors({
         page: 1,
@@ -224,6 +243,9 @@ function PatientsContent() {
         search: [selectedCity, searchQuery].filter(Boolean).join(' '),
         specialty: specialtyForQuery,
         doctorType: selectedDoctorType || undefined,
+        age: selectedAge || undefined,
+        mode: selectedMode || undefined,
+        country: selectedCountry || undefined,
         lang: selectedLanguage || undefined,
         verifiedOnly: verifiedOnly || undefined,
         usePatientToken: true,
@@ -245,7 +267,7 @@ function PatientsContent() {
   } = useInfiniteQuery({
     // The key holds only what changes the request, so switching tabs or saving a doctor does not fetch the same list
     // again (the saved list is the one exception: it changes when a doctor is saved)
-    queryKey: ['allDoctorsInfinite', listSpecialty, listSaved, effectiveCity, selectedDoctorType, sortBy, verifiedOnly, searchQuery, selectedLanguage, listSaved ? savedDoctorIds : null],
+    queryKey: ['allDoctorsInfinite', listSpecialty, listSaved, effectiveCity, selectedDoctorType, selectedAge, selectedMode, selectedCountry, sortBy, verifiedOnly, searchQuery, selectedLanguage, listSaved ? savedDoctorIds : null],
     queryFn: async ({ pageParam = 1 }) => {
       const specialty = listSpecialty
       const saved = listSaved
@@ -256,6 +278,9 @@ function PatientsContent() {
         search: [effectiveCity, searchQuery].filter(Boolean).join(' '),
         specialty,
         doctorType: selectedDoctorType || undefined,
+        age: selectedAge || undefined,
+        mode: selectedMode || undefined,
+        country: selectedCountry || undefined,
         sortBy: sortBy || undefined,
         verifiedOnly: verifiedOnly || undefined,
         lang: selectedLanguage || undefined,
@@ -322,13 +347,16 @@ function PatientsContent() {
 
     // Default: Doctor Search/List View
     const total = infiniteData?.pages?.[0]?.total || 0
-    const hasFilters = !!(selectedConcern || selectedCity || selectedLanguage || selectedDoctorType || sortBy || verifiedOnly || searchQuery)
+    const hasFilters = !!(selectedConcern || selectedCity || selectedLanguage || selectedDoctorType || selectedAge || selectedMode || pickedCountry || sortBy || verifiedOnly || searchQuery)
     // The Filters button counts only what lives inside it
-    const extraFilterCount = [selectedLanguage, selectedDoctorType, sortBy, verifiedOnly, searchQuery].filter(Boolean).length
+    const extraFilterCount = [selectedLanguage, selectedDoctorType, selectedAge, selectedMode, selectedCountry, sortBy, verifiedOnly, searchQuery].filter(Boolean).length
     const labelOf = (options, value) => options.find((o) => o.value === value)?.label
     const activeChips = [
       selectedLanguage && { key: 'language', label: selectedLanguage, clear: () => setSelectedLanguage('') },
       selectedDoctorType && { key: 'type', label: labelOf(DOCTOR_TYPES, selectedDoctorType), clear: () => setSelectedDoctorType('') },
+      selectedAge && { key: 'age', label: `Age: ${labelOf(AGE_OPTIONS, selectedAge)}`, clear: () => setSelectedAge('') },
+      selectedMode && { key: 'mode', label: labelOf(MODE_OPTIONS, selectedMode), clear: () => setSelectedMode('') },
+      selectedCountry && { key: 'country', label: countryName(selectedCountry), clear: () => setSelectedCountry('') },
       verifiedOnly && { key: 'verified', label: 'Verified only', clear: () => setVerifiedOnly(false) },
       sortBy && { key: 'sort', label: labelOf(SORT_OPTIONS, sortBy), clear: () => setSortBy('') },
       searchQuery && { key: 'name', label: `Name: ${searchQuery}`, clear: () => setSearchQuery('') },
@@ -425,10 +453,13 @@ function PatientsContent() {
           onClose={() => setFiltersOpen(false)}
           languageOptions={LANGUAGE_OPTIONS}
           resultCount={total}
-          values={{ language: selectedLanguage, doctorType: selectedDoctorType, sortBy, verifiedOnly, name: searchQuery }}
+          values={{ language: selectedLanguage, doctorType: selectedDoctorType, age: selectedAge, mode: selectedMode, country: selectedCountry, sortBy, verifiedOnly, name: searchQuery }}
           onChange={(change) => {
             if ('language' in change) setSelectedLanguage(change.language)
             if ('doctorType' in change) setSelectedDoctorType(change.doctorType)
+            if ('age' in change) setSelectedAge(change.age)
+            if ('mode' in change) setSelectedMode(change.mode)
+            if ('country' in change) setSelectedCountry(change.country)
             if ('sortBy' in change) setSortBy(change.sortBy)
             if ('verifiedOnly' in change) setVerifiedOnly(change.verifiedOnly)
             if ('name' in change) setSearchQuery(change.name)
@@ -438,7 +469,7 @@ function PatientsContent() {
 
         {showingOtherCities && !listLoading && total > 0 && (
           <div role="status" className="mt-6 rounded-card border border-line bg-surface p-4 sm:p-5">
-            <p className="text-[15px] font-semibold text-ink">No doctors found in {selectedCity}</p>
+            <p className="text-[15px] font-semibold text-ink">No specialists found in {selectedCity}</p>
             <p className="mt-1 text-[14px] leading-[1.5] text-body">
               Here are specialists in other cities who match your other filters.
             </p>

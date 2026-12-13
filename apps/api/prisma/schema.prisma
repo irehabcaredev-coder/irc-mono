@@ -81,6 +81,10 @@ model Doctor {
     latestQualification String?
     // Areas of clinical expertise (see doctor-service/concerns.ts). Matched against patients' concerns and shown on the public profile.
     concerns            String[] @default([])
+    // The ages the clinician sees: INFANT, CHILD, ADOLESCENT, ADULT, OLDER_ADULT (see doctor-service/practice.ts). Empty = not said yet.
+    ageGroups           String[] @default([])
+    // How they see patients: ONLINE (video call) and/or IN_PERSON (at their practice address)
+    consultationModes   String[] @default([])
 
     // Availability
     address    String?

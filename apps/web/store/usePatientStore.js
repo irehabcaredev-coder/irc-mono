@@ -44,6 +44,9 @@ export const usePatientStore = create(
       selectedConcern: '', // '' | AUDIOLOGIST | SPEECH_THERAPIST | CHILD_SPEECH | ADULT_SPEECH
       selectedCity: '',
       selectedDoctorType: '', // '' | AUDIOLOGIST | SPEECH_THERAPIST | BOTH
+      selectedAge: '', // '' | INFANT | CHILD | ADOLESCENT | ADULT | OLDER_ADULT
+      selectedMode: '', // '' | ONLINE | IN_PERSON
+      selectedCountry: null, // null = the patient's own country (not chosen yet) | '' = all countries | IND | USA
       sortBy: '', // '' | experience_desc | experience_asc
       verifiedOnly: false,
 
@@ -69,9 +72,12 @@ export const usePatientStore = create(
       setSelectedConcern: (concern) => set({ selectedConcern: concern }),
       setSelectedCity: (city) => set({ selectedCity: city }),
       setSelectedDoctorType: (type) => set({ selectedDoctorType: type }),
+      setSelectedAge: (age) => set({ selectedAge: age }),
+      setSelectedMode: (mode) => set({ selectedMode: mode }),
+      setSelectedCountry: (country) => set({ selectedCountry: country }),
       setSortBy: (sortBy) => set({ sortBy }),
       setVerifiedOnly: (verifiedOnly) => set({ verifiedOnly }),
-      clearFilters: () => set({ selectedConcern: '', selectedCity: '', selectedLanguage: '', selectedDoctorType: '', sortBy: '', verifiedOnly: false, searchQuery: '' }),
+      clearFilters: () => set({ selectedConcern: '', selectedCity: '', selectedLanguage: '', selectedDoctorType: '', selectedAge: '', selectedMode: '', selectedCountry: null, sortBy: '', verifiedOnly: false, searchQuery: '' }),
 
       // Remember what a signed-out visitor was trying to do, so it happens after they log in
       setPendingAction: (action) => set({ pendingAction: action }),

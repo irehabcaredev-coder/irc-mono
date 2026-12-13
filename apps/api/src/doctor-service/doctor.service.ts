@@ -2,6 +2,7 @@
 import { PrismaClient, Doctor, OnboardingStep, DayOfWeek, Gender } from '@prisma/client';
 import prisma from '../config/prisma';
 import { concernRuleFor } from './concerns';
+import { AGE_GROUPS, CONSULTATION_MODES, COUNTRY_CODES, pickOne } from './practice';
 import * as fileService from '../file-service/file.service';
 import { removeAvatar } from '../file-service/avatar.service';
 import bcrypt from 'bcrypt';
@@ -204,6 +205,9 @@ export type DoctorListFilters = {
     verifiedOnly?: boolean; // only doctors whose registration was verified
     savedOnly?: boolean;
     patientId?: string | null; // viewer, used by savedOnly
+    age?: string; // INFANT | CHILD | ADOLESCENT | ADULT | OLDER_ADULT
+    mode?: string; // ONLINE | IN_PERSON
+    country?: string; // IND | USA: the clinician's country of practice
 };
 
 // A doctor is verified once their registration matched the RCI register or an admin approved their card
@@ -213,6 +217,8 @@ const NOT_VERIFIED = { AND: [{ rciRegistrationId: null }, { rciCardVerifiedAt: n
 const LIST_SELECT = {
     id: true,
     concerns: true,
+    ageGroups: true,
+    consultationModes: true,
     name: true,
     profileImageKey: true,
     specialty: true,
@@ -270,6 +276,18 @@ export const getAllDoctors = async (page: number = 1, limit: number = 10, specia
         }
 
         if (filters.verifiedOnly) and.push(VERIFIED);
+
+        // Patient age. A clinician who has not said which ages they see yet is still shown (it is unknown, not a no).
+        const age = pickOne(filters.age, AGE_GROUPS);
+        if (age) and.push({ OR: [{ ageGroups: { has: age } }, { ageGroups: { isEmpty: true } }] });
+
+        // How the visit happens: online, or in person at the clinician's practice
+        const mode = pickOne(filters.mode, CONSULTATION_MODES);
+        if (mode) and.push({ consultationModes: { has: mode } });
+
+        // The country the clinician is registered to practise in. A patient is only shown clinicians who practise where they are.
+        const country = pickOne(filters.country, COUNTRY_CODES);
+        if (country) and.push({ country });
 
         if (and.length) where.AND = and;
 
