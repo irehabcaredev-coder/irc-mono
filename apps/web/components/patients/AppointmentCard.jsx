@@ -22,7 +22,7 @@ export default function AppointmentCard({ appointment, onJoin, onNote, onChange 
   const upcoming = !cancelled && start > now
   const open = live || upcoming // still to come, or happening now
   const canJoinNow = live || (upcoming && start - now <= 10 * 60_000) // the call opens 10 minutes before the start
-  const doctorName = withTitle(appointment.doctor?.name || 'your doctor')
+  const doctorName = withTitle(appointment.doctor?.name || 'your specialist')
   const pending = appointment.changeRequestType
 
   const date = new Date(appointment.scheduledAt).toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'short' })
@@ -74,7 +74,7 @@ export default function AppointmentCard({ appointment, onJoin, onNote, onChange 
                 </div>
               ))}
           </dl>
-          <p className="mt-3 text-[13px] leading-[1.5] text-muted">Follow your doctor&apos;s advice. For anything urgent or unclear, send them a note or call your local emergency number.</p>
+          <p className="mt-3 text-[13px] leading-[1.5] text-muted">Follow your specialist&apos;s advice. For anything urgent or unclear, send them a note or call your local emergency number.</p>
         </div>
       )}
 

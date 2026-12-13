@@ -39,7 +39,7 @@ export default function DoctorProfile() {
   if (!profileDrawerOpen || !selectedDoctorId) return null
 
   const shell = (children) => (
-    <div className="fixed inset-0 z-[60] flex items-end justify-center bg-ink/40 p-0 sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label="Doctor profile">
+    <div className="fixed inset-0 z-[60] flex items-end justify-center bg-ink/40 p-0 sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label="Specialist profile">
       <div className="relative max-h-[92vh] w-full max-w-xl overflow-y-auto rounded-t-dialog bg-surface p-6 shadow-elev-3 sm:rounded-dialog sm:p-8">
         <button
           type="button"

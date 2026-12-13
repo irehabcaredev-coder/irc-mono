@@ -105,7 +105,7 @@ export default function ChangeRequestDialog({ appointment, doctorName, onClose }
               </p>
             </div>
 
-            <p className="mt-2 text-[13px] leading-[1.5] text-muted">This is a request. Nothing changes until the doctor confirms.</p>
+            <p className="mt-2 text-[13px] leading-[1.5] text-muted">This is a request. Nothing changes until the specialist confirms.</p>
 
             {error && (
               <p role="alert" className="mt-4 text-[14px] text-error">

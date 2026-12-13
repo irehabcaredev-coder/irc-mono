@@ -9,10 +9,10 @@ import { transformApiDoctorToCard } from '@/lib/dataTransformers'
 import { usePatientStore } from '@/store/usePatientStore'
 
 const SPECIALTY_LABEL = {
-  both: 'Audiologist and speech therapist',
+  both: 'Audiologist and Speech-Language Pathologist',
   audiologist: 'Audiologist',
-  'speech therapist': 'Speech therapist',
-  speech_therapist: 'Speech therapist',
+  'speech therapist': 'Speech-Language Pathologist',
+  speech_therapist: 'Speech-Language Pathologist',
 }
 
 const specialtyLabel = (specialty = '') => SPECIALTY_LABEL[specialty.trim().toLowerCase()] || specialty
@@ -72,24 +72,24 @@ export default function BestDoctors() {
       <div className="mx-auto max-w-[1160px]">
         <div className="mb-8 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
           <h2 id="our-doctors" className="text-[24px] font-semibold leading-[1.3] text-ink">
-            Our doctors
+            Our specialists
           </h2>
           <button
             onClick={() => router.push('/patients')}
             className="inline-flex min-h-[44px] items-center gap-1.5 rounded-control px-2 text-[14px] font-semibold text-primary hover:text-primary-hover"
           >
-            View all doctors <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            View all specialists <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
 
         {isLoading ? (
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3" aria-busy="true" aria-label="Loading doctors">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3" aria-busy="true" aria-label="Loading specialists">
             {Array.from({ length: 6 }).map((_, i) => (
               <div key={i} className="h-[152px] animate-pulse rounded-card border border-line bg-subtle" />
             ))}
           </div>
         ) : doctors.length === 0 ? (
-          <p className="text-[15px] text-body">No doctors to show right now. Please check back soon.</p>
+          <p className="text-[15px] text-body">No specialists to show right now. Please check back soon.</p>
         ) : (
           <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {doctors.map((doctor) => (

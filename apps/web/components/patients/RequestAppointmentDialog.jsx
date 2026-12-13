@@ -55,7 +55,7 @@ export default function RequestAppointmentDialog() {
 
   if (!doctorId) return null
 
-  const doctorName = doctorData?.data?.name ? withTitle(doctorData.data.name) : 'the doctor'
+  const doctorName = doctorData?.data?.name ? withTitle(doctorData.data.name) : 'the specialist'
   const patient = patientData?.data
   const hasContact = !!(patient?.name && patient?.phone)
 
@@ -148,7 +148,7 @@ export default function RequestAppointmentDialog() {
 
             <div className="mt-5">
               <label htmlFor="request-note" className="mb-1.5 block text-[13px] font-medium text-ink">
-                Anything the doctor should know (optional)
+                Anything the specialist should know (optional)
               </label>
               <textarea
                 id="request-note"
@@ -164,7 +164,7 @@ export default function RequestAppointmentDialog() {
             </div>
 
             <p className="mt-2 text-[13px] leading-[1.5] text-muted">
-              Only your name, phone number and this note are shared, and only with this doctor.
+              Only your name, phone number and this note are shared, and only with this specialist.
             </p>
 
             {error && (

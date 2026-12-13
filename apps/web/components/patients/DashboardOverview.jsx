@@ -18,22 +18,8 @@ import { whatsappUrl } from '@/lib/phone'
 import DoctorCard from '@/components/patients/DoctorCard'
 import SelectMenu from '@/components/ui/SelectMenu'
 import CityPicker from '@/components/CityPicker'
+import { CONCERN_OPTIONS, CONCERN_FROM_SIGNUP } from '@/lib/patientConcerns.mjs'
 
-const CONCERN_OPTIONS = [
-  { value: '', label: 'Any concern' },
-  { value: 'AUDIOLOGIST', label: 'Hearing loss or hearing test' },
-  { value: 'SPEECH_THERAPIST', label: 'Speech and communication' },
-  { value: 'CHILD_SPEECH', label: "Child's speech development" },
-  { value: 'ADULT_SPEECH', label: 'Adult speech difficulty' },
-]
-
-// What the patient picked as "What issues are you facing?" when they signed up
-const CONCERN_FROM_SIGNUP = {
-  hearing: 'AUDIOLOGIST',
-  'speech & communication': 'SPEECH_THERAPIST',
-  'child-related': 'CHILD_SPEECH',
-  'adult / age-related': 'ADULT_SPEECH',
-}
 
 
 const timeAgo = (iso) => {
@@ -178,7 +164,7 @@ export default function DashboardOverview() {
         {!loading && hasActivity && (
           <button type="button" onClick={() => findDoctors()} className={primaryButton}>
             <Search className="h-4 w-4" aria-hidden="true" />
-            Find a doctor
+            Find a specialist
           </button>
         )}
       </div>
@@ -203,7 +189,7 @@ export default function DashboardOverview() {
             <section aria-labelledby="saved-title">
               <div className="flex items-center justify-between gap-4">
                 <h2 id="saved-title" className="text-[20px] font-semibold text-ink">
-                  Saved doctors
+                  Saved specialists
                 </h2>
                 <Link href="/patients/saved" className="inline-flex min-h-[44px] items-center rounded-control px-2 text-[14px] font-semibold text-primary hover:text-primary-hover">
                   See all
@@ -247,7 +233,7 @@ export default function DashboardOverview() {
                   return (
                     <li key={a.id} className="flex flex-wrap items-center justify-between gap-2 p-4 sm:px-5">
                       <div>
-                        <p className="text-[15px] font-semibold text-ink">{withTitle(a.doctor?.name || 'your doctor')}</p>
+                        <p className="text-[15px] font-semibold text-ink">{withTitle(a.doctor?.name || 'your specialist')}</p>
                         <p className="text-[14px] text-body tabular">
                           {day}, {time}
                         </p>
@@ -261,7 +247,7 @@ export default function DashboardOverview() {
           )}
         </div>
       )}
-      {changeFor && <ChangeRequestDialog appointment={changeFor} doctorName={withTitle(changeFor.doctor?.name || 'your doctor')} onClose={() => setChangeFor(null)} />}
+      {changeFor && <ChangeRequestDialog appointment={changeFor} doctorName={withTitle(changeFor.doctor?.name || 'your specialist')} onClose={() => setChangeFor(null)} />}
       {thread && <MessageThreadDialog otherId={thread.id} otherName={thread.name} initialTab={thread.tab} asPatient onClose={() => setThread(null)} />}
     </div>
   )
@@ -280,7 +266,7 @@ function NextAppointment({ appointment, others, onJoin, onNote, hasReply, onChan
         {day}, {time}
       </h2>
       <p className="mt-1 text-[15px] text-body">
-        with {withTitle(appointment.doctor?.name || 'your doctor')}
+        with {withTitle(appointment.doctor?.name || 'your specialist')}
         {appointment.meetingName ? ` · ${appointment.meetingName}` : ''}
       </p>
       <p className="mt-3 text-[14px] font-semibold text-success-text">{untilText(appointment.scheduledAt, appointment.scheduledEnd)}</p>
@@ -295,10 +281,10 @@ function NextAppointment({ appointment, others, onJoin, onNote, hasReply, onChan
           <Video className="h-4 w-4" aria-hidden="true" />
           Join video call
         </button>
-        <button type="button" onClick={() => onNote(appointment.doctorId, withTitle(appointment.doctor?.name || 'your doctor'))} className={secondaryButton}>
+        <button type="button" onClick={() => onNote(appointment.doctorId, withTitle(appointment.doctor?.name || 'your specialist'))} className={secondaryButton}>
           {hasReply(appointment.doctorId) ? 'New reply' : 'Send a note'}
         </button>
-        <button type="button" onClick={() => onNote(appointment.doctorId, withTitle(appointment.doctor?.name || 'your doctor'), 'files')} className={secondaryButton}>
+        <button type="button" onClick={() => onNote(appointment.doctorId, withTitle(appointment.doctor?.name || 'your specialist'), 'files')} className={secondaryButton}>
           Upload reports
         </button>
         {!appointment.changeRequestType && new Date(appointment.scheduledAt).getTime() > Date.now() && (
@@ -358,7 +344,7 @@ function SearchPanel({ startConcern, startCity, onSearch }) {
     <div className="mt-8">
       <section aria-labelledby="find-title" className="rounded-card border border-line bg-surface p-5 sm:p-6">
         <h2 id="find-title" className="text-[22px] font-bold leading-[1.25] text-ink">
-          Find a doctor
+          Find a specialist
         </h2>
         <p className="mt-1 text-[15px] text-body">Choose what you need help with and where you are.</p>
 
@@ -371,7 +357,7 @@ function SearchPanel({ startConcern, startCity, onSearch }) {
         >
           <div>
             <label htmlFor="dash-concern" className="mb-1.5 block text-[13px] font-medium text-ink">
-              Concern
+              How can we help you?
             </label>
             <SelectMenu id="dash-concern" value={concern} onChange={setConcern} options={CONCERN_OPTIONS} />
           </div>
@@ -398,7 +384,7 @@ function SearchPanel({ startConcern, startCity, onSearch }) {
       {(isLoading || suggestions.length > 0) && (
         <section aria-labelledby="suggested-title" className="mt-10">
           <h2 id="suggested-title" className="text-[20px] font-semibold text-ink">
-            Doctors you may want to see
+            Specialists you may want to see
           </h2>
           <div className="mt-4 space-y-4">
             {isLoading

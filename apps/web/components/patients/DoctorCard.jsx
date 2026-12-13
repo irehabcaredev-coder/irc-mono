@@ -98,9 +98,9 @@ export default function DoctorCard({ doctor }) {
               type="button"
               onClick={handleSave}
               className="-mr-2 -mt-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-control text-muted hover:bg-subtle hover:text-primary"
-              aria-label={isSaved ? `Remove ${doctor.name} from saved doctors` : `Save ${doctor.name}`}
+              aria-label={isSaved ? `Remove ${doctor.name} from saved specialists` : `Save ${doctor.name}`}
               aria-pressed={isSaved}
-              title={isSaved ? 'Saved' : 'Save doctor'}
+              title={isSaved ? 'Saved' : 'Save specialist'}
             >
               {isSaved ? <BookmarkCheck className="h-5 w-5 text-primary" aria-hidden="true" /> : <Bookmark className="h-5 w-5" aria-hidden="true" />}
             </button>

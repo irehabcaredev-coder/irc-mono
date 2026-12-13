@@ -10,12 +10,12 @@ import { patientViewUrl } from '@/lib/patientViews'
 
 // Signed-in patients only. A signed-out visitor sees no menu at all: the page is just the list of doctors.
 // `when` decides whether a place is worth showing yet. A new patient (no appointment so far) sees the short menu:
-// the dashboard is their doctor search, so "Find doctors" and "Saved doctors" appear once they have had an appointment.
+// the dashboard is their doctor search, so "Find specialists" and "Saved specialists" appear once they have had an appointment.
 const TABS = [
   { id: 'DASHBOARD', label: 'Dashboard', short: 'Home', icon: LayoutDashboard },
-  { id: 'FIND_SPECIALIST', label: 'Find doctors', short: 'Doctors', icon: Search, when: (a) => a.stage === 'ACTIVE' },
+  { id: 'FIND_SPECIALIST', label: 'Find specialists', short: 'Specialists', icon: Search, when: (a) => a.stage === 'ACTIVE' },
   { id: 'APPOINTMENTS', label: 'My appointments', short: 'Visits', icon: Calendar },
-  { id: 'SAVED_DOCTORS', label: 'Saved doctors', short: 'Saved', icon: Bookmark, when: (a) => a.stage === 'ACTIVE', phoneInAccount: true },
+  { id: 'SAVED_DOCTORS', label: 'Saved specialists', short: 'Saved', icon: Bookmark, when: (a) => a.stage === 'ACTIVE', phoneInAccount: true },
   { id: 'CHAT_AI', label: 'Ask AI', short: 'Ask AI', icon: Sparkles },
 ]
 
@@ -67,7 +67,7 @@ export default function Sidebar() {
 
   const handleDeleteAccount = async () => {
     setIsCircleUserOpen(false)
-    if (!confirm('Delete your account? Your personal details, chats and saved doctors are erased now and this cannot be undone. Payment records are kept without your personal details for 7 years, as the law requires.')) return
+    if (!confirm('Delete your account? Your personal details, chats and saved specialists are erased now and this cannot be undone. Payment records are kept without your personal details for 7 years, as the law requires.')) return
     try {
       await deletePatientAccount()
       logout()

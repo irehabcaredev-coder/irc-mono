@@ -204,7 +204,7 @@ export default function SettingsPage() {
               name={name || 'Patient'}
               fallback="P"
               src={profileImageUrl}
-              hint="Optional. Only you and the doctors you consult can see this. JPG, PNG or WebP, up to 30 MB."
+              hint="Optional. Only you and the specialists you consult can see this. JPG, PNG or WebP, up to 30 MB."
               onUpload={uploadPatientAvatar}
               onRemove={removePatientAvatar}
               onChanged={(nextUrl) => {
@@ -285,7 +285,7 @@ export default function SettingsPage() {
             <label className="mt-3 flex min-h-[44px] items-start gap-3 text-[14px] leading-[1.5] text-body">
               <input type="checkbox" checked={shareWithDoctors} disabled={shareSaving} onChange={(e) => handleShareChange(e.target.checked)} className="mt-1 h-4 w-4 shrink-0" />
               <span>
-                Let doctors whose profile I view see my name, phone number and health concerns so they can contact me. If this is off, doctors only see that a patient viewed their profile. Asking a doctor for an appointment always shares your name and phone with that doctor.
+                Let specialists whose profile I view see my name, phone number and health concerns so they can contact me. If this is off, specialists only see that a patient viewed their profile. Asking a doctor for an appointment always shares your name and phone with that doctor.
               </span>
             </label>
           </section>
