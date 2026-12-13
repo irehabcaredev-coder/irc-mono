@@ -13,10 +13,15 @@ export const requestLimiter = rateLimit({ ...base, windowMs: 60 * 60_000, limit:
 /** Follow-up notes: plenty for a real conversation, far too few for spam. */
 export const messageLimiter = rateLimit({ ...base, windowMs: 60 * 60_000, limit: 30 });
 
-/** OTP checks and password resets: few guesses per email and IP, so a 6-digit code can't be brute-forced. */
+/**
+ * OTP checks and password resets: a limit per email and IP on WRONG tries, so one machine cannot sweep the 6-digit codes.
+ * Right answers are not counted, so someone who mistyped a few times can still finish. The stricter cap is per account:
+ * five wrong tries cancel a code whatever IP they come from (see recovery.service.ts).
+ */
 export const otpLimiter = rateLimit({
     ...base,
     windowMs: 10 * 60_000,
-    limit: 5,
+    limit: 10,
+    skipSuccessfulRequests: true,
     keyGenerator: (req: Request) => `${ipKeyGenerator(req.ip ?? '')}:${String(req.body?.email ?? '').toLowerCase()}`,
 });
