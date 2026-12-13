@@ -309,64 +309,6 @@ export const getAllDoctors = async (page: number = 1, limit: number = 10, specia
     }
 };
 
-export const forgotPassword = async (email: string) => {
-    try {
-        const doctor = await prisma.doctor.findUnique({ where: { email } });
-        // Same answer whether or not the account exists, so this can't be used to find out who is registered
-        if (!doctor) return { message: 'If this email is registered, an OTP has been sent.' };
-
-        const otp = generateOTP();
-        const otpExpiry = new Date(Date.now() + 10 * 60 * 1000);
-
-        await prisma.doctor.update({
-            where: { email },
-            data: { otp: hashOtp(otp), otpExpiry }
-        });
-
-        await emailService.sendEmail(email, 'Reset Password OTP', `<p>Your OTP for password reset is ${otp}</p>`);
-        
-        return { message: 'If this email is registered, an OTP has been sent.' };
-    } catch (error: any) {
-        if (error instanceof AppError) throw error;
-        throw new AppError('Error initiating password reset: ' + error.message, INTERNAL_SERVER_ERROR);
-    }
-};
-
-export const verifyResetOtp = async (email: string, otp: string) => {
-    try {
-        const doctor = await prisma.doctor.findUnique({ where: { email } });
-        if (!doctor) throw new AppError('Invalid OTP', BAD_REQUEST);
-        if (!otpMatches(doctor.otp, otp)) throw new AppError('Invalid OTP', BAD_REQUEST);
-        if (doctor.otpExpiry && new Date() > doctor.otpExpiry) throw new AppError('OTP Expired', BAD_REQUEST);
-
-        return { success: true };
-    } catch (error: any) {
-        if (error instanceof AppError) throw error;
-        throw new AppError('Error verifying reset OTP: ' + error.message, INTERNAL_SERVER_ERROR);
-    }
-};
-
-export const resetPassword = async (email: string, otp: string, newPassword: string) => {
-    try {
-        const doctor = await prisma.doctor.findUnique({ where: { email } });
-        if (!doctor) throw new AppError('Invalid OTP', BAD_REQUEST);
-        if (!otpMatches(doctor.otp, otp)) throw new AppError('Invalid OTP', BAD_REQUEST);
-        if (doctor.otpExpiry && new Date() > doctor.otpExpiry) throw new AppError('OTP Expired', BAD_REQUEST);
-
-        const hashedPassword = await bcrypt.hash(newPassword, 10);
-        
-        await prisma.doctor.update({
-            where: { email },
-            data: { password: hashedPassword, otp: null, otpExpiry: null }
-        });
-
-        return { success: true, message: 'Password reset successfully' };
-    } catch (error: any) {
-        if (error instanceof AppError) throw error;
-        throw new AppError('Error resetting password: ' + error.message, INTERNAL_SERVER_ERROR);
-    }
-};
-
 /**
  * Erases a doctor's personal and payout data now and takes the profile off the listing. Appointment and payment
  * rows stay, tied to the anonymous record, for the financial retention period (PAYMENT_RETENTION_YEARS).

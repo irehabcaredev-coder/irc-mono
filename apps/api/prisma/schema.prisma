@@ -114,6 +114,10 @@ model Doctor {
 
     otp       String?
     otpExpiry DateTime?
+    // Wrong tries at the current email code; five and the code is cancelled
+    otpAttempts Int @default(0)
+    // Logins issued before this moment are no longer accepted (set when the password is reset)
+    passwordChangedAt DateTime?
 
     viewCount Int @default(0) // Number of times doctor profile was viewed
 
@@ -188,6 +192,10 @@ model Patient {
 
     otp       String?
     otpExpiry DateTime?
+    // Wrong tries at the current email code; five and the code is cancelled
+    otpAttempts Int @default(0)
+    // Logins issued before this moment are no longer accepted (set when the password is reset)
+    passwordChangedAt DateTime?
 
     createdAt DateTime @default(now())
     updatedAt DateTime @updatedAt

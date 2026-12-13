@@ -26,7 +26,7 @@ export const authenticateJWT = (req: AuthRequest, res: Response, next: NextFunct
             return reject(res, 403, 'Your session has expired. Please sign in again.', 'INVALID_TOKEN');
         }
         try {
-            if (!(await isAccountActive(user.type, user.id))) {
+            if (!(await isAccountActive(user.type, user.id, user.iat))) {
                 return reject(res, 403, 'This account no longer exists.', 'INVALID_TOKEN');
             }
         } catch (e) {

@@ -16,7 +16,7 @@ export const getOptionalUser = async (req: Request): Promise<OptionalUser> => {
     try {
         const payload: any = jwt.verify(token, jwtSecret());
         if (!isTokenCurrent(payload) || !payload?.id || (payload.type !== 'doctor' && payload.type !== 'patient')) return null;
-        return (await isAccountActive(payload.type, payload.id)) ? { id: payload.id, type: payload.type } : null;
+        return (await isAccountActive(payload.type, payload.id, payload.iat)) ? { id: payload.id, type: payload.type } : null;
     } catch {
         return null;
     }
