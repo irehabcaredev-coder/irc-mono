@@ -1,6 +1,6 @@
 /**
  * Areas of clinical expertise: what a clinician treats, in finer detail than their specialty. Clinicians tick these when
- * they register (patients never see them). They are the professional side of search: a patient picks a concern in plain
+ * they register, and they are shown on the clinician's public profile. They are also the professional side of search: a patient picks a concern in plain
  * words (for example "Stuttering or stammering") and PATIENT_CONCERN_RULES below says which expertise that means (here
  * "Fluency Disorders"), so matching never depends on exact text. The website keeps the same list in
  * apps/web/lib/concerns.js and the patient wording in apps/web/lib/patientConcerns.js: change them together.

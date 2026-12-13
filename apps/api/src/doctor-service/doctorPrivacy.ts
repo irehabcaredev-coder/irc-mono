@@ -18,8 +18,7 @@ export const presentDoctor = <T extends Record<string, any>>(doctor: T, viewerDo
     const imageUrl = doctor.id ? avatarUrlFor('doctor', doctor.id, doctor.profileImageKey) : null;
     for (const f of SECRET_FIELDS) delete out[f];
     if (!isOwner) for (const f of PRIVATE_FIELDS) delete out[f];
-    // What a doctor treats is for matching only; only the doctor sees it
-    if (!isOwner) delete out.concerns;
+    // Areas of expertise are shown on the public profile (they are also what search matches on)
 
     out.profileImageUrl = imageUrl;
 
@@ -34,6 +33,7 @@ export const presentDoctor = <T extends Record<string, any>>(doctor: T, viewerDo
             if (RCI_REQUIRED && !verified) {
                 out.name = HIDDEN_NAME;
                 out.profileImageUrl = null;
+                out.concerns = []; // nothing about a hidden clinician is shown
             }
         }
     }

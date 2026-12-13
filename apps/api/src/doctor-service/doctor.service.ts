@@ -212,6 +212,7 @@ const NOT_VERIFIED = { AND: [{ rciRegistrationId: null }, { rciCardVerifiedAt: n
 
 const LIST_SELECT = {
     id: true,
+    concerns: true,
     name: true,
     profileImageKey: true,
     specialty: true,

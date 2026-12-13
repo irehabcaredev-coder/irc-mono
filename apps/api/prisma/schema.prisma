@@ -79,7 +79,7 @@ model Doctor {
     specialty           String?
     yearsOfExperience   Int?
     latestQualification String?
-    // What they treat, in detail (see doctor-service/concerns.ts). Used only to match patients' concerns; never shown publicly.
+    // Areas of clinical expertise (see doctor-service/concerns.ts). Matched against patients' concerns and shown on the public profile.
     concerns            String[] @default([])
 
     // Availability
