@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { useDoctorStore } from '@/store/useDoctorStore'
 import { usePatientStore } from '@/store/usePatientStore'
 import BrandWordmark from '@/components/BrandWordmark'
+import { HELP_MAILTO } from '@/lib/contact'
 
 const navLink =
   'inline-flex min-h-[44px] items-center rounded-control px-3 text-sm font-semibold text-ink transition-colors hover:bg-black/5 hover:text-primary'
@@ -32,6 +33,9 @@ export default function Header({ audience = 'patient', hideAccountLink = false }
           </Link>
 
           <nav className="flex items-center gap-1 sm:gap-2" aria-label="Main">
+            <a href={HELP_MAILTO} className={navLink}>
+              Help
+            </a>
             {hideAccountLink ? null : doctorAuth.isAuthed ? (
               <Link
                 href="/dashboard"
