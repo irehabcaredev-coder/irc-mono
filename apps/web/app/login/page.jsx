@@ -58,7 +58,7 @@ function LoginScreen() {
       <main className="mx-auto mt-8 flex flex-col items-center sm:mt-12">
         {reason && (
           <p role="status" className="mb-4 w-full max-w-[440px] rounded-card border border-primary/30 bg-primary-light px-4 py-3 text-[15px] text-ink">
-            {reason} After that, you will come straight back to this doctor.
+            {reason} After that, you will come straight back to this specialist.
           </p>
         )}
         <AuthModal variant="page" />
