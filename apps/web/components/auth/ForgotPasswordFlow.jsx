@@ -128,6 +128,22 @@ export default function ForgotPasswordFlow({ initialEmail = '', onBack, onDone }
           <button type="submit" disabled={!email || busy} className={primaryBtn}>
             {busy ? <BusyLabel>Sending...</BusyLabel> : 'Send code'}
           </button>
+          {/* Left the page to read the email and came back: the code is still good for 10 minutes */}
+          <p className="text-center text-[14px] text-body">
+            Already have a code?{' '}
+            <button
+              type="button"
+              disabled={!email.includes('@') || busy}
+              onClick={() => {
+                setError('')
+                setInfo('')
+                setStep(1)
+              }}
+              className={`${linkBtn} disabled:cursor-not-allowed disabled:opacity-50`}
+            >
+              Enter it
+            </button>
+          </p>
         </form>
       )}
 
