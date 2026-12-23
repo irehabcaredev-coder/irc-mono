@@ -27,7 +27,7 @@ export default function NotFound() {
             href="/patients"
             className="inline-flex min-h-[48px] items-center justify-center rounded-control border border-line-strong bg-surface px-5 text-[14px] font-semibold text-ink hover:bg-subtle"
           >
-            Find a doctor
+            Find a specialist
           </Link>
         </div>
       </div>

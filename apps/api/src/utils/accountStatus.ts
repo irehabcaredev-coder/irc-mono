@@ -6,15 +6,21 @@ import { issuedBeforePasswordChange } from './tokenAge';
  * deleted, and that the token was issued after the last password reset (`issuedAt` is the token's `iat`). Admin tokens are
  * checked by the admin routes themselves.
  */
-export const isAccountActive = async (type: unknown, id: unknown, issuedAt?: unknown): Promise<boolean> => {
-    if (typeof id !== 'string') return false;
-    if (type === 'doctor') {
-        const row = await prisma.doctor.findUnique({ where: { id }, select: { deletedAt: true, passwordChangedAt: true } });
-        return !!row && !row.deletedAt && !issuedBeforePasswordChange(issuedAt, row.passwordChangedAt);
+export type SessionState = 'active' | 'gone' | 'signed_out';
+
+/**
+ * Why a login token is or is not accepted: 'gone' (the account was deleted or never existed), 'signed_out' (the password was
+ * reset after this login, so the person just has to log in again) or 'active'.
+ */
+export const sessionState = async (type: unknown, id: unknown, issuedAt?: unknown): Promise<SessionState> => {
+    if (typeof id !== 'string') return 'gone';
+    if (type === 'doctor' || type === 'patient') {
+        const select = { deletedAt: true, passwordChangedAt: true };
+        const row = type === 'doctor' ? await prisma.doctor.findUnique({ where: { id }, select }) : await prisma.patient.findUnique({ where: { id }, select });
+        if (!row || row.deletedAt) return 'gone';
+        return issuedBeforePasswordChange(issuedAt, row.passwordChangedAt) ? 'signed_out' : 'active';
     }
-    if (type === 'patient') {
-        const row = await prisma.patient.findUnique({ where: { id }, select: { deletedAt: true, passwordChangedAt: true } });
-        return !!row && !row.deletedAt && !issuedBeforePasswordChange(issuedAt, row.passwordChangedAt);
-    }
-    return true;
+    return 'active';
 };
+
+export const isAccountActive = async (type: unknown, id: unknown, issuedAt?: unknown): Promise<boolean> => (await sessionState(type, id, issuedAt)) === 'active';

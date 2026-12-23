@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation'
 import { useQuery } from '@tanstack/react-query'
 import { ArrowRight, MapPin } from 'lucide-react'
 import Avatar from '@/components/Avatar'
+import { tidyCase } from '@/lib/doctorDisplay'
 import { fetchAllDoctors } from '@/lib/doctorApi'
 import { transformApiDoctorToCard } from '@/lib/dataTransformers'
 import { usePatientStore } from '@/store/usePatientStore'
@@ -31,7 +32,7 @@ const initials = (name = '') =>
 
 // Join only the parts that exist and never repeat one ("Hyderabad, Hyderabad")
 const location = (doctor) => {
-  const parts = [doctor.locality, doctor.city].map((p) => (p || '').trim()).filter(Boolean)
+  const parts = [doctor.locality, doctor.city].map((p) => tidyCase(p)).filter(Boolean)
   return [...new Set(parts)].join(', ') || 'Available online'
 }
 
@@ -101,7 +102,7 @@ export default function BestDoctors() {
                   <div className="flex items-center gap-3">
                     <Avatar src={doctor.profileImageUrl} name={doctor.name} fallback="DR" size="lg" />
                     <span className="min-w-0">
-                      <span className="block truncate text-[18px] font-semibold leading-[1.35] text-ink">{doctor.name}</span>
+                      <span className="block truncate text-[18px] font-semibold leading-[1.35] text-ink">{tidyCase(doctor.name)}</span>
                       <span className="block text-[14px] leading-[1.4] text-body">
                         {specialtyLabel(doctor.specialty)}
                       </span>

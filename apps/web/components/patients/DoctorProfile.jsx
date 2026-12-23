@@ -22,7 +22,7 @@ export default function DoctorProfile() {
   const { data: apiDoctor, isLoading } = useQuery({
     queryKey: ['doctor', selectedDoctorId],
     queryFn: () => fetchDoctorProfile(selectedDoctorId, { usePatientToken: true }),
-    enabled: !!selectedDoctorId && profileDrawerOpen,
+    enabled: !!selectedDoctorId && profileDrawerOpen && isAuthed,
   })
 
   const lastViewedRef = useRef(null)

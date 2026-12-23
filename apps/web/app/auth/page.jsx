@@ -269,7 +269,7 @@ export default function AuthPage() {
         </Link>
       </header>
 
-      <main className="mx-auto mt-8 flex justify-center sm:mt-12">
+      <main className="mx-auto mt-8 flex flex-col items-center sm:mt-12">
         <div className="w-full max-w-[440px] rounded-card border border-line bg-surface p-6 sm:p-8">
           <h1 className="text-[26px] font-bold leading-[1.2] text-ink">{heading}</h1>
           {!forgot && !otpSent && !isLogin && <p className="mt-2 text-[15px] text-body">Create your doctor account to get started.</p>}
@@ -494,7 +494,7 @@ export default function AuthPage() {
             </form>
           )}
         </div>
-        <HelpLink className="mt-6" />
+        <HelpLink className="mt-6 w-full max-w-[440px]" />
       </main>
     </div>
   )
