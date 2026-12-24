@@ -7,7 +7,9 @@ import { BAD_REQUEST, CONFLICT, NOT_FOUND } from '../utils/httpStatusCodes';
 import { putObject } from '../file-service/storage';
 import { findPrices } from './blog.claims';
 import { createHero, isScene, sceneFor, type Scene } from './blog.images';
-import { readingMinutes, uniqueSlug, isValidSlug } from './blog.slug';
+import { readingMinutes, uniqueSlug, isValidSlug, RESERVED_SLUGS } from './blog.slug';
+import { concernFor } from './blog.concern';
+import { refreshWebsite } from './blog.revalidate';
 
 export type Faq = { question: string; answer: string };
 export type Source = { title: string; url: string };
@@ -24,12 +26,13 @@ export type PostFields = {
     faq: Faq[];
     keywords: string[];
     category: string | null;
+    concern: string | null;
     sources: Source[];
     heroImageKey: string | null;
     heroImageAlt: string | null;
 };
 
-const FIELD_NAMES: (keyof PostFields)[] = ['title', 'slug', 'metaTitle', 'metaDescription', 'excerpt', 'answer', 'body', 'faq', 'keywords', 'category', 'sources', 'heroImageKey', 'heroImageAlt'];
+const FIELD_NAMES: (keyof PostFields)[] = ['title', 'slug', 'metaTitle', 'metaDescription', 'excerpt', 'answer', 'body', 'faq', 'keywords', 'category', 'concern', 'sources', 'heroImageKey', 'heroImageAlt'];
 
 const snapshotOf = (post: Record<string, any>): PostFields => Object.fromEntries(FIELD_NAMES.map((k) => [k, post[k]])) as PostFields;
 
@@ -81,7 +84,7 @@ export const nextSlot = async (): Promise<Date> => {
 };
 
 export const createPost = async (input: NewPost, adminEmail: string) => {
-    const slug = input.slug && isValidSlug(input.slug) ? input.slug : await uniqueSlug(input.title, async (s) => !!(await prisma.blogPost.findUnique({ where: { slug: s }, select: { id: true } })));
+    const slug = input.slug && isValidSlug(input.slug) ? input.slug : await uniqueSlug(input.title, async (s) => RESERVED_SLUGS.includes(s) || !!(await prisma.blogPost.findUnique({ where: { slug: s }, select: { id: true } })));
     if (input.slug && !isValidSlug(input.slug)) throw new AppError('The web address can only use lower case letters, numbers and hyphens', BAD_REQUEST);
     if (input.slug && (await prisma.blogPost.findUnique({ where: { slug }, select: { id: true } }))) throw new AppError('That web address is already used by another post', CONFLICT);
 
@@ -95,6 +98,7 @@ export const createPost = async (input: NewPost, adminEmail: string) => {
         faq: input.faq ?? [],
         keywords: input.keywords ?? [],
         category: input.category ?? null,
+        concern: input.concern ?? concernFor(`${input.title} ${input.category ?? ''} ${(input.keywords ?? []).join(' ')}`),
         sources: input.sources ?? [],
         heroImageAlt: input.heroImageAlt ?? null,
     };
@@ -145,7 +149,7 @@ export const updatePost = async (id: string, patch: Partial<PostFields>, adminEm
         if (await prisma.blogPost.findUnique({ where: { slug: patch.slug }, select: { id: true } })) throw new AppError('That web address is already used by another post', CONFLICT);
     }
     const next = { ...snapshotOf(current), ...patch } as PostFields;
-    return prisma.$transaction(async (tx) => {
+    const updated = await prisma.$transaction(async (tx) => {
         await tx.blogRevision.create({ data: { postId: id, snapshot: snapshotOf(current) as any, editedBy: adminEmail } });
         const pending = await syncClaims(tx, id, readableText(next));
         return tx.blogPost.update({
@@ -159,6 +163,8 @@ export const updatePost = async (id: string, patch: Partial<PostFields>, adminEm
             },
         });
     });
+    refreshWebsite();
+    return updated;
 };
 
 export const getPost = async (id: string) => {
@@ -209,21 +215,27 @@ export const approvePost = async (id: string, adminEmail: string, publishAt?: Da
     const when = publishAt && publishAt.getTime() > Date.now() ? publishAt : new Date();
     const scheduled = when.getTime() > Date.now();
     const settings = await getSettings();
-    return prisma.$transaction(async (tx) => {
+    const approved = await prisma.$transaction(async (tx) => {
         if (!settings.firstPublishedAt) await tx.blogSettings.update({ where: { id: 'default' }, data: { firstPublishedAt: when } });
         return tx.blogPost.update({ where: { id }, data: { status: scheduled ? 'SCHEDULED' : 'PUBLISHED', publishedAt: when, scheduledFor: scheduled ? when : null, reviewedBy: adminEmail, reviewedAt: new Date() } });
     });
+    refreshWebsite();
+    return approved;
 };
 
 export const unpublishPost = async (id: string) => {
     const post = await prisma.blogPost.findUnique({ where: { id }, select: { status: true } });
     if (!post) throw new AppError('Post not found', NOT_FOUND);
-    return prisma.blogPost.update({ where: { id }, data: { status: 'IN_REVIEW', publishedAt: null, scheduledFor: null } });
+    const done = await prisma.blogPost.update({ where: { id }, data: { status: 'IN_REVIEW', publishedAt: null, scheduledFor: null } });
+    refreshWebsite();
+    return done;
 };
 
 export const archivePost = async (id: string) => {
     if (!(await prisma.blogPost.findUnique({ where: { id }, select: { id: true } }))) throw new AppError('Post not found', NOT_FOUND);
-    return prisma.blogPost.update({ where: { id }, data: { status: 'ARCHIVED', publishedAt: null, scheduledFor: null } });
+    const done = await prisma.blogPost.update({ where: { id }, data: { status: 'ARCHIVED', publishedAt: null, scheduledFor: null } });
+    refreshWebsite();
+    return done;
 };
 
 export const verifyClaim = async (postId: string, claimId: string, adminEmail: string, sourceUrl: string) => {
@@ -256,12 +268,15 @@ export const restoreRevision = async (postId: string, revisionId: string, adminE
 
 export const readSettings = () => getSettings();
 
-export const saveSettings = (data: { mode?: 'REVIEW_FIRST' | 'AUTO'; postsPerRun?: number; pillars?: string[]; competitors?: unknown[]; author?: Record<string, unknown> }) =>
-    prisma.blogSettings.upsert({
+export const saveSettings = async (data: { mode?: 'REVIEW_FIRST' | 'AUTO'; postsPerRun?: number; pillars?: string[]; competitors?: unknown[]; author?: Record<string, unknown> }) => {
+    const saved = await prisma.blogSettings.upsert({
         where: { id: 'default' },
         create: { id: 'default', ...(data as any) },
         update: data as any,
     });
+    refreshWebsite();
+    return saved;
+};
 
 // ---------- runs and topics ----------
 
