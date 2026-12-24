@@ -1152,11 +1152,11 @@ function OnboardingContent() {
               </div>
             )}
 
-            <div className="mt-8 flex justify-between">
+            <div className="mt-8 flex flex-col-reverse gap-3 sm:flex-row sm:justify-between">
               <button
                 onClick={handleBack}
                 disabled={step === 0 || submitLoading}
-                className="flex items-center px-6 py-3 border border-gray-300 rounded-lg font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                className="flex items-center justify-center px-6 py-3 border border-gray-300 rounded-lg font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
               >
                 <ArrowLeft className="w-5 h-5 mr-2" />
                 Back
@@ -1164,7 +1164,7 @@ function OnboardingContent() {
               {step !== 2 && <button
                 onClick={handleNext}
                 disabled={submitLoading || (step === 1 && RCI_REQUIRED && !rciVerified)}
-                className="flex items-center px-6 py-3 bg-primary-blue text-white rounded-lg font-semibold hover:bg-[#155a7a] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                className="flex items-center justify-center px-6 py-3 bg-primary-blue text-white rounded-lg font-semibold hover:bg-[#155a7a] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {submitLoading
                   ? <BusyLabel>Saving...</BusyLabel>
