@@ -6,6 +6,8 @@ test('slugify makes a clean web address', () => {
     assert.equal(slugify('What Is Tinnitus? Causes & Treatment'), 'what-is-tinnitus-causes-and-treatment');
     assert.equal(slugify('  Café: Hearing — Aids!  '), 'cafe-hearing-aids');
     assert.equal(slugify('???'), 'post');
+    assert.equal(slugify("A buyer's guide"), 'a-buyers-guide');
+    assert.equal(slugify('Child\u2019s speech'), 'childs-speech');
 });
 
 test('slugify cuts long titles on a word boundary', () => {

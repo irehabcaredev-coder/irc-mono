@@ -4,6 +4,7 @@ export const slugify = (title: string): string => {
         .normalize('NFKD')
         .replace(/[̀-ͯ]/g, '')
         .toLowerCase()
+        .replace(/['\u2019]/g, '') // buyer's -> buyers, not buyer-s
         .replace(/&/g, ' and ')
         .replace(/[^a-z0-9]+/g, '-')
         .replace(/^-+|-+$/g, '');
