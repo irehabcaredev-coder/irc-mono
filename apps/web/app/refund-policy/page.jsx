@@ -18,9 +18,9 @@ Cancellation and refund policies apply as follows:
 - If a consultation is completed, refunds are generally not provided.
 - If a doctor cancels or fails to attend, rescheduling or refund options may be provided.
 - Platform convenience fees (if any) may be non-refundable.
+- Detailed terms may be displayed during booking.
 
 For cancellation or refund queries, contact us at ${CONTACT_EMAIL} or ${CONTACT_PHONE}.
-- Detailed terms may be displayed during booking.
 `
 
 export default function RefundPolicyPage() {

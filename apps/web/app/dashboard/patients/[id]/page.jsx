@@ -10,6 +10,7 @@ import { fetchMyPatient } from '@/lib/doctorApi'
 import { listFiles } from '@/lib/fileApi'
 import SharedFiles from '@/components/doctor/SharedFiles'
 import Avatar from '@/components/Avatar'
+import DoctorAITools from '@/components/doctor/DoctorAITools'
 import { whatsappUrl } from '@/lib/phone'
 import { useAppointmentActions } from '@/hooks/useAppointmentActions'
 import DashboardSidebar from '@/components/doctor/DashboardSidebar'
@@ -147,6 +148,8 @@ export default function PatientPage() {
                   {data.request.waiting && <p className="mt-2 text-[13px] text-muted">Waiting for you to schedule a time.</p>}
                 </section>
               )}
+
+              <DoctorAITools key={patient.id} patient={patient} request={data.request} appointments={past} />
 
               {files.length > 0 && (
                 <section aria-label="Files" className="mt-6 rounded-card border border-line bg-surface p-5">
