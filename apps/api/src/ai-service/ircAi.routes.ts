@@ -5,6 +5,7 @@ import asyncHandler from '../utils/asyncHandler';
 import { AppError } from '../utils/AppError';
 import { BAD_REQUEST, FORBIDDEN } from '../utils/httpStatusCodes';
 import { AuthRequest, authenticateJWT } from '../middlewares/auth.middleware';
+import { limits } from './ai.config';
 import { postBinaryToIrcAi, postJsonToIrcAi, postMultipartToIrcAi } from './ircAi.client';
 
 const router = express.Router();
@@ -56,8 +57,31 @@ const requireRole = (role: 'doctor' | 'patient') => (req: AuthRequest, _res: Res
     next();
 };
 
+/**
+ * How many answers one person can get in a day. Every answer costs money and accounts are free to make, so there is a cap
+ * per account on top of the per-minute one above. Failed requests are not counted. (Kept in memory: a restart resets it.)
+ */
+const dailyLimiter = rateLimit({
+    windowMs: 24 * 60 * 60_000,
+    limit: (req: Request) => (req as AuthRequest).user?.type === 'doctor' ? limits().toolsPerDoctorPerDay : limits().toolsPerPatientPerDay,
+    keyGenerator: (req: Request) => `${(req as AuthRequest).user?.type}:${(req as AuthRequest).user?.id}`,
+    skipFailedRequests: true,
+    standardHeaders: 'draft-7',
+    legacyHeaders: false,
+    message: { status: 'fail', message: 'You have used the AI tools a lot today. Please try again tomorrow.' },
+});
+
+// Plenty for long notes and many sessions. /ai as a whole takes far bigger bodies, because the chat can carry a picture
+const MAX_JSON_CHARS = 250_000;
+const assertReasonableSize = (body: unknown) => {
+    if (JSON.stringify(body ?? {}).length > MAX_JSON_CHARS) throw new AppError('That is too much text at once. Please shorten it.', 413);
+};
+
+const signedIn = (role: 'doctor' | 'patient') => [authenticateJWT, requireRole(role), dailyLimiter];
+
 const jsonProxy = (targetPath: string) =>
     asyncHandler(async (req: Request, res: Response) => {
+        assertReasonableSize(req.body);
         const result = await postJsonToIrcAi(targetPath, req.body);
         res.json(result);
     });
@@ -65,19 +89,19 @@ const jsonProxy = (targetPath: string) =>
 router.use(aiLimiter);
 
 // --- Doctor-only clinical endpoints ---
-router.post('/clinical/soap-notes', authenticateJWT, requireRole('doctor'), jsonProxy('/v1/clinical/soap-notes'));
-router.post('/clinical/patient-summary', authenticateJWT, requireRole('doctor'), jsonProxy('/v1/clinical/patient-summary'));
-router.post('/clinical/follow-ups', authenticateJWT, requireRole('doctor'), jsonProxy('/v1/clinical/follow-ups'));
-router.post('/clinical/care-plan', authenticateJWT, requireRole('doctor'), jsonProxy('/v1/clinical/care-plan'));
-router.post('/intake/pre-visit-brief', authenticateJWT, requireRole('doctor'), jsonProxy('/v1/intake/pre-visit-brief'));
-router.post('/leads/qualify', authenticateJWT, requireRole('doctor'), jsonProxy('/v1/leads/qualify'));
-router.post('/messaging/assist', authenticateJWT, requireRole('doctor'), jsonProxy('/v1/messaging/assist'));
+router.post('/clinical/soap-notes', ...signedIn('doctor'), jsonProxy('/v1/clinical/soap-notes'));
+router.post('/clinical/patient-summary', ...signedIn('doctor'), jsonProxy('/v1/clinical/patient-summary'));
+router.post('/clinical/follow-ups', ...signedIn('doctor'), jsonProxy('/v1/clinical/follow-ups'));
+router.post('/clinical/care-plan', ...signedIn('doctor'), jsonProxy('/v1/clinical/care-plan'));
+router.post('/intake/pre-visit-brief', ...signedIn('doctor'), jsonProxy('/v1/intake/pre-visit-brief'));
+router.post('/leads/qualify', ...signedIn('doctor'), jsonProxy('/v1/leads/qualify'));
+router.post('/messaging/assist', ...signedIn('doctor'), jsonProxy('/v1/messaging/assist'));
 
 router.post(
     '/reports/progress-pdf',
-    authenticateJWT,
-    requireRole('doctor'),
+    ...signedIn('doctor'),
     asyncHandler(async (req: Request, res: Response) => {
+        assertReasonableSize(req.body);
         const format = req.query.format === 'json' ? 'json' : 'pdf';
         if (format === 'json') {
             const result = await postJsonToIrcAi('/v1/reports/progress-pdf?format=json', req.body);
@@ -100,10 +124,12 @@ router.post(
 router.post(
     '/reports/explain',
     authenticateJWT,
+    dailyLimiter,
     express.urlencoded({ extended: true }),
     parseOptionalUpload,
     asyncHandler(async (req: AuthRequest, res: Response) => {
         const defaultAudience = req.user?.type === 'patient' ? 'patient' : 'both';
+        assertReasonableSize(req.body);
         const body = req.body || {};
         const fields: Record<string, string | undefined> = {
             audience: typeof body.audience === 'string' && body.audience ? body.audience : defaultAudience,
@@ -131,10 +157,10 @@ router.post(
 );
 
 // --- Patient-authenticated home practice assistant ---
-router.post('/care/practice-assistant', authenticateJWT, requireRole('patient'), jsonProxy('/v1/care/practice-assistant'));
+router.post('/care/practice-assistant', ...signedIn('patient'), jsonProxy('/v1/care/practice-assistant'));
 
-// --- Public or signed-in patient discovery & self-check ---
-router.post('/intake/chat', jsonProxy('/v1/intake/chat'));
-router.post('/screening/evaluate', jsonProxy('/v1/screening/evaluate'));
+// --- Patient discovery & self-check. Signed in only: anyone could run up the bill otherwise, and the site offers them only to patients ---
+router.post('/intake/chat', ...signedIn('patient'), jsonProxy('/v1/intake/chat'));
+router.post('/screening/evaluate', ...signedIn('patient'), jsonProxy('/v1/screening/evaluate'));
 
 export default router;

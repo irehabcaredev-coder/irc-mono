@@ -38,6 +38,9 @@ export const limits = () => ({
     // Cost guards: guests get a small allowance; analyses of images/PDFs are capped per user (or per guest session)
     anonMessageLimit: int(process.env.AI_ANON_MESSAGE_LIMIT, 20),
     fileAnalysisLimit: int(process.env.AI_FILE_LIMIT, 100),
+    // The care tools (/ai/v1): answers per account per day
+    toolsPerPatientPerDay: int(process.env.AI_TOOLS_PATIENT_DAILY_LIMIT, 40),
+    toolsPerDoctorPerDay: int(process.env.AI_TOOLS_DOCTOR_DAILY_LIMIT, 200),
     maxFileBytes: int(process.env.AI_MAX_FILE_BYTES, 5 * 1024 * 1024),
 });
 

@@ -26,10 +26,8 @@ function getApiBaseUrl() {
   return envUrl
 }
 
-function authOptions({ asPatient = false, optional = false } = {}) {
+function authOptions({ asPatient = false } = {}) {
   if (typeof window === 'undefined') return { skipAuth: true }
-  const token = localStorage.getItem(asPatient ? 'patient_token' : 'doctor_token')
-  if (!token && optional) return { skipAuth: true }
   return { usePatientToken: asPatient }
 }
 
@@ -112,14 +110,14 @@ export function explainReport(formData, { asPatient = false } = {}) {
   return apiPostForm('/ai/v1/reports/explain', formData, authOptions({ asPatient }))
 }
 
-export function runGuidedIntake(payload, { asPatient = true } = {}) {
-  return apiPost('/ai/v1/intake/chat', payload, authOptions({ asPatient, optional: true }))
+export function runGuidedIntake(payload) {
+  return apiPost('/ai/v1/intake/chat', payload, authOptions({ asPatient: true }))
 }
 
 export function askPracticeAssistant(payload) {
   return apiPost('/ai/v1/care/practice-assistant', payload, authOptions({ asPatient: true }))
 }
 
-export function evaluateScreening(payload, { asPatient = true } = {}) {
-  return apiPost('/ai/v1/screening/evaluate', payload, authOptions({ asPatient, optional: true }))
+export function evaluateScreening(payload) {
+  return apiPost('/ai/v1/screening/evaluate', payload, authOptions({ asPatient: true }))
 }
