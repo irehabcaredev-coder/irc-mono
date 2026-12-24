@@ -83,6 +83,8 @@ model Doctor {
     concerns            String[] @default([])
     // The ages the clinician sees: INFANT, CHILD, ADOLESCENT, ADULT, OLDER_ADULT (see doctor-service/practice.ts). Empty = not said yet.
     ageGroups           String[] @default([])
+    // The database still has an unused "consultationModes" column (visits in person were dropped). The server that is running
+    // during a release reads it, so remove it with a migration only after a release without it is live.
 
     // Availability
     address    String?
