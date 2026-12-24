@@ -319,22 +319,23 @@ function FindFirstDoctor({ profile, onSearch }) {
   const signupIssue = (profile?.issues?.[0] || '').toLowerCase()
   const startConcern = CONCERN_FROM_SIGNUP[signupIssue] || ''
   const startCity = profile?.city || ''
+  const country = profile?.country || ''
 
   // The form reads its starting values from the profile once it has loaded
-  return <SearchPanel key={`${startConcern}|${startCity}`} startConcern={startConcern} startCity={startCity} onSearch={onSearch} />
+  return <SearchPanel key={`${startConcern}|${startCity}`} startConcern={startConcern} startCity={startCity} country={country} onSearch={onSearch} />
 }
 
-function SearchPanel({ startConcern, startCity, onSearch }) {
+function SearchPanel({ startConcern, startCity, country, onSearch }) {
   const [concern, setConcern] = useStateValue(startConcern)
   const [city, setCity] = useStateValue(startCity)
 
   const { data: suggestions = [], isLoading } = useQuery({
-    queryKey: ['dashboardSuggestions', startConcern, startCity],
+    queryKey: ['dashboardSuggestions', startConcern, startCity, country],
     queryFn: async () => {
       const ask = (searchCity) =>
-        fetchAllDoctors({ page: 1, limit: 3, specialty: startConcern || undefined, search: searchCity || undefined, usePatientToken: true })
+        fetchAllDoctors({ page: 1, limit: 3, specialty: startConcern || undefined, search: searchCity || undefined, country: country || undefined, usePatientToken: true })
       let response = await ask(startCity)
-      // Nobody in their city: show doctors from anywhere instead of nothing
+      // Nobody in their city: show specialists from anywhere in their country instead of nothing
       if (startCity && !(response?.data || []).length) response = await ask('')
       return (response?.data || []).map(transformApiDoctorToCard).filter(Boolean)
     },
