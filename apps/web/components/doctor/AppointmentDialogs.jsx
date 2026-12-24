@@ -1,10 +1,11 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { Loader2, Sparkles, X } from 'lucide-react'
+import { Loader2, Sparkles, Undo2, X } from 'lucide-react'
 import { cancelAppointment, rescheduleAppointment, saveAppointmentSummary } from '@/lib/appointmentApi'
 import { extractFollowUps, generatePatientSummary, generateSoapNotes } from '@/lib/ircAiApi'
 import { ApiError } from '@/lib/apiClient'
+import { draftButton, ownNotes } from '@/lib/aiDraft.mjs'
 import BusyLabel from '@/components/ui/BusyLabel'
 
 const field = 'w-full rounded-control border border-line-input bg-surface px-3 py-2.5 text-[16px] text-ink hover:border-muted'
@@ -53,9 +54,39 @@ export function SummaryDialog({ appointment, onClose, onSaved, onAttachPdf }) {
   const [aiBusy, setAiBusy] = useState('') // '' | 'soap' | 'patient' | 'followups'
   const [aiHint, setAiHint] = useState('')
   const [followUpPreview, setFollowUpPreview] = useState(null)
+  const [draft, setDraft] = useState(null) // { own, ai }: the doctor's notes and what the AI put in their place
+  // What is in the form right now, also for an answer that arrives after the doctor typed some more
+  const form = useRef(null)
+  form.current = { summary, prescription }
+
+  const fill = (notes) => {
+    setSummary(notes.summary)
+    setPrescription(notes.prescription)
+  }
+
+  const showDraft = (change) => {
+    const own = ownNotes(form.current, draft)
+    const ai = { ...own, ...change(own) }
+    setDraft({ own, ai })
+    fill(ai)
+  }
+
+  const swap = draftButton({ summary, prescription }, draft)
+  const swapDraft = () => {
+    if (swap === 'back') {
+      // Keep the draft as they left it, so a press by mistake loses nothing either
+      setDraft({ own: draft.own, ai: { summary, prescription } })
+      fill(draft.own)
+      setAiHint('Your own notes are back.')
+    } else {
+      fill(draft.ai)
+      setAiHint('This is the AI draft again. Review and edit before saving.')
+    }
+  }
 
   const runAiAssist = async (mode) => {
-    const sourceText = summary.trim() || prescription.trim()
+    const own = ownNotes(form.current, draft)
+    const sourceText = own.summary.trim() || own.prescription.trim()
     if (sourceText.length < 5) {
       setAiHint('Write a few quick notes in Call summary first, then use AI to structure or simplify them.')
       return
@@ -78,16 +109,18 @@ export function SummaryDialog({ appointment, onClose, onSaved, onAttachPdf }) {
           d.assessment && `Assessment: ${d.assessment}`,
           d.plan && `Plan: ${d.plan}`,
         ].filter(Boolean).join('\n\n')
-        if (formatted) setSummary(formatted.slice(0, 4000))
-        setAiHint('SOAP draft added below. Review and edit before saving.')
+        if (formatted) showDraft(() => ({ summary: formatted.slice(0, 4000) }))
+        setAiHint('SOAP draft ready below. Review and edit before saving.')
       } else if (mode === 'patient') {
         const res = await generatePatientSummary({ clinical_notes: sourceText, patient: patientCtx })
         const d = res?.data || res
         const summaryText = [d.visit_summary, ...(d.key_takeaways || []).map((t) => `- ${t}`)].filter(Boolean).join('\n')
-        if (summaryText) setSummary(summaryText.slice(0, 4000))
-        if (d.home_exercises?.length) {
-          const exercisesText = d.home_exercises.map((ex) => `${ex.title} (${ex.frequency}): ${ex.instructions}`).join('\n\n')
-          setPrescription((prev) => (prev.trim() ? `${prev.trim()}\n\n${exercisesText}` : exercisesText).slice(0, 3000))
+        const exercisesText = (d.home_exercises || []).map((ex) => `${ex.title} (${ex.frequency}): ${ex.instructions}`).join('\n\n')
+        if (summaryText || exercisesText) {
+          showDraft((notes) => ({
+            ...(summaryText ? { summary: summaryText.slice(0, 4000) } : {}),
+            ...(exercisesText ? { prescription: [notes.prescription.trim(), exercisesText].filter(Boolean).join('\n\n').slice(0, 3000) } : {}),
+          }))
         }
         setAiHint('Patient-friendly draft ready below. Review before saving.')
       } else if (mode === 'followups') {
@@ -154,7 +187,22 @@ export function SummaryDialog({ appointment, onClose, onSaved, onAttachPdf }) {
               Follow-ups
             </button>
           </div>
-          {aiHint && <p className="mt-2 text-[12px] text-body">{aiHint}</p>}
+          {aiHint && (
+            <p role="status" className="mt-2 text-[13px] text-body">
+              {aiHint}
+            </p>
+          )}
+          {swap && (
+            <button
+              type="button"
+              disabled={!!aiBusy}
+              onClick={swapDraft}
+              className="mt-2 inline-flex min-h-[44px] items-center gap-2 rounded-control border border-line-strong bg-surface px-4 text-[14px] font-semibold text-primary transition-colors hover:bg-primary-light disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {swap === 'back' ? <Undo2 className="h-4 w-4" aria-hidden="true" /> : <Sparkles className="h-4 w-4" aria-hidden="true" />}
+              {swap === 'back' ? 'Put my notes back' : 'Show the AI draft again'}
+            </button>
+          )}
           {followUpPreview && (
             <div className="mt-2.5 rounded-control border border-line bg-surface p-2.5 text-[13px] text-body">
               {followUpPreview.follow_up_recommended_in_days && (
