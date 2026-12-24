@@ -12,7 +12,6 @@ export const usePatientStore = create(
       searchQuery: '',
 
       // Consult mode filters
-      selectedConsultModes: [],
 
       // Language filter
       selectedLanguage: '',
@@ -45,7 +44,6 @@ export const usePatientStore = create(
       selectedCity: '',
       selectedDoctorType: '', // '' | AUDIOLOGIST | SPEECH_THERAPIST | BOTH
       selectedAge: '', // '' | INFANT | CHILD | ADOLESCENT | ADULT | OLDER_ADULT
-      selectedMode: '', // '' | ONLINE | IN_PERSON
       selectedCountry: null, // null = the patient's own country (not chosen yet) | '' = all countries | IND | USA
       sortBy: '', // '' | experience_desc | experience_asc
       verifiedOnly: false,
@@ -61,23 +59,15 @@ export const usePatientStore = create(
 
       setTempPatientId: (id) => set({ tempPatientId: id }),
 
-      toggleConsultMode: (mode) =>
-        set((state) => ({
-          selectedConsultModes: state.selectedConsultModes.includes(mode)
-            ? state.selectedConsultModes.filter((m) => m !== mode)
-            : [...state.selectedConsultModes, mode],
-        })),
-
       setSelectedLanguage: (language) => set({ selectedLanguage: language }),
       setSelectedConcern: (concern) => set({ selectedConcern: concern }),
       setSelectedCity: (city) => set({ selectedCity: city }),
       setSelectedDoctorType: (type) => set({ selectedDoctorType: type }),
       setSelectedAge: (age) => set({ selectedAge: age }),
-      setSelectedMode: (mode) => set({ selectedMode: mode }),
       setSelectedCountry: (country) => set({ selectedCountry: country }),
       setSortBy: (sortBy) => set({ sortBy }),
       setVerifiedOnly: (verifiedOnly) => set({ verifiedOnly }),
-      clearFilters: () => set({ selectedConcern: '', selectedCity: '', selectedLanguage: '', selectedDoctorType: '', selectedAge: '', selectedMode: '', selectedCountry: null, sortBy: '', verifiedOnly: false, searchQuery: '' }),
+      clearFilters: () => set({ selectedConcern: '', selectedCity: '', selectedLanguage: '', selectedDoctorType: '', selectedAge: '', selectedCountry: null, sortBy: '', verifiedOnly: false, searchQuery: '' }),
 
       // Remember what a signed-out visitor was trying to do, so it happens after they log in
       setPendingAction: (action) => set({ pendingAction: action }),

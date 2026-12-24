@@ -11,7 +11,7 @@ import { whatsappUrl } from '@/lib/phone'
 import { describeAvailability } from '@/lib/availability'
 import { experienceText, tidyCase, locationLine, qualificationText, specialtyLabel } from '@/lib/doctorDisplay'
 import { expertiseLabels } from '@/lib/concerns'
-import { agesText, visitSentence } from '@/lib/practiceOptions.mjs'
+import { agesText, VISIT_SENTENCE } from '@/lib/practiceOptions.mjs'
 import Avatar from '@/components/Avatar'
 
 export default function DoctorProfile() {
@@ -167,7 +167,7 @@ export default function DoctorProfile() {
           ),
         )}
         {row(Globe, 'Languages', doctor.languages.join(', '))}
-        {row(Video, 'How the appointment happens', visitSentence(doctor.consultModes))}
+        {row(Video, 'How the appointment happens', VISIT_SENTENCE)}
       </dl>
 
       <div className="mt-8 flex flex-col gap-2 sm:flex-row">

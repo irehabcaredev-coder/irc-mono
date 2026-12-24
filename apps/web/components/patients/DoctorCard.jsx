@@ -7,7 +7,7 @@ import { whatsappUrl } from '@/lib/phone'
 import { describeAvailability } from '@/lib/availability'
 import { experienceText, tidyCase, languagesPreview, locationLine, qualificationText, specialtyLabel } from '@/lib/doctorDisplay'
 import { expertiseLabels } from '@/lib/concerns'
-import { agesText, visitLine } from '@/lib/practiceOptions.mjs'
+import { agesText, VISIT_LINE } from '@/lib/practiceOptions.mjs'
 import Avatar from '@/components/Avatar'
 
 const iconButton =
@@ -170,7 +170,7 @@ export default function DoctorCard({ doctor, showExpertise = false }) {
         )}
         <li className="flex items-start gap-2.5">
           <Video className="mt-0.5 h-4 w-4 shrink-0 text-muted" aria-hidden="true" />
-          <span>{visitLine(doctor.consultModes)}</span>
+          <span>{VISIT_LINE}</span>
         </li>
       </ul>
 

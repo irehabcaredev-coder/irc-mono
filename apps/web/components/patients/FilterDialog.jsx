@@ -3,7 +3,7 @@
 import { useEffect, useRef } from 'react'
 import { X } from 'lucide-react'
 import SelectMenu from '@/components/ui/SelectMenu'
-import { AGE_OPTIONS, MODE_OPTIONS, COUNTRY_OPTIONS } from '@/lib/practiceOptions.mjs'
+import { AGE_OPTIONS, COUNTRY_OPTIONS } from '@/lib/practiceOptions.mjs'
 
 // A specialist who is both an audiologist and a speech-language pathologist is listed under either choice
 export const DOCTOR_TYPES = [
@@ -13,7 +13,6 @@ export const DOCTOR_TYPES = [
 ]
 
 export const AGE_FILTER_OPTIONS = [{ value: '', label: 'Any age' }, ...AGE_OPTIONS]
-export const MODE_FILTER_OPTIONS = [{ value: '', label: 'Any' }, ...MODE_OPTIONS]
 export const COUNTRY_FILTER_OPTIONS = [{ value: '', label: 'All countries' }, ...COUNTRY_OPTIONS]
 
 export const SORT_OPTIONS = [
@@ -53,7 +52,7 @@ function ChoiceRow({ legend, options, value, onPick }) {
 }
 
 /**
- * The extra filters, kept out of the main row so the page stays simple: specialist type, age, consultation type, language, country, how to
+ * The extra filters, kept out of the main row so the page stays simple: specialist type, age, language, country, how to
  * sort, and a name search. Changes apply straight away; the count in the button shows how many are on.
  */
 export default function FilterDialog({ open, onClose, languageOptions, values, onChange, onClear, resultCount }) {
@@ -95,8 +94,6 @@ export default function FilterDialog({ open, onClose, languageOptions, values, o
             </label>
             <SelectMenu id="filter-age" value={values.age} onChange={(v) => onChange({ age: v })} options={AGE_FILTER_OPTIONS} />
           </div>
-
-          <ChoiceRow legend="Consultation type" options={MODE_FILTER_OPTIONS} value={values.mode} onPick={(v) => onChange({ mode: v })} />
 
           <div>
             <label htmlFor="filter-language" className={label}>

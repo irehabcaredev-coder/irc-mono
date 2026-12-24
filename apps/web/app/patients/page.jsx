@@ -33,7 +33,7 @@ const languages = ['English', 'Hindi', 'Bengali', 'Assamese', 'Tamil', 'Telugu',
 import { Suspense } from 'react'
 import { withTitle } from '@/lib/doctorDisplay'
 import { CONCERN_OPTIONS, isConcernValue, normalizeConcern } from '@/lib/patientConcerns.mjs'
-import { AGE_OPTIONS, MODE_OPTIONS, countryName } from '@/lib/practiceOptions.mjs'
+import { AGE_OPTIONS, countryName } from '@/lib/practiceOptions.mjs'
 import { fetchPatientProfile } from '@/lib/patientApi'
 import { patientViewUrl, tabForView, viewForTab } from '@/lib/patientViews'
 
@@ -68,8 +68,6 @@ function PatientsContent() {
   const setSelectedDoctorType = usePatientStore((state) => state.setSelectedDoctorType)
   const selectedAge = usePatientStore((state) => state.selectedAge)
   const setSelectedAge = usePatientStore((state) => state.setSelectedAge)
-  const selectedMode = usePatientStore((state) => state.selectedMode)
-  const setSelectedMode = usePatientStore((state) => state.setSelectedMode)
   const pickedCountry = usePatientStore((state) => state.selectedCountry)
   const setSelectedCountry = usePatientStore((state) => state.setSelectedCountry)
   const myPatientId = usePatientStore((state) => state.patientProfile?.patientId)
@@ -235,7 +233,7 @@ function PatientsContent() {
   // instead of an empty page.
   const specialtyForQuery = selectedConcern || getSpecialtyFromTab(activeTab)
   const { data: cityMatches, isLoading: probing } = useQuery({
-    queryKey: ['cityProbe', selectedCity, specialtyForQuery, selectedDoctorType, selectedAge, selectedMode, selectedCountry, verifiedOnly, selectedLanguage, searchQuery],
+    queryKey: ['cityProbe', selectedCity, specialtyForQuery, selectedDoctorType, selectedAge, selectedCountry, verifiedOnly, selectedLanguage, searchQuery],
     queryFn: async () => {
       const response = await fetchAllDoctors({
         page: 1,
@@ -244,7 +242,6 @@ function PatientsContent() {
         specialty: specialtyForQuery,
         doctorType: selectedDoctorType || undefined,
         age: selectedAge || undefined,
-        mode: selectedMode || undefined,
         country: selectedCountry || undefined,
         lang: selectedLanguage || undefined,
         verifiedOnly: verifiedOnly || undefined,
@@ -267,7 +264,7 @@ function PatientsContent() {
   } = useInfiniteQuery({
     // The key holds only what changes the request, so switching tabs or saving a doctor does not fetch the same list
     // again (the saved list is the one exception: it changes when a doctor is saved)
-    queryKey: ['allDoctorsInfinite', listSpecialty, listSaved, effectiveCity, selectedDoctorType, selectedAge, selectedMode, selectedCountry, sortBy, verifiedOnly, searchQuery, selectedLanguage, listSaved ? savedDoctorIds : null],
+    queryKey: ['allDoctorsInfinite', listSpecialty, listSaved, effectiveCity, selectedDoctorType, selectedAge, selectedCountry, sortBy, verifiedOnly, searchQuery, selectedLanguage, listSaved ? savedDoctorIds : null],
     queryFn: async ({ pageParam = 1 }) => {
       const specialty = listSpecialty
       const saved = listSaved
@@ -279,7 +276,6 @@ function PatientsContent() {
         specialty,
         doctorType: selectedDoctorType || undefined,
         age: selectedAge || undefined,
-        mode: selectedMode || undefined,
         country: selectedCountry || undefined,
         sortBy: sortBy || undefined,
         verifiedOnly: verifiedOnly || undefined,
@@ -347,15 +343,14 @@ function PatientsContent() {
 
     // Default: Doctor Search/List View
     const total = infiniteData?.pages?.[0]?.total || 0
-    const hasFilters = !!(selectedConcern || selectedCity || selectedLanguage || selectedDoctorType || selectedAge || selectedMode || pickedCountry || sortBy || verifiedOnly || searchQuery)
+    const hasFilters = !!(selectedConcern || selectedCity || selectedLanguage || selectedDoctorType || selectedAge || pickedCountry || sortBy || verifiedOnly || searchQuery)
     // The Filters button counts only what lives inside it
-    const extraFilterCount = [selectedLanguage, selectedDoctorType, selectedAge, selectedMode, selectedCountry, sortBy, verifiedOnly, searchQuery].filter(Boolean).length
+    const extraFilterCount = [selectedLanguage, selectedDoctorType, selectedAge, selectedCountry, sortBy, verifiedOnly, searchQuery].filter(Boolean).length
     const labelOf = (options, value) => options.find((o) => o.value === value)?.label
     const activeChips = [
       selectedLanguage && { key: 'language', label: selectedLanguage, clear: () => setSelectedLanguage('') },
       selectedDoctorType && { key: 'type', label: labelOf(DOCTOR_TYPES, selectedDoctorType), clear: () => setSelectedDoctorType('') },
       selectedAge && { key: 'age', label: `Age: ${labelOf(AGE_OPTIONS, selectedAge)}`, clear: () => setSelectedAge('') },
-      selectedMode && { key: 'mode', label: labelOf(MODE_OPTIONS, selectedMode), clear: () => setSelectedMode('') },
       selectedCountry && { key: 'country', label: countryName(selectedCountry), clear: () => setSelectedCountry('') },
       verifiedOnly && { key: 'verified', label: 'Verified only', clear: () => setVerifiedOnly(false) },
       sortBy && { key: 'sort', label: labelOf(SORT_OPTIONS, sortBy), clear: () => setSortBy('') },
@@ -453,12 +448,11 @@ function PatientsContent() {
           onClose={() => setFiltersOpen(false)}
           languageOptions={LANGUAGE_OPTIONS}
           resultCount={total}
-          values={{ language: selectedLanguage, doctorType: selectedDoctorType, age: selectedAge, mode: selectedMode, country: selectedCountry, sortBy, verifiedOnly, name: searchQuery }}
+          values={{ language: selectedLanguage, doctorType: selectedDoctorType, age: selectedAge, country: selectedCountry, sortBy, verifiedOnly, name: searchQuery }}
           onChange={(change) => {
             if ('language' in change) setSelectedLanguage(change.language)
             if ('doctorType' in change) setSelectedDoctorType(change.doctorType)
             if ('age' in change) setSelectedAge(change.age)
-            if ('mode' in change) setSelectedMode(change.mode)
             if ('country' in change) setSelectedCountry(change.country)
             if ('sortBy' in change) setSortBy(change.sortBy)
             if ('verifiedOnly' in change) setVerifiedOnly(change.verifiedOnly)

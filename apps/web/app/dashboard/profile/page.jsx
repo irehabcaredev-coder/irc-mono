@@ -11,7 +11,7 @@ import { countryOf, suggestTimezone, timezoneLabel } from '@/lib/countryConfig'
 import BankDetailsTab from '@/components/doctor/profile/BankDetailsTab'
 import { mapDaysFromAPI, mapDaysToAPI, mapGenderFromAPI, mapGenderToAPI, transformApiProfileToUI } from '@/lib/dataTransformers'
 import { DAYS, GENDERS, SPECIALTY_OPTIONS, normalizeSpecialty, specialtyName } from '@/lib/doctorOptions'
-import { AGE_OPTIONS, MODE_OPTIONS, agesText, modesText } from '@/lib/practiceOptions.mjs'
+import { AGE_OPTIONS, agesText } from '@/lib/practiceOptions.mjs'
 import ChoiceChips from '@/components/doctor/ChoiceChips'
 import { isValidE164, PHONE_ERROR } from '@/lib/phone'
 import DashboardSidebar from '@/components/doctor/DashboardSidebar'
@@ -374,33 +374,21 @@ export default function ProfilePage() {
               <SectionCard
                 id="patients-you-see"
                 title="Patients you see"
-                hint="Patients can search by age and by online or in-person visits. Both are shown on your public profile."
+                hint="Patients can search by age. It is shown on your public profile."
                 view={() => (
                   <dl className="grid gap-4 sm:grid-cols-2">
                     <Fact label="Ages">{agesText(profile.ageGroups) || 'Not set yet'}</Fact>
-                    <Fact label="How you see patients">
-                      {modesText(profile.consultationModes) || 'Not set yet'}
-                    </Fact>
                   </dl>
                 )}
-                start={() => ({ ages: profile.ageGroups || [], modes: profile.consultationModes?.length ? profile.consultationModes : ['ONLINE'] })}
+                start={() => ({ ages: profile.ageGroups || [] })}
                 form={(d, set) => (
                   <div className="space-y-6">
                     <ChoiceChips id="pf-ages" legend="Which ages do you see?" hint="Tick everything that applies." options={AGE_OPTIONS} value={d.ages} onChange={(ages) => set({ ages })} />
-                    <ChoiceChips
-                      id="pf-modes"
-                      legend="How do you see patients?"
-                      hint="Online is by video call on this site. Choose in-person if patients can also visit you at your practice address."
-                      options={MODE_OPTIONS}
-                      value={d.modes}
-                      onChange={(modes) => set({ modes })}
-                    />
                   </div>
                 )}
                 save={async (d) => {
                   if (d.ages.length === 0) fail('Choose at least one age group')
-                  if (d.modes.length === 0) fail('Choose how you see patients')
-                  await patch({ ageGroups: d.ages, consultationModes: d.modes })
+                  await patch({ ageGroups: d.ages })
                 }}
               />
 
