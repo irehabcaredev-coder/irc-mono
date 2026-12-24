@@ -27,6 +27,7 @@ import paymentRoutes from './payment-service/payment.routes';
 import meetingRoutes from './meeting-service/meeting.routes';
 import aiRoutes from './ai-service/ai.routes';
 import aiAdminRoutes from './ai-service/ai.admin.routes';
+import blogRoutes from './blog-service/blog.routes';
 import { setupSignalingServer } from './meeting-service/signaling.server';
 
 // Refuse to boot in production without real secrets
@@ -79,6 +80,7 @@ app.use(express.json());
 app.use('/auth', authRoutes);
 app.use('/doctors', doctorRoutes);
 app.use('/admin', adminRoutes);
+app.use('/blog', blogRoutes);
 app.use('/agreements', agreementRoutes);
 app.use('/patients', patientRoutes);
 app.use('/cities', cityRoutes);
