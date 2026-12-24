@@ -137,7 +137,7 @@ export default function RequestAppointmentDialog() {
                 </dl>
               ) : (
                 <p className="mt-2 text-[14px] text-body">
-                  The doctor needs your name and phone number to contact you.{' '}
+                  The specialist needs your name and phone number to contact you.{' '}
                   <Link href="/patients/settings" onClick={closeRequestDialog} className="font-semibold text-primary underline">
                     Add them to your account
                   </Link>

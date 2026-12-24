@@ -14,6 +14,7 @@ import { savePendingSignup, readPendingSignup, clearPendingSignup } from '@/lib/
 import BusyLabel from '@/components/ui/BusyLabel'
 import ForgotPasswordFlow from '@/components/auth/ForgotPasswordFlow'
 import HelpLink from '@/components/HelpLink'
+import { takeSignedOut } from '@/lib/signedOut.mjs'
 
 export default function AuthPage() {
   const router = useRouter()
@@ -26,7 +27,10 @@ export default function AuthPage() {
   // The doctors' landing page links here with ?mode=register so "Join as a doctor" opens the sign-up form
   // ...and Google sign-in sends people back with ?auth_error=consent_required when a new account did not accept the policy
   const [consentError, setConsentError] = useState('')
+  const [signedOut, setSignedOut] = useState('') // signed out by the server: why, shown above the form
   useEffect(() => {
+    const signedOutMessage = takeSignedOut()
+    if (signedOutMessage) setSignedOut(signedOutMessage)
     const params = new URLSearchParams(window.location.search)
     if (params.get('mode') === 'register') setMode('register')
     // Back from the email app (or the phone reloaded the tab): reopen the code screen for the account just created
@@ -270,6 +274,11 @@ export default function AuthPage() {
       </header>
 
       <main className="mx-auto mt-8 flex flex-col items-center sm:mt-12">
+        {signedOut && (
+          <p role="status" className="mb-4 w-full max-w-[440px] rounded-card bg-warning-light px-4 py-3 text-[15px] text-warning-text">
+            {signedOut}
+          </p>
+        )}
         <div className="w-full max-w-[440px] rounded-card border border-line bg-surface p-6 sm:p-8">
           <h1 className="text-[26px] font-bold leading-[1.2] text-ink">{heading}</h1>
           {!forgot && !otpSent && !isLogin && <p className="mt-2 text-[15px] text-body">Create your doctor account to get started.</p>}

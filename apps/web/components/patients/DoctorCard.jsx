@@ -6,8 +6,8 @@ import { usePatientStore } from '@/store/usePatientStore'
 import { whatsappUrl } from '@/lib/phone'
 import { describeAvailability } from '@/lib/availability'
 import { experienceText, tidyCase, languagesPreview, locationLine, qualificationText, specialtyLabel } from '@/lib/doctorDisplay'
-import { expertiseLabels } from '@/lib/concerns'
-import { agesText, visitLine } from '@/lib/practiceOptions.mjs'
+import { expertiseFor } from '@/lib/concerns'
+import { agesText, VISIT_LINE } from '@/lib/practiceOptions.mjs'
 import Avatar from '@/components/Avatar'
 
 const iconButton =
@@ -77,7 +77,7 @@ export default function DoctorCard({ doctor, showExpertise = false }) {
   const shownName = tidyCase(doctor.name)
   const availability = describeAvailability({ days: doctor.availableDays, timing: doctor.availableTiming, country: doctor.country, timeZone: doctor.timezone })
   const { shown: languages, extra } = languagesPreview(doctor.languages)
-  const expertise = expertiseLabels(doctor.expertise)
+  const expertise = expertiseFor(doctor.expertise)
 
   return (
     <article className="rounded-card border border-line bg-surface p-5 sm:p-6">
@@ -128,7 +128,7 @@ export default function DoctorCard({ doctor, showExpertise = false }) {
         {showExpertise && expertise.length > 0 && (
           <li className="flex items-start gap-2.5">
             <Stethoscope className="mt-0.5 h-4 w-4 shrink-0 text-muted" aria-hidden="true" />
-            <span>{expertise.join(', ')}</span>
+            <span>{expertise.map((e) => e.plain).join(', ')}</span>
           </li>
         )}
         {showExpertise && agesText(doctor.ageGroups) && (
@@ -170,7 +170,7 @@ export default function DoctorCard({ doctor, showExpertise = false }) {
         )}
         <li className="flex items-start gap-2.5">
           <Video className="mt-0.5 h-4 w-4 shrink-0 text-muted" aria-hidden="true" />
-          <span>{visitLine(doctor.consultModes)}</span>
+          <span>{VISIT_LINE}</span>
         </li>
       </ul>
 

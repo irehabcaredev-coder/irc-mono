@@ -1,8 +1,7 @@
 'use client'
 
 /**
- * A short "tick everything that applies" question shown as buttons (for example the ages a clinician sees, or whether they
- * see patients online or in person). Styled to match ConcernPicker, so the sign-up and profile screens look the same.
+ * A short "tick everything that applies" question shown as buttons (for example the ages a clinician sees). Styled to match ConcernPicker, so the sign-up and profile screens look the same.
  */
 export default function ChoiceChips({ id, legend, hint, options, value = [], onChange, error }) {
   const toggle = (key) => onChange(value.includes(key) ? value.filter((k) => k !== key) : [...value, key])

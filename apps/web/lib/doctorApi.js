@@ -225,7 +225,6 @@ export async function submitAvailability(doctorId, availabilityInfo) {
         availableDays: availabilityInfo.availableDays,
         availableTiming: availabilityInfo.availableTiming,
         consultationFee: availabilityInfo.consultationFee,
-        ...(availabilityInfo.consultationModes?.length ? { consultationModes: availabilityInfo.consultationModes } : {}),
       },
       { skipAuth: false } // Requires auth token
     )

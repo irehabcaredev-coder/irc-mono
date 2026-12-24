@@ -7,6 +7,7 @@ import * as emailService from '../email-service/email.service';
 import { AppointmentStatus } from '@prisma/client';
 import { presentDoctor } from '../doctor-service/doctorPrivacy';
 import { withDoctorTitle } from '../utils/names';
+import { whenFor } from '../utils/when';
 
 const escapeHtml = (v: string) => v.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
@@ -45,20 +46,21 @@ export const scheduleAppointment = async (doctorId: string, patientId: string, s
         // The patient's first appointment moves them from NEW to ACTIVE, which changes what the app shows them
         await prisma.patient.update({ where: { id: patientId }, data: { stage: 'ACTIVE' } });
 
-        // Send confirmation emails
+        // Send confirmation emails, each with the link to the call
+        const joinHtml = `<p>This is a video call. <a href="${escapeHtml(process.env.FRONTEND_URL || '#')}/meeting/${appointment.id}">Join the call</a> from 10 minutes before it starts. There is nothing to install.</p>`;
         const doctorHtml = `
             <p>You have a new appointment scheduled with ${escapeHtml(patient.name ?? 'a patient')}.</p>
-            <p>Start: ${appointmentStart.toLocaleString()}</p>
-            <p>End: ${appointmentEnd.toLocaleString()}</p>
+            <p>When: ${escapeHtml(whenFor(doctor, appointmentStart, appointmentEnd))}</p>
             <p>Meeting Name: ${escapeHtml(meetingName)}</p>
+            ${joinHtml}
         `;
         await emailService.sendEmail(doctor.email, 'New Appointment Scheduled', doctorHtml);
 
         const patientHtml = `
             <p>Your appointment with ${escapeHtml(withDoctorTitle(doctor.name))} has been scheduled.</p>
-            <p>Start: ${appointmentStart.toLocaleString()}</p>
-            <p>End: ${appointmentEnd.toLocaleString()}</p>
+            <p>When: ${escapeHtml(whenFor(patient, appointmentStart, appointmentEnd))}</p>
             <p>Meeting Name: ${escapeHtml(meetingName)}</p>
+            ${joinHtml}
         `;
         await emailService.sendEmail(patient.email, 'Appointment Confirmation', patientHtml);
 
@@ -150,14 +152,14 @@ export const getPatientAppointments = async (patientId: string, page: number = 1
 export const requestChange = async (patientId: string, appointmentId: string, type: 'CANCEL' | 'RESCHEDULE', note?: string) => {
     const appointment = await prisma.appointment.findUnique({
         where: { id: appointmentId },
-        include: { doctor: { select: { name: true, email: true } }, patient: { select: { name: true, email: true } } },
+        include: { doctor: { select: { name: true, email: true, country: true, state: true, timezone: true } }, patient: { select: { name: true, email: true, country: true, state: true } } },
     });
     // Someone else's appointment looks the same as one that does not exist
     if (!appointment || appointment.patientId !== patientId) throw new AppError('Appointment not found', NOT_FOUND);
     if (appointment.status === 'CANCELLED' || appointment.status === 'COMPLETED' || appointment.scheduledEnd < new Date()) {
         throw new AppError('This appointment can no longer be changed', BAD_REQUEST);
     }
-    if (appointment.changeRequestType) throw new AppError('You have already asked the doctor about this appointment', CONFLICT);
+    if (appointment.changeRequestType) throw new AppError('You have already asked the specialist about this appointment', CONFLICT);
 
     const updated = await prisma.appointment.update({
         where: { id: appointmentId },
@@ -165,21 +167,20 @@ export const requestChange = async (patientId: string, appointmentId: string, ty
     });
 
     const verb = type === 'CANCEL' ? 'cancel' : 'reschedule';
-    const when = appointment.scheduledAt.toLocaleString();
     const app = escapeHtml(process.env.FRONTEND_URL || '#');
     const noteHtml = note ? `<p>Their note: ${escapeHtml(note)}</p>` : '';
 
     await emailService.sendEmail(
         appointment.doctor.email,
         `A patient asked to ${verb} an appointment`,
-        `<p>${escapeHtml(appointment.patient.name ?? 'A patient')} asked to ${verb} the appointment on ${escapeHtml(when)}.</p>${noteHtml}
+        `<p>${escapeHtml(appointment.patient.name ?? 'A patient')} asked to ${verb} the appointment on ${whenText(appointment.doctor, appointment.scheduledAt)}.</p>${noteHtml}
          <p>Nothing has changed yet. You can reply to them in your <a href="${app}/dashboard/leads">dashboard</a>.</p>`,
     );
     await emailService.sendEmail(
         appointment.patient.email,
         `You asked to ${verb} your appointment`,
-        `<p>We have told ${escapeHtml(withDoctorTitle(appointment.doctor.name))} that you would like to ${verb} your appointment on ${escapeHtml(when)}.</p>
-         <p>Nothing changes until the doctor confirms. They may contact you to agree a new time.</p>`,
+        `<p>We have told ${escapeHtml(withDoctorTitle(appointment.doctor.name))} that you would like to ${verb} your appointment on ${whenText(appointment.patient, appointment.scheduledAt)}.</p>
+         <p>Nothing changes until the specialist confirms. They may contact you to agree a new time.</p>`,
     );
     return updated;
 };
@@ -189,7 +190,7 @@ export const requestChange = async (patientId: string, appointmentId: string, ty
 const ownAppointment = async (doctorId: string, appointmentId: string) => {
     const appointment = await prisma.appointment.findUnique({
         where: { id: appointmentId },
-        include: { doctor: { select: { name: true } }, patient: { select: { name: true, email: true } } },
+        include: { doctor: { select: { name: true } }, patient: { select: { name: true, email: true, country: true, state: true } } },
     });
     // Another doctor's appointment looks the same as one that does not exist
     if (!appointment || appointment.doctorId !== doctorId) throw new AppError('Appointment not found', NOT_FOUND);
@@ -197,7 +198,7 @@ const ownAppointment = async (doctorId: string, appointmentId: string) => {
 };
 
 const clearChange = { changeRequestType: null, changeRequestedAt: null, changeRequestNote: null };
-const whenText = (d: Date) => escapeHtml(d.toLocaleString());
+const whenText = (who: Parameters<typeof whenFor>[0], d: Date) => escapeHtml(whenFor(who, d));
 
 /** The summary, prescription and medicines for a finished call, as the doctor typed them. Saving marks the appointment completed. */
 export const saveSummary = async (doctorId: string, appointmentId: string, data: { summary?: string; prescription?: string; medicines?: string }) => {
@@ -217,8 +218,8 @@ export const saveSummary = async (doctorId: string, appointmentId: string, data:
         const app = escapeHtml(process.env.FRONTEND_URL || '#');
         await emailService.sendEmail(
             appointment.patient.email,
-            'Your doctor added notes from your appointment',
-            `<p>${escapeHtml(withDoctorTitle(appointment.doctor.name))} wrote up your appointment on ${whenText(appointment.scheduledAt)}.</p>
+            'Your specialist added notes from your appointment',
+            `<p>${escapeHtml(withDoctorTitle(appointment.doctor.name))} wrote up your appointment on ${whenText(appointment.patient, appointment.scheduledAt)}.</p>
              <p><a href="${app}/patients">Read it in your account</a></p>`,
         );
     }
@@ -235,7 +236,7 @@ export const doctorCancel = async (doctorId: string, appointmentId: string, reas
     await emailService.sendEmail(
         appointment.patient.email,
         'Your appointment was cancelled',
-        `<p>${escapeHtml(withDoctorTitle(appointment.doctor.name))} cancelled your appointment on ${whenText(appointment.scheduledAt)}.</p>${reason ? `<p>Their note: ${escapeHtml(reason)}</p>` : ''}
+        `<p>${escapeHtml(withDoctorTitle(appointment.doctor.name))} cancelled your appointment on ${whenText(appointment.patient, appointment.scheduledAt)}.</p>${reason ? `<p>Their note: ${escapeHtml(reason)}</p>` : ''}
          <p>You can ask for a new appointment from your account.</p>`,
     );
     return updated;
@@ -257,7 +258,7 @@ export const doctorReschedule = async (doctorId: string, appointmentId: string, 
         appointment.patient.email,
         'Your appointment time changed',
         `<p>${escapeHtml(withDoctorTitle(appointment.doctor.name))} moved your appointment.</p>
-         <p>Was: ${whenText(appointment.scheduledAt)}<br>Now: ${whenText(start)}</p>`,
+         <p>Was: ${whenText(appointment.patient, appointment.scheduledAt)}<br>Now: ${whenText(appointment.patient, start)}</p>`,
     );
     return updated;
 };
@@ -270,7 +271,7 @@ export const declineChange = async (doctorId: string, appointmentId: string) => 
     await emailService.sendEmail(
         appointment.patient.email,
         'Your appointment stays as it is',
-        `<p>${escapeHtml(withDoctorTitle(appointment.doctor.name))} kept your appointment on ${whenText(appointment.scheduledAt)}. You can message them from your account if you need to talk about it.</p>`,
+        `<p>${escapeHtml(withDoctorTitle(appointment.doctor.name))} kept your appointment on ${whenText(appointment.patient, appointment.scheduledAt)}. You can message them from your account if you need to talk about it.</p>`,
     );
     return updated;
 };

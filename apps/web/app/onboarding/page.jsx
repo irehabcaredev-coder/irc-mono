@@ -26,7 +26,7 @@ import Header from '@/components/doctor/Header'
 import SelectMenu from '@/components/ui/SelectMenu'
 import ConcernPicker from '@/components/doctor/ConcernPicker'
 import ChoiceChips from '@/components/doctor/ChoiceChips'
-import { AGE_OPTIONS, MODE_OPTIONS } from '@/lib/practiceOptions.mjs'
+import { AGE_OPTIONS } from '@/lib/practiceOptions.mjs'
 import { COUNTRY_LIST, countryOf, suggestTimezone } from '@/lib/countryConfig'
 import { checkFile } from '@/lib/imageCompress'
 import { keepValidConcerns } from '@/lib/concerns'
@@ -134,8 +134,6 @@ function OnboardingContent() {
       from: '',
       to: '',
     },
-    // Every appointment on the site is a video call, so online starts ticked; in-person is for those who also see patients at their practice
-    consultationModes: ['ONLINE'],
   })
 
   // Registration ends with the consultation fee, in the doctor's currency. Bank details are added later from the profile.
@@ -385,7 +383,6 @@ function OnboardingContent() {
       if (!practiceData?.availableDays || practiceData.availableDays.length === 0) {
         newErrors.availableDays = 'Please select at least one day'
       }
-      if (!((practiceData?.consultationModes ?? ['ONLINE']).length > 0)) newErrors.consultationModes = 'Choose how you see patients'
       if (!practiceData?.timings?.from || !practiceData?.timings?.to) {
         newErrors.timings = 'Please select both start and end time'
       } else {
@@ -442,7 +439,7 @@ function OnboardingContent() {
         }
       } else if (stepNum === 4) {
         // Submit Availability
-        const apiData = transformPracticeDetailsToAPI({ ...practiceData, country, timezone: practiceData.timezone || cfg.defaultTimezone, consultationModes: practiceData.consultationModes ?? ['ONLINE'] })
+        const apiData = transformPracticeDetailsToAPI({ ...practiceData, country, timezone: practiceData.timezone || cfg.defaultTimezone })
         const result = await submitAvailability(doctorId, { ...apiData, consultationFee: Number(paymentData.consultationFee) })
 
         if (result.success && result.data) {
@@ -467,6 +464,14 @@ function OnboardingContent() {
       setSubmitLoading(false)
     }
   }
+
+  // Each step opens at its top. Next is at the bottom of the page, so without this the first questions would be out of sight
+  const shownStep = useRef(step)
+  useEffect(() => {
+    if (shownStep.current === step) return
+    shownStep.current = step
+    window.scrollTo(0, 0)
+  }, [step])
 
   const handleNext = () => {
     handleSubmitStep(step)
@@ -607,14 +612,14 @@ function OnboardingContent() {
                             }
                           }}
                           disabled={rciLoading || rciVerified === null}
-                          className="flex-1 px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-blue focus:border-transparent uppercase"
+                          className="min-w-0 flex-1 px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-blue focus:border-transparent uppercase"
                           placeholder="e.g. A12345"
                         />
                         <button
                           type="button"
                           onClick={handleVerifyRci}
                           disabled={rciLoading || rciVerified === null}
-                          className="px-6 py-3 bg-primary-blue text-white rounded-lg font-semibold hover:bg-[#155a7a] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                          className="shrink-0 px-6 py-3 bg-primary-blue text-white rounded-lg font-semibold hover:bg-[#155a7a] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                         >
                           {rciLoading ? <BusyLabel>Verifying...</BusyLabel> : 'Verify'}
                         </button>
@@ -692,7 +697,7 @@ function OnboardingContent() {
                         setBasicData((prev) => ({ ...prev, gender: v }))
                         if (errors.gender) setErrors((prev) => ({ ...prev, gender: null }))
                       }}
-                      placeholder="Select gender"
+                      placeholder="Select"
                       options={genders.map((g) => ({ value: g, label: g }))}
                     />
                     {errors.gender && (
@@ -858,7 +863,7 @@ function OnboardingContent() {
                         setProfessionalData((prev) => ({ ...prev, recentGraduation: parseInt(v) || null }))
                         if (errors.recentGraduation) setErrors((prev) => ({ ...prev, recentGraduation: null }))
                       }}
-                      placeholder="Select year"
+                      placeholder="Select"
                       options={graduationYears.map((year) => ({ value: String(year), label: String(year) }))}
                     />
                     {errors.recentGraduation && (
@@ -1048,7 +1053,7 @@ function OnboardingContent() {
                         }))
                         if (errors.timings) setErrors((prev) => ({ ...prev, timings: null }))
                       }}
-                      className="w-full min-h-[48px] px-4 py-3 border border-gray-300 rounded-lg bg-white focus:ring-2 focus:ring-primary-blue focus:border-transparent"
+                      className="w-full min-h-[48px] px-3 border border-gray-300 rounded-lg bg-white focus:ring-2 focus:ring-primary-blue focus:border-transparent"
                     />
                   </div>
 
@@ -1066,7 +1071,7 @@ function OnboardingContent() {
                         }))
                         if (errors.timings) setErrors((prev) => ({ ...prev, timings: null }))
                       }}
-                      className="w-full min-h-[48px] px-4 py-3 border border-gray-300 rounded-lg bg-white focus:ring-2 focus:ring-primary-blue focus:border-transparent"
+                      className="w-full min-h-[48px] px-3 border border-gray-300 rounded-lg bg-white focus:ring-2 focus:ring-primary-blue focus:border-transparent"
                     />
                   </div>
                 </div>
@@ -1124,19 +1129,6 @@ function OnboardingContent() {
                   )}
                 </div>
 
-                <ChoiceChips
-                  id="ob-modes"
-                  legend="How do you see patients? *"
-                  hint="Online is by video call on this site. Choose in-person if patients can also visit you at the address above."
-                  options={MODE_OPTIONS}
-                  value={practiceData?.consultationModes ?? ['ONLINE']}
-                  onChange={(consultationModes) => {
-                    setPracticeData((prev) => ({ ...prev, consultationModes }))
-                    if (errors.consultationModes) setErrors((prev) => ({ ...prev, consultationModes: null }))
-                  }}
-                  error={errors.consultationModes}
-                />
-
                 <div>
                   <label htmlFor="ob-fee" className="block text-sm font-medium text-gray-700 mb-2">
                     Consultation fee ({cfg.currency.symbol}) *
@@ -1160,11 +1152,11 @@ function OnboardingContent() {
               </div>
             )}
 
-            <div className="mt-8 flex justify-between">
+            <div className="mt-8 flex flex-col-reverse gap-3 sm:flex-row sm:justify-between">
               <button
                 onClick={handleBack}
                 disabled={step === 0 || submitLoading}
-                className="flex items-center px-6 py-3 border border-gray-300 rounded-lg font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                className="flex items-center justify-center px-6 py-3 border border-gray-300 rounded-lg font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
               >
                 <ArrowLeft className="w-5 h-5 mr-2" />
                 Back
@@ -1172,7 +1164,7 @@ function OnboardingContent() {
               {step !== 2 && <button
                 onClick={handleNext}
                 disabled={submitLoading || (step === 1 && RCI_REQUIRED && !rciVerified)}
-                className="flex items-center px-6 py-3 bg-primary-blue text-white rounded-lg font-semibold hover:bg-[#155a7a] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                className="flex items-center justify-center px-6 py-3 bg-primary-blue text-white rounded-lg font-semibold hover:bg-[#155a7a] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {submitLoading
                   ? <BusyLabel>Saving...</BusyLabel>

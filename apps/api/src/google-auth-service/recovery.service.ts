@@ -61,7 +61,7 @@ export const requestReset = async (email: string) => {
 const checkCode = async (email: string, code: string): Promise<Account[]> => {
     const now = new Date();
     const live = (await accountsFor(email)).filter((a) => a.otp && a.otpExpiry && a.otpExpiry > now);
-    const invalid = () => new AppError('That code is not right or has expired. Please ask for a new code.', BAD_REQUEST, 'INVALID_OTP');
+    const invalid = () => new AppError('That code did not work. Check it and try again, or ask for a new code.', BAD_REQUEST, 'INVALID_OTP');
     const tooMany = () => new AppError('Too many wrong codes. Please ask for a new code.', 429, 'TOO_MANY_ATTEMPTS');
 
     if (live.length === 0) throw invalid();

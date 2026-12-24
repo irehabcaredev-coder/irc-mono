@@ -1,6 +1,6 @@
 import { ALL_CONCERNS } from './concerns';
 import { experienceFitsGraduation } from './experience';
-import { AGE_GROUPS, CONSULTATION_MODES } from './practice';
+import { AGE_GROUPS } from './practice';
 
 import { z } from 'zod';
 import { SUPPORTED_COUNTRY_CODES } from '../country-service/country.codes';
@@ -61,8 +61,6 @@ export const onboardingAvailabilitySchema = z.object({
         availableTiming: z.string().regex(/^([0-1][0-9]|2[0-3]):[0-5][0-9]-([0-1][0-9]|2[0-3]):[0-5][0-9]$/),
         // In whole units of the doctor's currency (rupees or dollars); stored in the smaller unit
         consultationFee: z.number().min(0).max(1_000_000),
-        // Optional here for the same reason as ageGroups; left out means online (every appointment is a video call today)
-        consultationModes: z.array(z.enum(CONSULTATION_MODES)).min(1, 'Choose how you see patients').max(CONSULTATION_MODES.length).optional(),
     }),
 });
 
@@ -99,7 +97,6 @@ export const profileUpdateSchema = z.object({
             timezone: z.string().min(3).max(50),
             consultationFee: z.number().min(0).max(1_000_000),
             ageGroups: z.array(z.enum(AGE_GROUPS)).min(1, 'Choose at least one age group').max(AGE_GROUPS.length),
-            consultationModes: z.array(z.enum(CONSULTATION_MODES)).min(1, 'Choose how you see patients').max(CONSULTATION_MODES.length),
             certificationType: z.nativeEnum(CertificationType),
             certificationNumber: z.string().trim().regex(CERTIFICATION_NUMBER, 'Enter the certification number as shown on your ASHA certificate'),
             stateLicenseNumber: z.string().trim().max(40).nullable(),

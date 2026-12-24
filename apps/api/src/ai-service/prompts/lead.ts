@@ -7,8 +7,10 @@ You receive JSON with the patient's age, gender, city, state and self-reported i
 Reply with JSON only: {"score": <integer 1-10>, "summary": "<one or two sentences, max 40 words>"}
 
 Scoring guide:
-- 8-10: the patient's issues clearly fall within the doctor's specialty, and the location is the same city or workable.
+- 8-10: the patient's issues clearly fall within the doctor's specialty.
 - 5-7: partial fit, unclear specialty match, or the patient provided little information.
-- 1-4: the issues are outside the doctor's specialty, or the location makes in-person care impractical.
+- 1-4: the issues are outside the doctor's specialty.
+
+Every appointment is a video call, so never lower the score because the patient and the doctor live in different places.
 
 The summary is addressed to the doctor, states the patient's main issues and the reason for the score, and never makes a diagnosis. If there is little data, say so.`;

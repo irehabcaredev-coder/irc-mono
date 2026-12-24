@@ -1,33 +1,34 @@
 // Areas of clinical expertise: what a clinician treats, in the professional terms used in the field. Clinicians tick these
 // when they register, and they are shown on the clinician's public profile. Patients choose a concern in plain words (lib/patientConcerns.mjs) and the
-// server maps it to the expertise here (apps/api/src/doctor-service/concerns.ts, which also checks them): keep both in step.
+// Each has the same thing in plain words for patients (`plain`), because someone who searched for "stuttering" does not know that
+// "Fluency Disorders" is it. The server maps it to the expertise here (apps/api/src/doctor-service/concerns.ts, which also checks them): keep both in step.
 
 export const CONCERN_GROUPS = [
   {
     id: 'hearing',
     title: 'Audiology',
     items: [
-      { key: 'HEARING_TEST', label: 'Audiological Assessment (Hearing Evaluation)' },
-      { key: 'ADULT_HEARING_LOSS', label: 'Adult Hearing Loss' },
-      { key: 'CHILD_HEARING', label: 'Pediatric Audiology and Newborn Hearing Screening' },
-      { key: 'HEARING_AIDS', label: 'Hearing Aid Evaluation and Fitting' },
-      { key: 'COCHLEAR_IMPLANTS', label: 'Cochlear Implants and Hearing Rehabilitation' },
-      { key: 'TINNITUS', label: 'Tinnitus Assessment and Management' },
-      { key: 'BALANCE', label: 'Vestibular and Balance Assessment' },
-      { key: 'AUDITORY_PROCESSING', label: 'Auditory Processing Disorders' },
+      { key: 'HEARING_TEST', label: 'Audiological Assessment (Hearing Evaluation)', plain: 'Hearing tests' },
+      { key: 'ADULT_HEARING_LOSS', label: 'Adult Hearing Loss', plain: 'Hearing loss in adults' },
+      { key: 'CHILD_HEARING', label: 'Pediatric Audiology and Newborn Hearing Screening', plain: 'Hearing in babies and children' },
+      { key: 'HEARING_AIDS', label: 'Hearing Aid Evaluation and Fitting', plain: 'Hearing aids' },
+      { key: 'COCHLEAR_IMPLANTS', label: 'Cochlear Implants and Hearing Rehabilitation', plain: 'Cochlear implants' },
+      { key: 'TINNITUS', label: 'Tinnitus Assessment and Management', plain: 'Ringing in the ears' },
+      { key: 'BALANCE', label: 'Vestibular and Balance Assessment', plain: 'Dizziness and balance problems' },
+      { key: 'AUDITORY_PROCESSING', label: 'Auditory Processing Disorders', plain: 'Trouble making sense of sounds' },
     ],
   },
   {
     id: 'speech',
     title: 'Speech-language pathology',
     items: [
-      { key: 'CHILD_SPEECH_DELAY', label: 'Pediatric Speech and Language Disorders' },
-      { key: 'ARTICULATION', label: 'Speech Sound Disorders' },
-      { key: 'STAMMERING', label: 'Fluency Disorders' },
-      { key: 'VOICE', label: 'Voice Disorders' },
-      { key: 'NEURO_SPEECH', label: 'Neurogenic Communication Disorders (stroke and brain injury)' },
-      { key: 'SWALLOWING', label: 'Swallowing and Feeding Disorders (Dysphagia)' },
-      { key: 'DEV_COMMUNICATION', label: 'Autism and Developmental Communication Disorders' },
+      { key: 'CHILD_SPEECH_DELAY', label: 'Pediatric Speech and Language Disorders', plain: 'Late talking in children' },
+      { key: 'ARTICULATION', label: 'Speech Sound Disorders', plain: 'Unclear speech' },
+      { key: 'STAMMERING', label: 'Fluency Disorders', plain: 'Stuttering or stammering' },
+      { key: 'VOICE', label: 'Voice Disorders', plain: 'Voice problems' },
+      { key: 'NEURO_SPEECH', label: 'Neurogenic Communication Disorders (stroke and brain injury)', plain: 'Speech after a stroke or brain injury' },
+      { key: 'SWALLOWING', label: 'Swallowing and Feeding Disorders (Dysphagia)', plain: 'Swallowing and feeding problems' },
+      { key: 'DEV_COMMUNICATION', label: 'Autism and Developmental Communication Disorders', plain: 'Autism and communication' },
     ],
   },
 ]
@@ -47,8 +48,11 @@ export function keepValidConcerns(specialty, concerns = []) {
   return concerns.filter((c) => allowed.has(c))
 }
 
-/** The words for the expertise keys, in the order of the list above. Unknown keys (an old saved one) are left out. */
-export function expertiseLabels(keys = []) {
+/**
+ * What a patient reads for the expertise keys, in the order of the list above: the plain words and the professional term.
+ * Unknown keys (an old saved one) are left out.
+ */
+export function expertiseFor(keys = []) {
   const wanted = new Set(keys)
-  return CONCERN_GROUPS.flatMap((g) => g.items).filter((i) => wanted.has(i.key)).map((i) => i.label)
+  return CONCERN_GROUPS.flatMap((g) => g.items).filter((i) => wanted.has(i.key)).map(({ key, label, plain }) => ({ key, plain, term: label }))
 }
