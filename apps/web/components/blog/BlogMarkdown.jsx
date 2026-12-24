@@ -1,16 +1,11 @@
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
+import { headingId } from '@/lib/blogBody.mjs'
 
 /**
  * Renders a post's Markdown in the site's own type scale (no raw HTML is allowed through, so a post can never inject markup).
  * Headings get ids so the table of contents can link to them. Used by the public post page and the admin preview.
  */
-export const headingId = (text) =>
-  String(text)
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-
 const textOf = (children) => (Array.isArray(children) ? children.map(textOf).join('') : typeof children === 'object' && children?.props ? textOf(children.props.children) : String(children ?? ''))
 
 const components = {

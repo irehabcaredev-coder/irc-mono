@@ -20,5 +20,4 @@ export const fetchBlogRuns = async (page = 1) => (await apiGet(`/admin/blog/runs
 export const fetchBlogRun = async (id) => (await apiGet(`/admin/blog/runs/${id}`, admin)).data
 export const fetchBlogTopics = async () => (await apiGet('/admin/blog/topics', admin)).data
 
-/** Where a stored blog image can be read (the API serves it with a long cache) */
-export const blogImageUrl = (key) => (key ? `${process.env.NEXT_PUBLIC_BASE_ENDPOINT || ''}/blog/image/${key.replace(/^blog\//, '')}` : '')
+export { blogImageUrl } from './blogApi'
