@@ -808,7 +808,7 @@ export default function AuthModal({ variant = 'modal' }) {
 
               {authStep === 3 && (
                 <div className="space-y-5">
-                  <p className="-mt-2 text-[15px] leading-[1.55] text-body">This helps us suggest the right doctors. Only the doctor you ask for an appointment sees your name and phone.</p>
+                  <p className="-mt-2 text-[15px] leading-[1.55] text-body">This helps us suggest the right specialists. Only the specialist you ask for an appointment sees your name and phone.</p>
                   <div>
                     <label htmlFor="pf-name" className={labelCls}>
                       Full name
@@ -891,7 +891,7 @@ export default function AuthModal({ variant = 'modal' }) {
                   <label className="flex min-h-[44px] items-start gap-3 text-[14px] leading-[1.5] text-body">
                     <input type="checkbox" checked={shareWithDoctors} onChange={(e) => setShareWithDoctors(e.target.checked)} className="mt-1 h-4 w-4 shrink-0" />
                     <span>
-                      <strong className="text-ink">Optional.</strong> Let doctors whose profile I view see my name, phone number and what I need help with, so they can contact me. If this is off, doctors see only that a patient viewed their profile. You can change this any time in your profile.
+                      <strong className="text-ink">Optional.</strong> Let specialists whose profile I view see my name, phone number and what I need help with, so they can contact me. If this is off, specialists see only that a patient viewed their profile. You can change this any time in your profile.
                     </span>
                   </label>
                   <button

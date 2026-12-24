@@ -157,7 +157,7 @@ export const requestChange = async (patientId: string, appointmentId: string, ty
     if (appointment.status === 'CANCELLED' || appointment.status === 'COMPLETED' || appointment.scheduledEnd < new Date()) {
         throw new AppError('This appointment can no longer be changed', BAD_REQUEST);
     }
-    if (appointment.changeRequestType) throw new AppError('You have already asked the doctor about this appointment', CONFLICT);
+    if (appointment.changeRequestType) throw new AppError('You have already asked the specialist about this appointment', CONFLICT);
 
     const updated = await prisma.appointment.update({
         where: { id: appointmentId },
@@ -179,7 +179,7 @@ export const requestChange = async (patientId: string, appointmentId: string, ty
         appointment.patient.email,
         `You asked to ${verb} your appointment`,
         `<p>We have told ${escapeHtml(withDoctorTitle(appointment.doctor.name))} that you would like to ${verb} your appointment on ${escapeHtml(when)}.</p>
-         <p>Nothing changes until the doctor confirms. They may contact you to agree a new time.</p>`,
+         <p>Nothing changes until the specialist confirms. They may contact you to agree a new time.</p>`,
     );
     return updated;
 };
@@ -217,7 +217,7 @@ export const saveSummary = async (doctorId: string, appointmentId: string, data:
         const app = escapeHtml(process.env.FRONTEND_URL || '#');
         await emailService.sendEmail(
             appointment.patient.email,
-            'Your doctor added notes from your appointment',
+            'Your specialist added notes from your appointment',
             `<p>${escapeHtml(withDoctorTitle(appointment.doctor.name))} wrote up your appointment on ${whenText(appointment.scheduledAt)}.</p>
              <p><a href="${app}/patients">Read it in your account</a></p>`,
         );

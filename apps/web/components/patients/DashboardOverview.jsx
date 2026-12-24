@@ -272,7 +272,7 @@ function NextAppointment({ appointment, others, onJoin, onNote, hasReply, onChan
       <p className="mt-3 text-[14px] font-semibold text-success-text">{untilText(appointment.scheduledAt, appointment.scheduledEnd)}</p>
       {appointment.changeRequestType && (
         <p className="mt-3 rounded-control bg-warning-light px-3 py-2 text-[14px] text-warning-text" role="status">
-          {appointment.changeRequestType === 'CANCEL' ? 'You asked to cancel this appointment.' : 'You asked to reschedule this appointment.'} Waiting for the doctor to confirm.
+          {appointment.changeRequestType === 'CANCEL' ? 'You asked to cancel this appointment.' : 'You asked to reschedule this appointment.'} Waiting for the specialist to confirm.
         </p>
       )}
 
