@@ -367,7 +367,8 @@ function PatientsContent() {
               prefillPractice={practicePrefill}
             />
           ) : (
-            <ChatInterface />
+            // Shorter than on its own page: the title and the Chat / Care tools switch sit above it
+            <ChatInterface heightClass="h-[calc(100dvh-15.5rem)] lg:h-[calc(100dvh-10rem)]" />
           )}
         </div>
       )
