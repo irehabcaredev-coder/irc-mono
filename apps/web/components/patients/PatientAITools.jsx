@@ -12,6 +12,8 @@ import {
   Upload,
 } from 'lucide-react'
 import { usePatientStore } from '@/store/usePatientStore'
+import { concernFromAi, concernLabel } from '@/lib/patientConcerns.mjs'
+import { specialtyName } from '@/lib/doctorOptions'
 import {
   askPracticeAssistant,
   evaluateScreening,
@@ -22,7 +24,7 @@ import {
 const TOOLS = [
   { id: 'intake', label: 'Find right specialist', icon: Compass, desc: 'Describe your concern and get matched to the right type of specialist.' },
   { id: 'report', label: 'Explain my report', icon: FileSearch, desc: 'Upload an audiogram or report to understand it in plain words.' },
-  { id: 'practice', label: 'Home practice helper', icon: HeartHandshake, desc: 'Ask questions about the exercises or advice your doctor gave you.' },
+  { id: 'practice', label: 'Home practice helper', icon: HeartHandshake, desc: 'Ask questions about the exercises or advice your specialist gave you.' },
   { id: 'screening', label: 'Quick self-check', icon: ClipboardCheck, desc: 'Answer a few short questions to see which specialist fits best.' },
 ]
 
@@ -117,8 +119,7 @@ export default function PatientAITools({ initialTool = 'intake', prefillPractice
   }
 
   const applyFiltersAndFindDoctors = (concern, language, city) => {
-    const validConcerns = ['AUDIOLOGIST', 'SPEECH_THERAPIST', 'CHILD_SPEECH', 'ADULT_SPEECH']
-    if (concern && validConcerns.includes(concern)) setSelectedConcern(concern)
+    setSelectedConcern(concernFromAi(concern))
     if (language) setSelectedLanguage(language)
     if (city) setSelectedCity(city)
     setActiveTab('FIND_SPECIALIST')
@@ -178,7 +179,7 @@ export default function PatientAITools({ initialTool = 'intake', prefillPractice
   const handlePracticeSubmit = async (e) => {
     e.preventDefault()
     if (carePlanText.trim().length < 5) {
-      return setError("Paste your doctor's summary or advised exercises first so answers stay grounded to your plan.")
+      return setError("Paste your specialist's summary or advised exercises first so answers stay grounded to your plan.")
     }
     if (practiceQuestion.trim().length < 2) {
       return setError('Type a question about your home practice.')
@@ -317,13 +318,13 @@ export default function PatientAITools({ initialTool = 'intake', prefillPractice
                 </div>
               </form>
 
-              {intakeResult?.extracted_filters && (intakeResult.ready_to_match || intakeResult.extracted_filters.specialty) && (
+              {intakeResult?.extracted_filters && (intakeResult.ready_to_match || concernFromAi(intakeResult.extracted_filters.specialty)) && (
                 <div className="mt-5 rounded-control border border-line bg-subtle p-4">
-                  <p className="text-[14px] font-semibold text-ink">Suggested search filters</p>
+                  <p className="text-[14px] font-semibold text-ink">What we will search for</p>
                   <div className="mt-2 flex flex-wrap gap-2 text-[13px]">
-                    {intakeResult.extracted_filters.specialty && (
+                    {concernLabel(concernFromAi(intakeResult.extracted_filters.specialty)) && (
                       <span className="rounded-sm bg-primary-light px-2.5 py-0.5 font-semibold text-primary">
-                        {intakeResult.extracted_filters.specialty.replace(/_/g, ' ')}
+                        {concernLabel(concernFromAi(intakeResult.extracted_filters.specialty))}
                       </span>
                     )}
                     {intakeResult.extracted_filters.language && (
@@ -348,7 +349,7 @@ export default function PatientAITools({ initialTool = 'intake', prefillPractice
                     }
                     className={`${primaryBtn} mt-4`}
                   >
-                    Show matching doctors
+                    Show matching specialists
                   </button>
                 </div>
               )}
@@ -415,7 +416,7 @@ export default function PatientAITools({ initialTool = 'intake', prefillPractice
                   )}
                   {reportResult.questions_for_doctor?.length > 0 && (
                     <div>
-                      <h3 className="text-[12px] font-semibold uppercase tracking-wide text-muted">Good questions to ask your doctor</h3>
+                      <h3 className="text-[12px] font-semibold uppercase tracking-wide text-muted">Good questions to ask your specialist</h3>
                       <ul className="mt-1 list-disc space-y-1 pl-5 text-body">
                         {reportResult.questions_for_doctor.map((q, idx) => <li key={idx}>{q}</li>)}
                       </ul>
@@ -432,14 +433,14 @@ export default function PatientAITools({ initialTool = 'intake', prefillPractice
             <form onSubmit={handlePracticeSubmit} className="mt-5 space-y-4">
               <div>
                 <label htmlFor="hp-plan" className={labelCls}>
-                  Your doctor&apos;s plan or exercise notes {doctorName ? `(from ${doctorName})` : ''}
+                  Your specialist&apos;s plan or exercise notes {doctorName ? `(from ${doctorName})` : ''}
                 </label>
                 <textarea
                   id="hp-plan"
                   rows={4}
                   value={carePlanText}
                   onChange={(e) => setCarePlanText(e.target.value)}
-                  placeholder="Paste the summary or exercises your doctor shared after your visit..."
+                  placeholder="Paste the summary or exercises your specialist shared after your visit..."
                   className={`${fieldCls} resize-y`}
                 />
               </div>
@@ -468,7 +469,7 @@ export default function PatientAITools({ initialTool = 'intake', prefillPractice
                   {practiceAnswer.should_ask_doctor && (
                     <p className="flex items-start gap-2 rounded-control bg-warning-light px-3 py-2 text-[13px] text-warning-text">
                       <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-                      Please check this directly with your doctor before changing your exercises.
+                      Please check this directly with your specialist before changing your exercises.
                     </p>
                   )}
                 </div>
@@ -543,7 +544,7 @@ export default function PatientAITools({ initialTool = 'intake', prefillPractice
               {screeningResult && (
                 <div className="mt-5 space-y-3 rounded-control border border-line bg-subtle p-4 text-[14px]">
                   <p className="text-[15px] font-semibold text-ink">
-                    Suggested specialist: <span className="text-primary">{screeningResult.suggested_specialist}</span>
+                    Suggested specialist: <span className="text-primary">{specialtyName(screeningResult.suggested_specialist)}</span>
                   </p>
                   <p className="text-body">{screeningResult.summary}</p>
                   {screeningResult.recommended_next_steps?.length > 0 && (

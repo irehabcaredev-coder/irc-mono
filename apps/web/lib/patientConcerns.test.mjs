@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { CONCERN_OPTIONS, isConcernValue, normalizeConcern, CONCERN_FROM_SIGNUP } from './patientConcerns.mjs'
+import { CONCERN_OPTIONS, isConcernValue, normalizeConcern, CONCERN_FROM_SIGNUP, concernFromAi, concernLabel } from './patientConcerns.mjs'
 
 // The labels, word for word, from the product brief (section 2)
 const BRIEF = [
@@ -48,4 +48,13 @@ test('an old saved choice or a typo counts as all concerns', () => {
 
 test('every sign-up answer starts the search on a real concern', () => {
   for (const value of Object.values(CONCERN_FROM_SIGNUP)) assert.equal(isConcernValue(value), true, value)
+})
+
+test('what an AI tool suggests becomes a concern the search knows', () => {
+  for (const kind of ['AUDIOLOGIST', 'SPEECH_THERAPIST', 'CHILD_SPEECH', 'ADULT_SPEECH']) assert.ok(isConcernValue(concernFromAi(kind)), kind)
+  assert.equal(concernFromAi('CHILD_SPEECH'), 'LANGUAGE_DELAY')
+  assert.equal(concernFromAi('TINNITUS'), 'TINNITUS')
+  for (const other of ['BOTH', '', undefined, 'made up']) assert.equal(concernFromAi(other), '')
+  assert.equal(concernLabel('LANGUAGE_DELAY'), 'Delayed speech and language development')
+  assert.equal(concernLabel(''), '')
 })

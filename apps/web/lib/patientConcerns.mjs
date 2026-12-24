@@ -36,3 +36,18 @@ export const CONCERN_FROM_SIGNUP = {
   'child-related': 'LANGUAGE_DELAY',
   'adult / age-related': 'OTHER_COMMUNICATION',
 }
+
+/**
+ * The concern to search for from what an AI tool suggested. The tools answer with a kind of specialist (or one of the
+ * concerns above); a kind of specialist becomes the broadest concern that kind treats. Anything else means all concerns.
+ */
+const CONCERN_FROM_AI = {
+  AUDIOLOGIST: 'HEARING_LOSS',
+  SPEECH_THERAPIST: 'OTHER_COMMUNICATION',
+  CHILD_SPEECH: 'LANGUAGE_DELAY',
+  ADULT_SPEECH: 'OTHER_COMMUNICATION',
+}
+export const concernFromAi = (value) => normalizeConcern(CONCERN_FROM_AI[value] || value)
+
+/** The words for a concern, as the patient sees it in the list */
+export const concernLabel = (value) => (value && CONCERN_OPTIONS.find((o) => o.value === value)?.label) || ''
