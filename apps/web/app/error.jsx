@@ -34,7 +34,7 @@ export default function Error({ error, reset }) {
             Go to home page
           </a>
         </div>
-        {error?.digest && <p className="mt-5 text-[12px] text-muted">Reference: {error.digest}</p>}
+        {error?.digest && <p className="mt-5 text-[13px] text-muted">Reference: {error.digest}</p>}
       </div>
     </main>
   )

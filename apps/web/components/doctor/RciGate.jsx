@@ -9,6 +9,7 @@ import { ApiError } from '@/lib/apiClient'
 import AgreementForm from './AgreementForm'
 import RciCardUpload from './RciCardUpload'
 import { RCI_REQUIRED } from '@/lib/featureFlags'
+import BusyLabel from '@/components/ui/BusyLabel'
 
 function timeLeft(deadline) {
   const ms = new Date(deadline).getTime() - Date.now()
@@ -21,7 +22,7 @@ function timeLeft(deadline) {
   return hours >= 1 ? `${hours}h ${Math.floor((ms % 36e5) / 6e4)}m` : `${Math.max(1, Math.floor(ms / 6e4))} min`
 }
 
-function RciForm({ onVerified }) {
+export function RciForm({ onVerified }) {
   const [value, setValue] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
@@ -67,7 +68,7 @@ function RciForm({ onVerified }) {
           disabled={loading}
           className="px-6 py-3 bg-primary-blue text-white rounded-lg font-semibold hover:bg-[#155a7a] transition-colors disabled:opacity-50"
         >
-          {loading ? 'Verifying...' : 'Verify'}
+          {loading ? <BusyLabel>Verifying...</BusyLabel> : 'Verify'}
         </button>
       </div>
       {error && <p className="mt-2 text-sm text-accent-red">{error}</p>}
@@ -133,8 +134,7 @@ export default function RciGate({ children }) {
             <BadgeCheck className="w-5 h-5 text-amber-600 mt-0.5 shrink-0" />
             <p className="text-sm text-amber-900">
               <span className="font-semibold">Please {todo}{remaining ? ` within ${remaining}` : ''}.</span>{' '}
-              {missingRci && missingAgreement ? 'Both are' : 'This is'} now required for every doctor. {missingRci ? 'Until you add your RCI number your name is hidden from patients, and ' : ''}
-              your dashboard locks when the time runs out.
+              {missingRci && missingAgreement ? 'Both are' : 'This is'} now required for every doctor. {missingRci ? 'Until you add your RCI number your name is hidden from patients, and your' : 'Your'} dashboard locks when the time runs out.
             </p>
           </div>
           {form}

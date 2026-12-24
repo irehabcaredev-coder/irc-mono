@@ -123,7 +123,7 @@ export default function SelectMenu({ id, value, onChange, options, className = '
           open ? 'border-primary' : 'border-line-input'
         } ${className}`}
       >
-        <span className="truncate">{selected ? selected.label : placeholder}</span>
+        <span className="min-w-0 break-words py-2 leading-snug">{selected ? selected.label : placeholder}</span>
         <ChevronDown
           className={`h-5 w-5 shrink-0 text-muted transition-transform ${open ? 'rotate-180' : ''}`}
           aria-hidden="true"
@@ -152,11 +152,11 @@ export default function SelectMenu({ id, value, onChange, options, className = '
                   e.preventDefault()
                   choose(index)
                 }}
-                className={`flex min-h-[44px] cursor-pointer items-center justify-between gap-2 px-3 text-[15px] ${
+                className={`flex min-h-[44px] cursor-pointer items-center justify-between gap-2 px-3 py-2 text-[15px] leading-snug ${
                   index === active ? 'bg-primary-light' : ''
                 } ${isSelected ? 'font-semibold text-ink' : 'text-body'}`}
               >
-                <span>{option.label}</span>
+                <span className="min-w-0 break-words">{option.label}</span>
                 {isSelected && <Check className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />}
               </li>
             )

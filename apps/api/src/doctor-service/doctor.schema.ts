@@ -1,4 +1,6 @@
 import { ALL_CONCERNS } from './concerns';
+import { experienceFitsGraduation } from './experience';
+import { AGE_GROUPS } from './practice';
 
 import { z } from 'zod';
 import { SUPPORTED_COUNTRY_CODES } from '../country-service/country.codes';
@@ -20,6 +22,8 @@ export const onboardingPersonalInfoSchema = z.object({
 });
 
 export const CERTIFICATION_NUMBER = /^[A-Za-z0-9-]{4,20}$/;
+
+const EXPERIENCE_TOO_HIGH = 'Your years of experience cannot be more than the years since you graduated. Please check both.';
 export const US_POSTAL_CODE = /^\d{5}(-\d{4})?$/;
 
 export const onboardingProfessionalInfoSchema = z.object({
@@ -29,11 +33,13 @@ export const onboardingProfessionalInfoSchema = z.object({
         yearsOfExperience: z.number().min(0).max(50),
         latestQualification: z.string().min(2),
         concerns: z.array(z.enum(ALL_CONCERNS)).min(1, 'Choose at least one thing you treat').max(ALL_CONCERNS.length),
+        // Optional here so a website that has not been updated yet can still finish registering; the new screens require it
+        ageGroups: z.array(z.enum(AGE_GROUPS)).min(1, 'Choose at least one age group').max(AGE_GROUPS.length).optional(),
         // United States: the ASHA certification. Whether it is required is decided from the doctor's country in the route.
         certificationType: z.nativeEnum(CertificationType).optional(),
         certificationNumber: z.string().trim().regex(CERTIFICATION_NUMBER, 'Enter the certification number as shown on your ASHA certificate').optional(),
         stateLicenseNumber: z.string().trim().max(40).optional(),
-    }),
+    }).refine((b) => experienceFitsGraduation(b.yearsOfExperience, b.latestQualification), { message: EXPERIENCE_TOO_HIGH, path: ['yearsOfExperience'] }),
 });
 
 export const concernsSchema = z.object({
@@ -90,10 +96,12 @@ export const profileUpdateSchema = z.object({
             postalCode: z.string().trim().regex(US_POSTAL_CODE, 'Enter a ZIP code like 60601').nullable(),
             timezone: z.string().min(3).max(50),
             consultationFee: z.number().min(0).max(1_000_000),
+            ageGroups: z.array(z.enum(AGE_GROUPS)).min(1, 'Choose at least one age group').max(AGE_GROUPS.length),
             certificationType: z.nativeEnum(CertificationType),
             certificationNumber: z.string().trim().regex(CERTIFICATION_NUMBER, 'Enter the certification number as shown on your ASHA certificate'),
             stateLicenseNumber: z.string().trim().max(40).nullable(),
         })
         .partial()
-        .strict(), // nothing outside this list can be changed from here (no verification, payout or consent fields)
+        .strict() // nothing outside this list can be changed from here (no verification, payout or consent fields)
+        .refine((b) => experienceFitsGraduation(b.yearsOfExperience, b.latestQualification), { message: EXPERIENCE_TOO_HIGH, path: ['yearsOfExperience'] }),
 });

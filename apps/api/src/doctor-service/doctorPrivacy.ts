@@ -5,7 +5,7 @@ import { avatarUrlFor } from '../file-service/avatar.service';
 export const HIDDEN_NAME = 'Verification pending';
 
 // Bank details live in their own record now; the old columns are never sent to anyone, not even the doctor
-const SECRET_FIELDS = ['password', 'otp', 'otpExpiry', 'googleId', 'bankAccountNumber', 'bankIfsc', 'bankBeneficiaryName', 'profileImageKey'];
+const SECRET_FIELDS = ['password', 'otp', 'otpExpiry', 'otpAttempts', 'passwordChangedAt', 'googleId', 'bankAccountNumber', 'bankIfsc', 'bankBeneficiaryName', 'profileImageKey'];
 const PRIVATE_FIELDS = ['razorpayAccountId', 'certificationNumber', 'certificationType', 'stateLicenseNumber', 'postalCode', 'countrySelectedAt'];
 
 /**
@@ -18,8 +18,7 @@ export const presentDoctor = <T extends Record<string, any>>(doctor: T, viewerDo
     const imageUrl = doctor.id ? avatarUrlFor('doctor', doctor.id, doctor.profileImageKey) : null;
     for (const f of SECRET_FIELDS) delete out[f];
     if (!isOwner) for (const f of PRIVATE_FIELDS) delete out[f];
-    // What a doctor treats is for matching only; only the doctor sees it
-    if (!isOwner) delete out.concerns;
+    // Areas of expertise are shown on the public profile (they are also what search matches on)
 
     out.profileImageUrl = imageUrl;
 
@@ -34,8 +33,9 @@ export const presentDoctor = <T extends Record<string, any>>(doctor: T, viewerDo
             if (RCI_REQUIRED && !verified) {
                 out.name = HIDDEN_NAME;
                 out.profileImageUrl = null;
+                out.concerns = []; // nothing about a hidden clinician is shown
             }
         }
     }
-    return out as Omit<T, 'password' | 'otp' | 'otpExpiry' | 'googleId' | 'profileImageKey'> & Record<string, any>;
+    return out as Omit<T, 'password' | 'otp' | 'otpExpiry' | 'otpAttempts' | 'passwordChangedAt' | 'googleId' | 'profileImageKey'> & Record<string, any>;
 };

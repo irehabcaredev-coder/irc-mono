@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { Trash2 } from 'lucide-react'
 import { useDoctorStore } from '@/store/useDoctorStore'
 import { deleteDoctorAccount } from '@/lib/doctorApi'
+import BusyLabel from '@/components/ui/BusyLabel'
 
 /** Lets a doctor erase their account. Typing DELETE guards against a stray click. */
 export default function DeleteAccountSection() {
@@ -57,7 +58,7 @@ export default function DeleteAccountSection() {
           )}
           <div className="flex gap-2">
             <button type="button" onClick={handleDelete} disabled={confirmText !== 'DELETE' || deleting} className="min-h-[48px] flex-1 rounded-control bg-error px-4 text-[14px] font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-50">
-              {deleting ? 'Deleting...' : 'Delete permanently'}
+              {deleting ? <BusyLabel>Deleting...</BusyLabel> : 'Delete permanently'}
             </button>
             <button
               type="button"

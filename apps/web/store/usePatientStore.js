@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
+import { clearSignedInData } from '@/lib/clearSignedInData'
 
 export const usePatientStore = create(
   persist(
@@ -11,7 +12,6 @@ export const usePatientStore = create(
       searchQuery: '',
 
       // Consult mode filters
-      selectedConsultModes: [],
 
       // Language filter
       selectedLanguage: '',
@@ -43,6 +43,8 @@ export const usePatientStore = create(
       selectedConcern: '', // '' | AUDIOLOGIST | SPEECH_THERAPIST | CHILD_SPEECH | ADULT_SPEECH
       selectedCity: '',
       selectedDoctorType: '', // '' | AUDIOLOGIST | SPEECH_THERAPIST | BOTH
+      selectedAge: '', // '' | INFANT | CHILD | ADOLESCENT | ADULT | OLDER_ADULT
+      selectedCountry: null, // null = the patient's own country (not chosen yet) | '' = all countries | IND | USA
       sortBy: '', // '' | experience_desc | experience_asc
       verifiedOnly: false,
 
@@ -57,20 +59,15 @@ export const usePatientStore = create(
 
       setTempPatientId: (id) => set({ tempPatientId: id }),
 
-      toggleConsultMode: (mode) =>
-        set((state) => ({
-          selectedConsultModes: state.selectedConsultModes.includes(mode)
-            ? state.selectedConsultModes.filter((m) => m !== mode)
-            : [...state.selectedConsultModes, mode],
-        })),
-
       setSelectedLanguage: (language) => set({ selectedLanguage: language }),
       setSelectedConcern: (concern) => set({ selectedConcern: concern }),
       setSelectedCity: (city) => set({ selectedCity: city }),
       setSelectedDoctorType: (type) => set({ selectedDoctorType: type }),
+      setSelectedAge: (age) => set({ selectedAge: age }),
+      setSelectedCountry: (country) => set({ selectedCountry: country }),
       setSortBy: (sortBy) => set({ sortBy }),
       setVerifiedOnly: (verifiedOnly) => set({ verifiedOnly }),
-      clearFilters: () => set({ selectedConcern: '', selectedCity: '', selectedLanguage: '', selectedDoctorType: '', sortBy: '', verifiedOnly: false, searchQuery: '' }),
+      clearFilters: () => set({ selectedConcern: '', selectedCity: '', selectedLanguage: '', selectedDoctorType: '', selectedAge: '', selectedCountry: null, sortBy: '', verifiedOnly: false, searchQuery: '' }),
 
       // Remember what a signed-out visitor was trying to do, so it happens after they log in
       setPendingAction: (action) => set({ pendingAction: action }),
@@ -180,11 +177,6 @@ export const usePatientStore = create(
       },
 
       logout: () => {
-        if (typeof window !== 'undefined') {
-          localStorage.removeItem('patient_token')
-          localStorage.removeItem('patient_id')
-          window.location.href = '/patients'
-        }
         set({
           isAuthed: false,
           userEmail: null,
@@ -194,6 +186,9 @@ export const usePatientStore = create(
           pendingAction: null,
           tempPatientId: null,
         })
+        // Then wipe everything kept in the browser (Ask AI chats included) and reload the page fresh, so nothing of
+        // this patient stays in memory or keeps calling the server
+        clearSignedInData('/patients')
       },
 
       // Viewed doctors actions
@@ -250,6 +245,7 @@ export const usePatientStore = create(
         authModalOpen: state.authModalOpen,
         authMode: state.authMode,
         authStep: state.authStep,
+        pendingAction: state.pendingAction, // finished after they sign in, even if they left to read their email
       }),
     }
   )

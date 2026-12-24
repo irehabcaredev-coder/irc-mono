@@ -3,6 +3,7 @@
 import { Video } from 'lucide-react'
 import SharedFiles from '@/components/doctor/SharedFiles'
 import Avatar from '@/components/Avatar'
+import BusyLabel from '@/components/ui/BusyLabel'
 
 const secondary =
   'inline-flex min-h-[44px] items-center justify-center gap-2 rounded-control border border-line-strong bg-surface px-4 text-[14px] font-semibold text-ink transition-colors hover:bg-subtle'
@@ -57,7 +58,7 @@ export default function DoctorAppointmentCard({ appointment: a, onJoin, onNotes,
             {clock(a.scheduledAt)} – {clock(a.scheduledEnd)}
           </p>
         </div>
-        <span className={`shrink-0 rounded-sm px-2 py-0.5 text-[12px] font-semibold ${badge.cls}`}>{badge.text}</span>
+        <span className={`shrink-0 rounded-sm px-2 py-0.5 text-[13px] font-semibold ${badge.cls}`}>{badge.text}</span>
       </div>
 
       <div className="mt-3 flex items-center gap-3">
@@ -85,7 +86,7 @@ export default function DoctorAppointmentCard({ appointment: a, onJoin, onNotes,
               </button>
             )}
             <button type="button" onClick={() => onKeep(a)} disabled={keeping === a.id} className={secondary}>
-              {keeping === a.id ? 'Saving...' : 'Keep as is'}
+              {keeping === a.id ? <BusyLabel>Saving...</BusyLabel> : 'Keep as is'}
             </button>
           </div>
         </div>
@@ -129,7 +130,7 @@ export default function DoctorAppointmentCard({ appointment: a, onJoin, onNotes,
                 .filter(([, v]) => v)
                 .map(([k, v]) => (
                   <div key={k}>
-                    <dt className="text-[12px] font-semibold uppercase tracking-wide text-muted">{k}</dt>
+                    <dt className="text-[13px] font-semibold uppercase tracking-wide text-muted">{k}</dt>
                     <dd className="line-clamp-3 whitespace-pre-wrap text-body">{v}</dd>
                   </div>
                 ))}

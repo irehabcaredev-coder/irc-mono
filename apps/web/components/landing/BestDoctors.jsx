@@ -4,15 +4,16 @@ import { useRouter } from 'next/navigation'
 import { useQuery } from '@tanstack/react-query'
 import { ArrowRight, MapPin } from 'lucide-react'
 import Avatar from '@/components/Avatar'
+import { tidyCase } from '@/lib/doctorDisplay'
 import { fetchAllDoctors } from '@/lib/doctorApi'
 import { transformApiDoctorToCard } from '@/lib/dataTransformers'
 import { usePatientStore } from '@/store/usePatientStore'
 
 const SPECIALTY_LABEL = {
-  both: 'Audiologist and speech therapist',
+  both: 'Audiologist and Speech-Language Pathologist',
   audiologist: 'Audiologist',
-  'speech therapist': 'Speech therapist',
-  speech_therapist: 'Speech therapist',
+  'speech therapist': 'Speech-Language Pathologist',
+  speech_therapist: 'Speech-Language Pathologist',
 }
 
 const specialtyLabel = (specialty = '') => SPECIALTY_LABEL[specialty.trim().toLowerCase()] || specialty
@@ -31,11 +32,11 @@ const initials = (name = '') =>
 
 // Join only the parts that exist and never repeat one ("Hyderabad, Hyderabad")
 const location = (doctor) => {
-  const parts = [doctor.locality, doctor.city].map((p) => (p || '').trim()).filter(Boolean)
+  const parts = [doctor.locality, doctor.city].map((p) => tidyCase(p)).filter(Boolean)
   return [...new Set(parts)].join(', ') || 'Available online'
 }
 
-const experience = (years) => (years ? `${years} ${years === 1 ? 'year' : 'years'}’ experience` : null)
+const experience = (years) => (years ? `${years === 1 ? '1 year’s' : `${years} years’`} experience` : null)
 
 // A listing needs at least a real-looking name and a city to be worth showing on the front page
 const isPresentable = (doctor) => (doctor.name || '').trim().length >= 3 && (doctor.city || '').trim().length > 0
@@ -72,24 +73,24 @@ export default function BestDoctors() {
       <div className="mx-auto max-w-[1160px]">
         <div className="mb-8 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
           <h2 id="our-doctors" className="text-[24px] font-semibold leading-[1.3] text-ink">
-            Our doctors
+            Our specialists
           </h2>
           <button
             onClick={() => router.push('/patients')}
             className="inline-flex min-h-[44px] items-center gap-1.5 rounded-control px-2 text-[14px] font-semibold text-primary hover:text-primary-hover"
           >
-            View all doctors <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            View all specialists <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
 
         {isLoading ? (
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3" aria-busy="true" aria-label="Loading doctors">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3" aria-busy="true" aria-label="Loading specialists">
             {Array.from({ length: 6 }).map((_, i) => (
               <div key={i} className="h-[152px] animate-pulse rounded-card border border-line bg-subtle" />
             ))}
           </div>
         ) : doctors.length === 0 ? (
-          <p className="text-[15px] text-body">No doctors to show right now. Please check back soon.</p>
+          <p className="text-[15px] text-body">No specialists to show right now. Please check back soon.</p>
         ) : (
           <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {doctors.map((doctor) => (
@@ -101,7 +102,7 @@ export default function BestDoctors() {
                   <div className="flex items-center gap-3">
                     <Avatar src={doctor.profileImageUrl} name={doctor.name} fallback="DR" size="lg" />
                     <span className="min-w-0">
-                      <span className="block truncate text-[18px] font-semibold leading-[1.35] text-ink">{doctor.name}</span>
+                      <span className="block truncate text-[18px] font-semibold leading-[1.35] text-ink">{tidyCase(doctor.name)}</span>
                       <span className="block text-[14px] leading-[1.4] text-body">
                         {specialtyLabel(doctor.specialty)}
                       </span>

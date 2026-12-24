@@ -1,7 +1,8 @@
 
 import { PrismaClient, Doctor, OnboardingStep, DayOfWeek, Gender } from '@prisma/client';
 import prisma from '../config/prisma';
-import { CONCERNS_FOR_FILTER } from './concerns';
+import { concernRuleFor } from './concerns';
+import { AGE_GROUPS, COUNTRY_CODES, pickOne } from './practice';
 import * as fileService from '../file-service/file.service';
 import { removeAvatar } from '../file-service/avatar.service';
 import bcrypt from 'bcrypt';
@@ -26,7 +27,10 @@ export const createDoctor = async (data: any) => {
         await warnIfOtherRoleExists(email, 'doctor', existingDoctor, data.confirmOtherRole);
         
         if (existingDoctor) {
-            if (existingDoctor.onboardingStep !== OnboardingStep.COMPLETE) {
+            // Only an account still waiting for its email code can be signed up again (new password, new code). Once the
+            // email is verified the account is theirs: changing its password or progress here would let anyone who knows
+            // the email wipe it, so they are told to log in instead.
+            if (existingDoctor.onboardingStep === OnboardingStep.EMAIL_VERIFIED) {
                  const otp = generateOTP();
                  const otpExpiry = new Date(Date.now() + 10 * 60 * 1000);
                  const hashedPassword = await bcrypt.hash(password, 10);
@@ -139,7 +143,8 @@ const buildDoctorOrderBy = (sortBy?: string) => {
         case 'experience_asc':
             return [{ yearsOfExperience: { sort: 'asc' as const, nulls: 'last' as const } }, { createdAt: 'desc' as const }];
         default:
-            return { createdAt: 'desc' as const };
+            // Patients are told the order: the most experienced first (newest sign-up breaks a tie)
+            return [{ yearsOfExperience: { sort: 'desc' as const, nulls: 'last' as const } }, { createdAt: 'desc' as const }];
     }
 };
 
@@ -165,14 +170,11 @@ const buildSearchFilter = (search: string) => {
     });
 };
 
-// The patient page filters by tab key (AUDIOLOGIST, CHILD_SPEECH, ...); doctors store AUDIOLOGIST, SPEECH_THERAPIST or BOTH,
-// and BOTH covers either side. Child/adult speech and hearing test are not stored separately.
+// Which kinds of clinician can offer what the patient picked: the concern's own rule (see concerns.ts), or "both" alone.
 const specialtiesForFilter = (specialty: string): string[] | null => {
     const key = specialty.trim().toUpperCase().replace(/[\s-]+/g, '_');
-    if (key === 'AUDIOLOGIST' || key === 'HEARING_TEST') return ['AUDIOLOGIST', 'BOTH'];
-    if (['SPEECH_THERAPIST', 'CHILD_SPEECH', 'ADULT_SPEECH'].includes(key)) return ['SPEECH_THERAPIST', 'BOTH'];
     if (key === 'BOTH') return ['BOTH'];
-    return null;
+    return concernRuleFor(key)?.specialties ?? null;
 };
 
 // Doctors' specialties are stored as typed by the sign-up form ("Audiologist", "Speech Therapist", "Both"), so
@@ -187,9 +189,13 @@ const specialtyIn = (keys: string[]) => ({
     OR: keys.flatMap((k) => SPECIALTY_SPELLINGS[k] ?? []).map((v) => ({ specialty: { equals: v, mode: 'insensitive' as const } })),
 });
 
-/** Exactly this kind of doctor: only audiologists, only speech therapists, or only those who are both. */
+/**
+ * The specialist-type filter. A clinician who is both an audiologist and a speech-language pathologist is listed under
+ * either choice. (BOTH alone still means only those who are both.)
+ */
 const doctorTypeFilter = (type: string) => {
     const key = type.trim().toUpperCase().replace(/[\s-]+/g, '_');
+    if (key === 'AUDIOLOGIST' || key === 'SPEECH_THERAPIST') return specialtyIn([key, 'BOTH']);
     return SPECIALTY_SPELLINGS[key] ? specialtyIn([key]) : null;
 };
 
@@ -199,6 +205,8 @@ export type DoctorListFilters = {
     verifiedOnly?: boolean; // only doctors whose registration was verified
     savedOnly?: boolean;
     patientId?: string | null; // viewer, used by savedOnly
+    age?: string; // INFANT | CHILD | ADOLESCENT | ADULT | OLDER_ADULT
+    country?: string; // IND | USA: the clinician's country of practice
 };
 
 // A doctor is verified once their registration matched the RCI register or an admin approved their card
@@ -207,6 +215,8 @@ const NOT_VERIFIED = { AND: [{ rciRegistrationId: null }, { rciCardVerifiedAt: n
 
 const LIST_SELECT = {
     id: true,
+    concerns: true,
+    ageGroups: true,
     name: true,
     profileImageKey: true,
     specialty: true,
@@ -246,10 +256,13 @@ export const getAllDoctors = async (page: number = 1, limit: number = 10, specia
 
         if (specialty) {
             const allowed = specialtiesForFilter(specialty);
-            const wanted = CONCERNS_FOR_FILTER[specialty.trim().toUpperCase().replace(/[\s-]+/g, '_')];
-            if (allowed && wanted) {
-                // Doctors who ticked a matching concern, plus doctors who have not ticked any yet and fit by specialty
-                and.push({ OR: [{ concerns: { hasSome: wanted } }, { AND: [{ concerns: { isEmpty: true } }, specialtyIn(allowed)] }] });
+            const rule = concernRuleFor(specialty);
+            if (allowed && rule) {
+                const ticked = { concerns: { hasSome: rule.expertise } };
+                // Services only appropriately qualified clinicians may be shown for (swallowing and feeding, balance, cochlear
+                // implants) need the clinician to have ticked them. For the rest, a clinician who has not ticked anything yet
+                // is still shown when their specialty fits.
+                and.push(rule.strict ? { AND: [ticked, specialtyIn(allowed)] } : { OR: [ticked, { AND: [{ concerns: { isEmpty: true } }, specialtyIn(allowed)] }] });
             } else {
                 and.push(allowed ? specialtyIn(allowed) : { specialty: { contains: specialty, mode: 'insensitive' } });
             }
@@ -261,6 +274,14 @@ export const getAllDoctors = async (page: number = 1, limit: number = 10, specia
         }
 
         if (filters.verifiedOnly) and.push(VERIFIED);
+
+        // Patient age. A clinician who has not said which ages they see yet is still shown (it is unknown, not a no).
+        const age = pickOne(filters.age, AGE_GROUPS);
+        if (age) and.push({ OR: [{ ageGroups: { has: age } }, { ageGroups: { isEmpty: true } }] });
+
+        // The country the clinician is registered to practise in. A patient is only shown clinicians who practise where they are.
+        const country = pickOne(filters.country, COUNTRY_CODES);
+        if (country) and.push({ country });
 
         if (and.length) where.AND = and;
 
@@ -302,64 +323,6 @@ export const getAllDoctors = async (page: number = 1, limit: number = 10, specia
         };
     } catch (error: any) {
         throw new AppError('Error fetching doctors: ' + error.message, INTERNAL_SERVER_ERROR);
-    }
-};
-
-export const forgotPassword = async (email: string) => {
-    try {
-        const doctor = await prisma.doctor.findUnique({ where: { email } });
-        // Same answer whether or not the account exists, so this can't be used to find out who is registered
-        if (!doctor) return { message: 'If this email is registered, an OTP has been sent.' };
-
-        const otp = generateOTP();
-        const otpExpiry = new Date(Date.now() + 10 * 60 * 1000);
-
-        await prisma.doctor.update({
-            where: { email },
-            data: { otp: hashOtp(otp), otpExpiry }
-        });
-
-        await emailService.sendEmail(email, 'Reset Password OTP', `<p>Your OTP for password reset is ${otp}</p>`);
-        
-        return { message: 'If this email is registered, an OTP has been sent.' };
-    } catch (error: any) {
-        if (error instanceof AppError) throw error;
-        throw new AppError('Error initiating password reset: ' + error.message, INTERNAL_SERVER_ERROR);
-    }
-};
-
-export const verifyResetOtp = async (email: string, otp: string) => {
-    try {
-        const doctor = await prisma.doctor.findUnique({ where: { email } });
-        if (!doctor) throw new AppError('Invalid OTP', BAD_REQUEST);
-        if (!otpMatches(doctor.otp, otp)) throw new AppError('Invalid OTP', BAD_REQUEST);
-        if (doctor.otpExpiry && new Date() > doctor.otpExpiry) throw new AppError('OTP Expired', BAD_REQUEST);
-
-        return { success: true };
-    } catch (error: any) {
-        if (error instanceof AppError) throw error;
-        throw new AppError('Error verifying reset OTP: ' + error.message, INTERNAL_SERVER_ERROR);
-    }
-};
-
-export const resetPassword = async (email: string, otp: string, newPassword: string) => {
-    try {
-        const doctor = await prisma.doctor.findUnique({ where: { email } });
-        if (!doctor) throw new AppError('Invalid OTP', BAD_REQUEST);
-        if (!otpMatches(doctor.otp, otp)) throw new AppError('Invalid OTP', BAD_REQUEST);
-        if (doctor.otpExpiry && new Date() > doctor.otpExpiry) throw new AppError('OTP Expired', BAD_REQUEST);
-
-        const hashedPassword = await bcrypt.hash(newPassword, 10);
-        
-        await prisma.doctor.update({
-            where: { email },
-            data: { password: hashedPassword, otp: null, otpExpiry: null }
-        });
-
-        return { success: true, message: 'Password reset successfully' };
-    } catch (error: any) {
-        if (error instanceof AppError) throw error;
-        throw new AppError('Error resetting password: ' + error.message, INTERNAL_SERVER_ERROR);
     }
 };
 

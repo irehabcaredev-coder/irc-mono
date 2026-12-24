@@ -4,7 +4,7 @@ import { groupsForSpecialty } from '@/lib/concerns'
 
 /**
  * "What do you treat?" under the specialty. Tick everything that applies. Patients searching for these concerns are
- * shown the doctors who ticked them. It is never shown on the public profile.
+ * shown the doctors who ticked them. The ticked areas are also shown on the public profile.
  */
 export default function ConcernPicker({ specialty, value = [], onChange, error }) {
   const groups = groupsForSpecialty(specialty)
@@ -15,8 +15,8 @@ export default function ConcernPicker({ specialty, value = [], onChange, error }
   return (
     <fieldset className="mt-6" aria-describedby="concern-help">
       <legend className="text-sm font-medium text-gray-700">What do you treat? *</legend>
-      <p id="concern-help" className="mt-1 text-xs text-gray-500">
-        Tick everything that applies. Patients searching for these concerns will find you. This is used only for matching and is not shown on your public profile.
+      <p id="concern-help" className="mt-1 text-[13px] text-gray-500">
+        Tick everything that applies. Patients searching for these concerns will find you. They are also shown on your public profile, so tick only what you are qualified to treat.
       </p>
 
       <div className="mt-4 space-y-5">

@@ -9,6 +9,12 @@ import { ApiError } from '@/lib/apiClient'
 import Link from 'next/link'
 import BrandWordmark from '@/components/BrandWordmark'
 import { BRAND_NAME } from '@/lib/brand'
+import PasswordInput from '@/components/ui/PasswordInput'
+import { savePendingSignup, readPendingSignup, clearPendingSignup } from '@/lib/pendingSignup.mjs'
+import BusyLabel from '@/components/ui/BusyLabel'
+import ForgotPasswordFlow from '@/components/auth/ForgotPasswordFlow'
+import HelpLink from '@/components/HelpLink'
+import { takeSignedOut } from '@/lib/signedOut.mjs'
 
 export default function AuthPage() {
   const router = useRouter()
@@ -16,13 +22,25 @@ export default function AuthPage() {
   const doctorAuth = useDoctorStore((state) => state.doctorAuth)
 
   const [mode, setMode] = useState('login') // 'login' | 'register'
+  const [forgot, setForgot] = useState(false) // the password reset screens, shown in place of the log-in form
 
   // The doctors' landing page links here with ?mode=register so "Join as a doctor" opens the sign-up form
   // ...and Google sign-in sends people back with ?auth_error=consent_required when a new account did not accept the policy
   const [consentError, setConsentError] = useState('')
+  const [signedOut, setSignedOut] = useState('') // signed out by the server: why, shown above the form
   useEffect(() => {
+    const signedOutMessage = takeSignedOut()
+    if (signedOutMessage) setSignedOut(signedOutMessage)
     const params = new URLSearchParams(window.location.search)
     if (params.get('mode') === 'register') setMode('register')
+    // Back from the email app (or the phone reloaded the tab): reopen the code screen for the account just created
+    const pending = readPendingSignup('doctor')
+    if (pending) {
+      setMode('register')
+      setEmail(pending.email)
+      setOtpSent(true)
+      return
+    }
     if (params.get('auth_error') === 'consent_required') {
       setMode('register')
       setConsentError('Please accept the Privacy Policy to create your account, then continue with Google again.')
@@ -143,6 +161,7 @@ export default function AuthPage() {
       const result = await createDoctorAccount(email, password, consent, confirmOtherRole === true)
       if (result.success && result.data) {
         setDoctorId(result.data.doctorId)
+        savePendingSignup('doctor', email, 'code')
         setSuccess('Account created! Check your email for the verification code.')
         setOtpSent(true)
       }
@@ -183,6 +202,7 @@ export default function AuthPage() {
         // Store auth in Zustand — force EMAIL_VERIFIED for registration flow
         // so onboarding always starts at step 1 (Personal Information)
         setAuth(email, 'email', verifiedDoctorId, token, 'EMAIL_VERIFIED')
+        clearPendingSignup()
 
         // Also store token in localStorage (apiClient handles this, but ensure it's set)
         if (typeof window !== 'undefined' && token) {
@@ -225,7 +245,9 @@ export default function AuthPage() {
   }
 
   const switchMode = (next) => {
+    clearPendingSignup()
     setMode(next)
+    setForgot(false)
     setOtpSent(false)
     setOtp('')
     setEmail('')
@@ -241,7 +263,7 @@ export default function AuthPage() {
   const primaryBtn =
     'w-full min-h-[48px] rounded-control bg-primary px-4 text-[14px] font-semibold text-white transition-colors hover:bg-primary-hover active:bg-primary-pressed disabled:cursor-not-allowed disabled:bg-disabled-bg disabled:text-disabled-text'
   const linkBtn = 'font-semibold text-primary hover:text-primary-hover'
-  const heading = otpSent ? 'Check your email' : isLogin ? 'Doctor log in' : `Join ${BRAND_NAME}`
+  const heading = forgot ? 'Reset your password' : otpSent ? 'Check your email' : isLogin ? 'Doctor log in' : `Join ${BRAND_NAME}`
 
   return (
     <div className="min-h-screen bg-page px-4 pb-16 pt-6 sm:px-6">
@@ -251,10 +273,15 @@ export default function AuthPage() {
         </Link>
       </header>
 
-      <main className="mx-auto mt-8 flex justify-center sm:mt-12">
+      <main className="mx-auto mt-8 flex flex-col items-center sm:mt-12">
+        {signedOut && (
+          <p role="status" className="mb-4 w-full max-w-[440px] rounded-card bg-warning-light px-4 py-3 text-[15px] text-warning-text">
+            {signedOut}
+          </p>
+        )}
         <div className="w-full max-w-[440px] rounded-card border border-line bg-surface p-6 sm:p-8">
           <h1 className="text-[26px] font-bold leading-[1.2] text-ink">{heading}</h1>
-          {!otpSent && !isLogin && <p className="mt-2 text-[15px] text-body">Create your doctor account to get started.</p>}
+          {!forgot && !otpSent && !isLogin && <p className="mt-2 text-[15px] text-body">Create your doctor account to get started.</p>}
 
           {error && (
             <p role="alert" className="mt-5 rounded-control bg-error-light p-3 text-[14px] text-error">
@@ -280,7 +307,24 @@ export default function AuthPage() {
             </p>
           )}
 
-          {!otpSent ? (
+          {forgot ? (
+            <div className="mt-6">
+              <ForgotPasswordFlow
+                initialEmail={email}
+                onBack={() => {
+                  setForgot(false)
+                  setError('')
+                }}
+                onDone={(doneEmail) => {
+                  setForgot(false)
+                  setEmail(doneEmail)
+                  setPassword('')
+                  setError('')
+                  setSuccess('Your password was changed. Please log in with the new one.')
+                }}
+              />
+            </div>
+          ) : !otpSent ? (
             <div className="mt-6">
               <form onSubmit={isLogin ? handleLogin : handleCreateAccount} noValidate className="space-y-5">
                 <div>
@@ -299,12 +343,26 @@ export default function AuthPage() {
                 </div>
 
                 <div>
-                  <label htmlFor="password" className="mb-1.5 block text-[13px] font-medium text-ink">
-                    Password
-                  </label>
-                  <input
+                  <div className="flex items-baseline justify-between">
+                    <label htmlFor="password" className="mb-1.5 block text-[13px] font-medium text-ink">
+                      Password
+                    </label>
+                    {isLogin && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setError('')
+                          setSuccess('')
+                          setForgot(true)
+                        }}
+                        className="mb-1.5 text-[13px] font-medium text-primary hover:text-primary-hover"
+                      >
+                        Forgot password?
+                      </button>
+                    )}
+                  </div>
+                  <PasswordInput
                     id="password"
-                    type="password"
                     autoComplete={isLogin ? 'current-password' : 'new-password'}
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
@@ -352,7 +410,7 @@ export default function AuthPage() {
                 )}
 
                 <button type="submit" disabled={loading} className={primaryBtn}>
-                  {loading ? (isLogin ? 'Logging in...' : 'Creating account...') : isLogin ? 'Log in' : 'Create account'}
+                  {loading ? (isLogin ? <BusyLabel>Logging in...</BusyLabel> : <BusyLabel>Creating account...</BusyLabel>) : isLogin ? 'Log in' : 'Create account'}
                 </button>
                 {!isLogin && <p className="-mt-2 text-center text-[13px] text-muted">We'll email you a one-time code to confirm your address.</p>}
               </form>
@@ -425,12 +483,13 @@ export default function AuthPage() {
               </div>
 
               <button type="submit" disabled={loading} className={primaryBtn}>
-                {loading ? 'Verifying...' : 'Verify and continue'}
+                {loading ? <BusyLabel>Verifying...</BusyLabel> : 'Verify and continue'}
               </button>
 
               <button
                 type="button"
                 onClick={() => {
+                  clearPendingSignup()
                   setOtpSent(false)
                   setOtp('')
                   setDoctorId(null)
@@ -444,6 +503,7 @@ export default function AuthPage() {
             </form>
           )}
         </div>
+        <HelpLink className="mt-6 w-full max-w-[440px]" />
       </main>
     </div>
   )

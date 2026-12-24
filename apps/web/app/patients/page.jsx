@@ -16,7 +16,6 @@ import AppointmentCard from '@/components/patients/AppointmentCard'
 import ChangeRequestDialog from '@/components/patients/ChangeRequestDialog'
 import MessageThreadDialog from '@/components/MessageThreadDialog'
 
-const withTitle = (name = '') => (/^(dr|prof)\.?\s/i.test(name.trim()) ? name.trim() : `Dr. ${name.trim()}`)
 import CityPicker from '@/components/CityPicker'
 import DoctorCard from '@/components/patients/DoctorCard'
 import DashboardOverview from '@/components/patients/DashboardOverview'
@@ -32,17 +31,14 @@ import { useEffect, useState, useRef, useCallback } from 'react'
 const languages = ['English', 'Hindi', 'Bengali', 'Assamese', 'Tamil', 'Telugu', 'Marathi', 'Gujarati', 'Kannada', 'Malayalam', 'Punjabi', 'Urdu']
 
 import { Suspense } from 'react'
+import { withTitle } from '@/lib/doctorDisplay'
+import { CONCERN_OPTIONS, isConcernValue, normalizeConcern } from '@/lib/patientConcerns.mjs'
+import { AGE_OPTIONS, countryInSentence, countryName } from '@/lib/practiceOptions.mjs'
+import { fetchPatientProfile } from '@/lib/patientApi'
+import { patientViewUrl, tabForView, viewForTab } from '@/lib/patientViews'
 
 // Doctors are loaded a page at a time as the patient scrolls, until every doctor has been shown
 const PAGE_SIZE = 12
-
-const CONCERN_OPTIONS = [
-  { value: '', label: 'Any concern' },
-  { value: 'AUDIOLOGIST', label: 'Hearing loss or hearing test' },
-  { value: 'SPEECH_THERAPIST', label: 'Speech and communication' },
-  { value: 'CHILD_SPEECH', label: "Child's speech development" },
-  { value: 'ADULT_SPEECH', label: 'Adult speech difficulty' },
-]
 
 const LANGUAGE_OPTIONS = [{ value: '', label: 'Any language' }, ...languages.map((l) => ({ value: l, label: l }))]
 
@@ -52,6 +48,7 @@ function PatientsContent() {
   const { token: tokenFromUrl, pending: oauthPending } = useOAuthToken(searchParams)
   const searchFromUrl = searchParams.get('search')
   const tabFromUrl = searchParams.get('tab')
+  const viewFromUrl = searchParams.get('view')
   const [isHydrated, setIsHydrated] = useState(false)
 
   const activeTab = usePatientStore((state) => state.activeTab)
@@ -61,13 +58,19 @@ function PatientsContent() {
   const setSearchQuery = usePatientStore((state) => state.setSearchQuery)
   const setActiveTab = usePatientStore((state) => state.setActiveTab)
   const setSelectedLanguage = usePatientStore((state) => state.setSelectedLanguage)
-  const selectedConcern = usePatientStore((state) => state.selectedConcern)
+  // A concern saved by an older version (or a bad link) counts as "All concerns"
+  const selectedConcern = normalizeConcern(usePatientStore((state) => state.selectedConcern))
   const selectedCity = usePatientStore((state) => state.selectedCity)
   const setSelectedConcern = usePatientStore((state) => state.setSelectedConcern)
   const setSelectedCity = usePatientStore((state) => state.setSelectedCity)
   const clearFilters = usePatientStore((state) => state.clearFilters)
   const selectedDoctorType = usePatientStore((state) => state.selectedDoctorType)
   const setSelectedDoctorType = usePatientStore((state) => state.setSelectedDoctorType)
+  const selectedAge = usePatientStore((state) => state.selectedAge)
+  const setSelectedAge = usePatientStore((state) => state.setSelectedAge)
+  const pickedCountry = usePatientStore((state) => state.selectedCountry)
+  const setSelectedCountry = usePatientStore((state) => state.setSelectedCountry)
+  const myPatientId = usePatientStore((state) => state.patientProfile?.patientId)
   const sortBy = usePatientStore((state) => state.sortBy)
   const setSortBy = usePatientStore((state) => state.setSortBy)
   const verifiedOnly = usePatientStore((state) => state.verifiedOnly)
@@ -92,7 +95,7 @@ function PatientsContent() {
         setSelectedConcern(tabFromUrl)
         setActiveTab('FIND_SPECIALIST')
       }
-      router.replace('/patients')
+      router.replace(tabFromUrl ? patientViewUrl('FIND_SPECIALIST') : '/patients')
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchFromUrl, tabFromUrl])
@@ -100,12 +103,42 @@ function PatientsContent() {
   // A signed-in patient who opens or reloads the page lands on their dashboard,
   // unless they arrived from the home page search or are finishing something they started signed out
   const openedDashboard = useRef(false)
+  // Lists wait until the starting tab is settled, so a signed-in patient does not load a doctor list they never see
+  const [tabReady, setTabReady] = useState(false)
   useEffect(() => {
-    if (!isHydrated || !isAuthed || openedDashboard.current) return
-    openedDashboard.current = true
-    if (!searchFromUrl && !tabFromUrl && !usePatientStore.getState().pendingAction) setActiveTab('DASHBOARD')
+    if (!isHydrated) return
+    if (isAuthed && !openedDashboard.current) {
+      openedDashboard.current = true
+      if (tabForView(viewFromUrl)) setActiveTab(tabForView(viewFromUrl))
+      else if (!searchFromUrl && !tabFromUrl && !usePatientStore.getState().pendingAction) setActiveTab('DASHBOARD')
+    }
+    setTabReady(true)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isHydrated, isAuthed])
+
+  // The address follows the section: a tap on a section adds a step to the browser history, so Back returns to the
+  // section before it. The first address of a visit is replaced instead, so Back still leaves the page.
+  useEffect(() => {
+    if (!tabReady || !isAuthed || oauthPending || tokenFromUrl || searchFromUrl || tabFromUrl) return
+    const view = viewForTab(activeTab)
+    if (!view) return
+    const current = new URLSearchParams(window.location.search).get('view')
+    if (current === view) return
+    if (current) router.push(patientViewUrl(activeTab), { scroll: false })
+    else router.replace(patientViewUrl(activeTab), { scroll: false })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeTab, tabReady, isAuthed])
+
+  // ...and the section follows the address, when Back or Forward changes it
+  const lastView = useRef(viewFromUrl)
+  useEffect(() => {
+    const previous = lastView.current
+    lastView.current = viewFromUrl
+    if (!tabReady || !isAuthed) return
+    const tab = tabForView(viewFromUrl) || (previous ? 'DASHBOARD' : null)
+    if (tab && tab !== usePatientStore.getState().activeTab) setActiveTab(tab)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [viewFromUrl])
 
   // Handle Auth
   useEffect(() => {
@@ -178,15 +211,29 @@ function PatientsContent() {
     }
   }, [isHydrated, oauthPending, tokenFromUrl, searchParams, setAuthSuccess, router, openAuthModal, setAuthStep, setTempPatientId])
 
-  // The API maps these tab keys to the specialties doctors actually store
-  const SPECIALTY_TABS = ['AUDIOLOGIST', 'SPEECH_THERAPIST', 'CHILD_SPEECH', 'ADULT_SPEECH', 'HEARING_TEST']
-  const getSpecialtyFromTab = (tab) => (SPECIALTY_TABS.includes(tab) ? tab : undefined)
+  // The API turns the chosen concern into the clinical expertise it means (see concerns.ts)
+  const getSpecialtyFromTab = (tab) => (isConcernValue(tab) ? tab : undefined)
+
+  // Specialists are registered to practise in one country, so a signed-in patient starts on their own country. They can
+  // pick another, or all countries (picking sets it; clearing it goes back to all, not to the default).
+  const { data: myCountry } = useQuery({
+    queryKey: ['patientCountry', myPatientId],
+    queryFn: async () => (await fetchPatientProfile(myPatientId))?.data?.country || '',
+    enabled: !!isAuthed && !!myPatientId,
+    staleTime: 10 * 60 * 1000,
+  })
+  const selectedCountry = pickedCountry === null ? myCountry || '' : pickedCountry
+
+  // The doctor list shows on every tab except the patient's dashboard, Ask AI and appointments
+  const listShown = tabReady && activeTab !== 'APPOINTMENTS' && !(isAuthed && (activeTab === 'DASHBOARD' || activeTab === 'CHAT_AI'))
+  const listSpecialty = selectedConcern || getSpecialtyFromTab(activeTab)
+  const listSaved = activeTab === 'SAVED_DOCTORS' ? 'true' : undefined
 
   // Does the chosen city have any doctors for the other filters? If not, the list shows doctors from other cities
   // instead of an empty page.
-  const specialtyForQuery = SPECIALTY_TABS.includes(selectedConcern) ? selectedConcern : getSpecialtyFromTab(activeTab)
+  const specialtyForQuery = selectedConcern || getSpecialtyFromTab(activeTab)
   const { data: cityMatches, isLoading: probing } = useQuery({
-    queryKey: ['cityProbe', selectedCity, specialtyForQuery, selectedDoctorType, verifiedOnly, selectedLanguage, searchQuery],
+    queryKey: ['cityProbe', selectedCity, specialtyForQuery, selectedDoctorType, selectedAge, selectedCountry, verifiedOnly, selectedLanguage, searchQuery],
     queryFn: async () => {
       const response = await fetchAllDoctors({
         page: 1,
@@ -194,13 +241,15 @@ function PatientsContent() {
         search: [selectedCity, searchQuery].filter(Boolean).join(' '),
         specialty: specialtyForQuery,
         doctorType: selectedDoctorType || undefined,
+        age: selectedAge || undefined,
+        country: selectedCountry || undefined,
         lang: selectedLanguage || undefined,
         verifiedOnly: verifiedOnly || undefined,
         usePatientToken: true,
       })
       return response?.meta?.total ?? response?.count ?? (Array.isArray(response?.data) ? response.data.length : 0)
     },
-    enabled: !!selectedCity && activeTab !== 'APPOINTMENTS' && activeTab !== 'SAVED_DOCTORS',
+    enabled: !!selectedCity && listShown && activeTab !== 'SAVED_DOCTORS',
   })
   const showingOtherCities = !!selectedCity && cityMatches === 0
   const effectiveCity = showingOtherCities ? '' : selectedCity
@@ -213,10 +262,12 @@ function PatientsContent() {
     hasNextPage,
     isFetchingNextPage
   } = useInfiniteQuery({
-    queryKey: ['allDoctorsInfinite', activeTab, selectedConcern, effectiveCity, selectedDoctorType, sortBy, verifiedOnly, searchQuery, selectedLanguage, savedDoctorIds],
+    // The key holds only what changes the request, so switching tabs or saving a doctor does not fetch the same list
+    // again (the saved list is the one exception: it changes when a doctor is saved)
+    queryKey: ['allDoctorsInfinite', listSpecialty, listSaved, effectiveCity, selectedDoctorType, selectedAge, selectedCountry, sortBy, verifiedOnly, searchQuery, selectedLanguage, listSaved ? savedDoctorIds : null],
     queryFn: async ({ pageParam = 1 }) => {
-      const specialty = SPECIALTY_TABS.includes(selectedConcern) ? selectedConcern : getSpecialtyFromTab(activeTab)
-      const saved = activeTab === 'SAVED_DOCTORS' ? 'true' : undefined
+      const specialty = listSpecialty
+      const saved = listSaved
 
       const response = await fetchAllDoctors({
         page: pageParam,
@@ -224,6 +275,8 @@ function PatientsContent() {
         search: [effectiveCity, searchQuery].filter(Boolean).join(' '),
         specialty,
         doctorType: selectedDoctorType || undefined,
+        age: selectedAge || undefined,
+        country: selectedCountry || undefined,
         sortBy: sortBy || undefined,
         verifiedOnly: verifiedOnly || undefined,
         lang: selectedLanguage || undefined,
@@ -256,7 +309,7 @@ function PatientsContent() {
       return lastPage.doctors.length === PAGE_SIZE ? allPages.length + 1 : undefined
     },
     // With a city chosen, wait to learn whether that city has doctors before asking for the list
-    enabled: activeTab !== 'APPOINTMENTS' && (!selectedCity || !probing),
+    enabled: listShown && (!selectedCity || !probing),
   })
   const listLoading = isLoading || probing
 
@@ -290,13 +343,15 @@ function PatientsContent() {
 
     // Default: Doctor Search/List View
     const total = infiniteData?.pages?.[0]?.total || 0
-    const hasFilters = !!(selectedConcern || selectedCity || selectedLanguage || selectedDoctorType || sortBy || verifiedOnly || searchQuery)
+    const hasFilters = !!(selectedConcern || selectedCity || selectedLanguage || selectedDoctorType || selectedAge || pickedCountry || sortBy || verifiedOnly || searchQuery)
     // The Filters button counts only what lives inside it
-    const extraFilterCount = [selectedLanguage, selectedDoctorType, sortBy, verifiedOnly, searchQuery].filter(Boolean).length
+    const extraFilterCount = [selectedLanguage, selectedDoctorType, selectedAge, selectedCountry, sortBy, verifiedOnly, searchQuery].filter(Boolean).length
     const labelOf = (options, value) => options.find((o) => o.value === value)?.label
     const activeChips = [
       selectedLanguage && { key: 'language', label: selectedLanguage, clear: () => setSelectedLanguage('') },
       selectedDoctorType && { key: 'type', label: labelOf(DOCTOR_TYPES, selectedDoctorType), clear: () => setSelectedDoctorType('') },
+      selectedAge && { key: 'age', label: `Age: ${labelOf(AGE_OPTIONS, selectedAge)}`, clear: () => setSelectedAge('') },
+      selectedCountry && { key: 'country', label: countryName(selectedCountry), clear: () => setSelectedCountry('') },
       verifiedOnly && { key: 'verified', label: 'Verified only', clear: () => setVerifiedOnly(false) },
       sortBy && { key: 'sort', label: labelOf(SORT_OPTIONS, sortBy), clear: () => setSortBy('') },
       searchQuery && { key: 'name', label: `Name: ${searchQuery}`, clear: () => setSearchQuery('') },
@@ -307,18 +362,18 @@ function PatientsContent() {
 
     return (
       <div className="mx-auto max-w-[920px] px-4 pb-16 pt-8 sm:px-6 lg:px-8">
-        <h1 className="text-[28px] font-bold leading-[1.2] text-ink sm:text-[32px]">Find a doctor</h1>
+        <h1 className="text-[28px] font-bold leading-[1.2] text-ink sm:text-[32px]">Find a specialist</h1>
 
         {/* The two things most people filter by sit in the row; everything else is behind the Filters button */}
         <form
           role="search"
-          aria-label="Find a doctor"
+          aria-label="Find a specialist"
           onSubmit={(e) => e.preventDefault()}
           className="mt-6 grid gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end"
         >
           <div>
             <label htmlFor="filter-concern" className={filterLabel}>
-              Concern
+              How can we help you?
             </label>
             <SelectMenu id="filter-concern" value={selectedConcern} onChange={setSelectedConcern} options={CONCERN_OPTIONS} />
           </div>
@@ -345,7 +400,7 @@ function PatientsContent() {
             <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
             Filters
             {extraFilterCount > 0 && (
-              <span className="flex h-5 min-w-[20px] items-center justify-center rounded-full bg-primary px-1.5 text-[12px] font-semibold text-white tabular">
+              <span className="flex h-5 min-w-[20px] items-center justify-center rounded-full bg-primary px-1.5 text-[13px] font-semibold text-white tabular">
                 {extraFilterCount}
               </span>
             )}
@@ -374,7 +429,12 @@ function PatientsContent() {
         {/* How many, and a way back */}
         <div className="mt-6 flex min-h-[44px] items-center justify-between gap-4 border-b border-line pb-3">
           <p className="text-[15px] text-body" aria-live="polite">
-            {listLoading ? 'Finding doctors...' : total > 0 ? `${total} ${total === 1 ? 'doctor' : 'doctors'}${showingOtherCities ? ' in other cities' : selectedCity ? ` in ${selectedCity}` : ''}` : ''}
+            {listLoading ? 'Finding specialists...' : total > 0 ? `${total} ${total === 1 ? 'specialist' : 'specialists'}${showingOtherCities ? ' in other cities' : selectedCity ? ` in ${selectedCity}` : ''}` : ''}
+            {!listLoading && total > 1 && (
+              <span className="block text-[13px] text-muted">
+                Verified specialists first, then {sortBy === 'experience_asc' ? 'the least' : 'the most'} experienced.
+              </span>
+            )}
           </p>
           {hasFilters && (
             <button type="button" onClick={clearFilters} className="min-h-[44px] rounded-control px-2 text-[14px] font-semibold text-primary hover:text-primary-hover">
@@ -388,10 +448,12 @@ function PatientsContent() {
           onClose={() => setFiltersOpen(false)}
           languageOptions={LANGUAGE_OPTIONS}
           resultCount={total}
-          values={{ language: selectedLanguage, doctorType: selectedDoctorType, sortBy, verifiedOnly, name: searchQuery }}
+          values={{ language: selectedLanguage, doctorType: selectedDoctorType, age: selectedAge, country: selectedCountry, sortBy, verifiedOnly, name: searchQuery }}
           onChange={(change) => {
             if ('language' in change) setSelectedLanguage(change.language)
             if ('doctorType' in change) setSelectedDoctorType(change.doctorType)
+            if ('age' in change) setSelectedAge(change.age)
+            if ('country' in change) setSelectedCountry(change.country)
             if ('sortBy' in change) setSortBy(change.sortBy)
             if ('verifiedOnly' in change) setVerifiedOnly(change.verifiedOnly)
             if ('name' in change) setSearchQuery(change.name)
@@ -401,9 +463,9 @@ function PatientsContent() {
 
         {showingOtherCities && !listLoading && total > 0 && (
           <div role="status" className="mt-6 rounded-card border border-line bg-surface p-4 sm:p-5">
-            <p className="text-[15px] font-semibold text-ink">No doctors found in {selectedCity}</p>
+            <p className="text-[15px] font-semibold text-ink">No specialists found in {selectedCity}</p>
             <p className="mt-1 text-[14px] leading-[1.5] text-body">
-              Here are doctors in other cities who match your other filters.
+              Here are specialists in other cities who match your other filters.
             </p>
             <button
               type="button"
@@ -417,7 +479,7 @@ function PatientsContent() {
 
         <div className="mt-6">
           {listLoading ? (
-            <div className="space-y-4" aria-busy="true" aria-label="Loading doctors">
+            <div className="space-y-4" aria-busy="true" aria-label="Loading specialists">
               {[1, 2, 3].map((i) => (
                 <div key={i} className="h-[230px] animate-pulse rounded-card border border-line bg-subtle" />
               ))}
@@ -441,15 +503,28 @@ function PatientsContent() {
                     disabled={isFetchingNextPage}
                     className="mt-3 min-h-[48px] rounded-control border border-line-strong bg-surface px-6 text-[14px] font-semibold text-ink transition-colors hover:bg-subtle disabled:opacity-60"
                   >
-                    {isFetchingNextPage ? 'Loading...' : 'Show more doctors'}
+                    {isFetchingNextPage ? 'Loading...' : 'Show more specialists'}
                   </button>
                 </div>
               ) : null}
             </div>
           ) : (
             <div className="rounded-card border border-line bg-surface px-6 py-12 text-center">
-              <h2 className="text-[18px] font-semibold text-ink">No doctors match these filters</h2>
-              <p className="mt-2 text-[15px] text-body">Try a different city or language, or clear the filters to see everyone.</p>
+              <h2 className="text-[18px] font-semibold text-ink">No specialists match these filters</h2>
+              <p className="mt-2 text-[15px] text-body">
+                {selectedCountry
+                  ? `You are looking at specialists in ${countryInSentence(selectedCountry)} only. You can also look in all countries.`
+                  : 'Try a different city or language, or clear the filters to see everyone.'}
+              </p>
+              {selectedCountry && (
+                <button
+                  type="button"
+                  onClick={() => setSelectedCountry('')}
+                  className="mt-5 min-h-[48px] rounded-control bg-primary px-5 text-[14px] font-semibold text-white transition-colors hover:bg-primary-hover active:bg-primary-pressed sm:mr-2"
+                >
+                  Look in all countries
+                </button>
+              )}
               {hasFilters && (
                 <button
                   type="button"
@@ -500,6 +575,9 @@ function PatientAppointments({ isAuthed, openAuthModal }) {
   const router = useRouter()
   const setActiveTab = usePatientStore((state) => state.setActiveTab)
   const { stage } = usePatientActivity()
+  // All hooks come before the early returns below (loading, error), or React crashes when they change
+  const [thread, setThread] = useState(null)
+  const [changeFor, setChangeFor] = useState(null)
   // Import dynamically inside component or use a hook to avoid circular dependency issues if any
   // But standard import is fine. We need to import API function.
 
@@ -543,8 +621,6 @@ function PatientAppointments({ isAuthed, openAuthModal }) {
   }
 
   const appointments = appointmentsData?.data || []
-  const [thread, setThread] = useState(null)
-  const [changeFor, setChangeFor] = useState(null)
   // Still to come (or live) first, soonest at the top; then finished ones, newest first
   const endOf = (a) => new Date(a.scheduledEnd || a.scheduledAt).getTime()
   const upcomingList = appointments.filter((a) => a.status !== 'CANCELLED' && endOf(a) > Date.now()).sort((x, y) => new Date(x.scheduledAt) - new Date(y.scheduledAt))
@@ -560,11 +636,11 @@ function PatientAppointments({ isAuthed, openAuthModal }) {
         </span>
         <h2 className="mt-4 text-[22px] font-bold leading-[1.25] text-ink">No appointments yet</h2>
         <p className="mx-auto mt-2 max-w-sm text-[15px] leading-[1.55] text-body">
-          Find a doctor and request an appointment. When the doctor confirms a time, it shows up here.
+          Find a specialist and request an appointment. When the specialist confirms a time, it shows up here.
         </p>
         <div className="mt-6 flex flex-col justify-center gap-2 sm:flex-row">
           <button type="button" onClick={findDoctors} className="min-h-[48px] rounded-control bg-primary px-6 text-[14px] font-semibold text-white transition-colors hover:bg-primary-hover active:bg-primary-pressed">
-            Find a doctor
+            Find a specialist
           </button>
           <button type="button" onClick={() => setActiveTab('CHAT_AI')} className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-control border border-line-strong bg-surface px-6 text-[14px] font-semibold text-ink transition-colors hover:bg-subtle">
             <Sparkles className="h-4 w-4" aria-hidden="true" />
@@ -589,7 +665,7 @@ function PatientAppointments({ isAuthed, openAuthModal }) {
                   key={apt.id}
                   appointment={apt}
                   onJoin={(id) => router.push(`/meeting/${id}`)}
-                  onNote={(a, tab) => setThread({ id: a.doctorId, name: withTitle(a.doctor?.name || 'your doctor'), tab })}
+                  onNote={(a, tab) => setThread({ id: a.doctorId, name: withTitle(a.doctor?.name || 'your specialist'), tab })}
                   onChange={setChangeFor}
                 />
               ))}
@@ -598,7 +674,7 @@ function PatientAppointments({ isAuthed, openAuthModal }) {
         ),
       )}
       {thread && <MessageThreadDialog otherId={thread.id} otherName={thread.name} initialTab={thread.tab} asPatient onClose={() => setThread(null)} />}
-      {changeFor && <ChangeRequestDialog appointment={changeFor} doctorName={withTitle(changeFor.doctor?.name || 'your doctor')} onClose={() => setChangeFor(null)} />}
+      {changeFor && <ChangeRequestDialog appointment={changeFor} doctorName={withTitle(changeFor.doctor?.name || 'your specialist')} onClose={() => setChangeFor(null)} />}
     </div>
   )
 }

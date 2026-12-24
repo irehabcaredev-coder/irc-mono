@@ -4,6 +4,9 @@ import { z } from 'zod';
 // Emails are compared in lower case everywhere, so "Name@Gmail.com" and "name@gmail.com" are the same person
 export const emailField = z.string().trim().toLowerCase().email();
 
+// The same rule for a new account and for a reset password
+export const passwordField = z.string().min(8).regex(/[A-Z]/, "Must contain uppercase").regex(/[a-z]/, "Must contain lowercase").regex(/[0-9]/, "Must contain number");
+
 export const loginSchema = z.object({
     body: z.object({
         email: emailField,
@@ -14,7 +17,7 @@ export const loginSchema = z.object({
 export const signupSchema = z.object({
     body: z.object({
         email: emailField,
-        password: z.string().min(8).regex(/[A-Z]/, "Must contain uppercase").regex(/[a-z]/, "Must contain lowercase").regex(/[0-9]/, "Must contain number"),
+        password: passwordField,
     }),
 });
 
@@ -52,6 +55,6 @@ export const resetPasswordSchema = z.object({
     body: z.object({
         email: emailField,
         otp: z.string().length(6),
-        newPassword: z.string().min(8),
+        newPassword: passwordField,
     }),
 });

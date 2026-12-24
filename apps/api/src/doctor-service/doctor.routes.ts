@@ -14,6 +14,7 @@ import { unlockSchema, saveBankSchema } from './bank.schema';
 import { normalizeConcerns } from './concerns';
 import * as doctorService from './doctor.service';
 import { loginAnyRole, loginResponse } from '../google-auth-service/login.service';
+import * as recovery from '../google-auth-service/recovery.service';
 import * as dashboardService from './dashboard.service';
 import * as patientsService from './patients.service';
 import * as rciService from './rci.service';
@@ -151,7 +152,7 @@ router.post('/onboarding/professional-info', authenticateJWT, validate(onboardin
         if (certNumber && !certificationType) throw new AppError('Choose whether the number is a CCC-SLP or a CCC-A', BAD_REQUEST);
         credential = { certificationType, certificationNumber: certNumber || null, stateLicenseNumber: stateLicenseNumber?.trim() || null };
     }
-    const updated = await doctorService.updateDoctorProfile(doctorId, { ...professional, ...credential, concerns, onboardingStep: 'AVAILABILITY_COMPLETE' }); 
+    const updated = await doctorService.updateDoctorProfile(doctorId, { ...professional, ...credential, concerns, ...(professional.ageGroups ? { ageGroups: [...new Set(professional.ageGroups)] } : {}), onboardingStep: 'AVAILABILITY_COMPLETE' }); 
     res.json({ success: true, data: updated });
 }));
 
@@ -184,19 +185,19 @@ router.post('/onboarding/availability', authenticateJWT, validate(onboardingAvai
 
 // Auth Routes - Password Reset
 router.post('/forgot-password', authLimiter, validate(forgotPasswordSchema), asyncHandler(async (req: Request, res: Response) => {
-    const result = await doctorService.forgotPassword(req.body.email);
+    const result = await recovery.requestReset(req.body.email);
     res.json({ ...result });
 }));
 
 router.post('/verify-reset-otp', otpLimiter, validate(verifyOtpSchema), asyncHandler(async (req: Request, res: Response) => {
     const { email, otp } = req.body;
-    const result = await doctorService.verifyResetOtp(email, otp);
+    const result = await recovery.verifyResetCode(email, otp);
     res.json({ success: true, data: result });
 }));
 
 router.post('/reset-password', otpLimiter, validate(resetPasswordSchema), asyncHandler(async (req: Request, res: Response) => {
     const { email, otp, newPassword } = req.body;
-    const result = await doctorService.resetPassword(email, otp, newPassword);
+    const result = await recovery.resetPassword(email, otp, newPassword);
     res.json({ ...result });
 }));
 
@@ -217,6 +218,8 @@ router.get('/', asyncHandler(async (req: Request, res: Response) => {
         verifiedOnly: req.query.verifiedOnly === 'true',
         savedOnly: req.query.saved === 'true',
         patientId: viewer?.type === 'patient' ? viewer.id : null,
+        age: typeof req.query.age === 'string' ? req.query.age : undefined,
+        country: typeof req.query.country === 'string' ? req.query.country : undefined,
     });
     res.json({ success: true, ...result });
 }));
@@ -363,6 +366,8 @@ router.get('/:id',authenticateJWT, asyncHandler(async (req: AuthenticatedRequest
     const doctor = await doctorService.findDoctorById(req.params.id as string);
     if (!doctor) throw new AppError('Doctor not found', NOT_FOUND);
     const viewerDoctorId = req.user?.type === 'doctor' ? req.user.doctorId : null;
+    // A deleted profile is only readable by its owner
+    if (doctor.deletedAt && viewerDoctorId !== doctor.id) throw new AppError('Doctor not found', NOT_FOUND);
     if (viewerDoctorId === doctor.id) await rciService.startComplianceGraceIfNeeded(doctor);
     const current = viewerDoctorId === doctor.id ? (await doctorService.findDoctorById(doctor.id)) || doctor : doctor;
     const data: Record<string, any> = presentDoctor(current, viewerDoctorId);

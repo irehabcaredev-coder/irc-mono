@@ -7,6 +7,8 @@ import { fetchBank, removeBank, requestBankCode, saveBank, unlockBank } from '@/
 import { countryOf } from '@/lib/countryConfig'
 import SelectMenu from '@/components/ui/SelectMenu'
 import { errCls, fieldCls, labelCls } from '@/components/doctor/profile/SectionCard'
+import PasswordInput from '@/components/ui/PasswordInput'
+import BusyLabel from '@/components/ui/BusyLabel'
 
 const primaryBtn = 'min-h-[48px] rounded-control bg-primary px-5 text-[14px] font-semibold text-white transition-colors hover:bg-primary-hover active:bg-primary-pressed disabled:cursor-not-allowed disabled:bg-disabled-bg disabled:text-disabled-text'
 const secondaryBtn = 'min-h-[48px] rounded-control border border-line-strong bg-surface px-5 text-[14px] font-semibold text-ink transition-colors hover:bg-subtle'
@@ -161,20 +163,20 @@ export default function BankDetailsTab() {
             <>
               <dl className="grid gap-4 sm:grid-cols-2">
                 <div>
-                  <dt className="text-[12px] font-semibold uppercase tracking-wide text-muted">Name on the account</dt>
+                  <dt className="text-[13px] font-semibold uppercase tracking-wide text-muted">Name on the account</dt>
                   <dd className="mt-0.5 text-[15px] text-ink">{data.account.holderName}</dd>
                 </div>
                 <div>
-                  <dt className="text-[12px] font-semibold uppercase tracking-wide text-muted">Account number</dt>
+                  <dt className="text-[13px] font-semibold uppercase tracking-wide text-muted">Account number</dt>
                   <dd className="mt-0.5 text-[15px] text-ink tabular">•••• {data.account.accountLast4}</dd>
                 </div>
                 <div>
-                  <dt className="text-[12px] font-semibold uppercase tracking-wide text-muted">{cfg.bank.codeLabel}</dt>
+                  <dt className="text-[13px] font-semibold uppercase tracking-wide text-muted">{cfg.bank.codeLabel}</dt>
                   <dd className="mt-0.5 text-[15px] text-ink tabular">{data.account.bankCode}</dd>
                 </div>
                 {usa && data.account.accountType && (
                   <div>
-                    <dt className="text-[12px] font-semibold uppercase tracking-wide text-muted">Account type</dt>
+                    <dt className="text-[13px] font-semibold uppercase tracking-wide text-muted">Account type</dt>
                     <dd className="mt-0.5 text-[15px] text-ink">{data.account.accountType === 'CHECKING' ? 'Checking' : 'Savings'}</dd>
                   </div>
                 )}
@@ -207,7 +209,7 @@ export default function BankDetailsTab() {
               <label htmlFor="bank-password" className={labelCls}>
                 Your password
               </label>
-              <input id="bank-password" type="password" autoComplete="current-password" value={password} onChange={(e) => { setPassword(e.target.value); setError('') }} className={fieldCls} />
+              <PasswordInput id="bank-password" autoComplete="current-password" value={password} onChange={(e) => { setPassword(e.target.value); setError('') }} className={fieldCls} />
             </div>
           ) : codeSent ? (
             <div>
@@ -218,7 +220,7 @@ export default function BankDetailsTab() {
             </div>
           ) : (
             <button type="button" onClick={sendCode} disabled={busy} className={secondaryBtn}>
-              {busy ? 'Sending...' : 'Email me a code'}
+              {busy ? <BusyLabel>Sending...</BusyLabel> : 'Email me a code'}
             </button>
           )}
           {error && (
@@ -289,7 +291,7 @@ export default function BankDetailsTab() {
           )}
           <div className="flex flex-wrap gap-2">
             <button type="submit" disabled={busy} className={primaryBtn}>
-              {busy ? 'Saving...' : 'Save bank details'}
+              {busy ? <BusyLabel>Saving...</BusyLabel> : 'Save bank details'}
             </button>
             <button type="button" onClick={() => setMode('view')} disabled={busy} className={secondaryBtn}>
               Cancel
@@ -300,7 +302,7 @@ export default function BankDetailsTab() {
               </button>
             )}
           </div>
-          <p className="text-[12px] leading-[1.5] text-muted">Your account number is stored encrypted, and only the last four digits are ever shown.</p>
+          <p className="text-[13px] leading-[1.5] text-muted">Your account number is stored encrypted, and only the last four digits are ever shown.</p>
         </form>
       )}
     </section>

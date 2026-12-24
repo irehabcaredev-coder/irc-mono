@@ -8,19 +8,14 @@ import LandingFooter from '@/components/LandingFooter'
 import BestDoctors from '@/components/landing/BestDoctors'
 import CityPicker from '@/components/CityPicker'
 import SelectMenu from '@/components/ui/SelectMenu'
+import { CONCERN_OPTIONS } from '@/lib/patientConcerns.mjs'
 
-const CONCERNS = [
-  { value: '', label: 'Any concern' },
-  { value: 'AUDIOLOGIST', label: 'Hearing loss or hearing test' },
-  { value: 'SPEECH_THERAPIST', label: 'Speech and communication' },
-  { value: 'CHILD_SPEECH', label: "Child's speech development" },
-  { value: 'ADULT_SPEECH', label: 'Adult speech difficulty' },
-]
+const CONCERNS = CONCERN_OPTIONS
 
 const STEPS = [
-  { title: 'Search', text: 'Choose your concern and your city. You can narrow the results by language.' },
-  { title: 'Compare', text: 'Read each doctor’s profile: their qualification, years of experience and the languages they speak.' },
-  { title: 'Get in touch', text: 'Call the doctor, message them on WhatsApp, or arrange an online consultation.' },
+  { title: 'Search', text: 'Choose what you need help with and your city. You can narrow the results by age and language.' },
+  { title: 'Compare', text: 'Read each specialist’s profile: their qualification, years of experience and the languages they speak.' },
+  { title: 'Get in touch', text: 'Call the specialist, message them on WhatsApp, or arrange an online consultation.' },
 ]
 
 const fieldLabel = 'mb-1.5 block text-[13px] font-medium text-ink'
@@ -50,18 +45,18 @@ export default function LandingPage() {
         <section className="border-b border-line bg-page px-4 pb-16 pt-32 sm:px-6 lg:px-8 lg:pb-24 lg:pt-40">
           <div className="mx-auto max-w-[820px] text-center">
             <h1 className="text-[32px] font-bold leading-[1.12] text-ink sm:text-[40px] lg:text-[48px]">
-              <span className="block">Find the right doctor</span>
-              <span className="block text-primary">for your hearing and speech</span>
+              <span className="block">Find the right specialist</span>
+              <span className="block text-primary">for your hearing, speech and communication needs.</span>
             </h1>
 
             <form
               onSubmit={handleSearch}
               className="mx-auto mt-10 grid max-w-[760px] gap-4 text-left sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end"
-              aria-label="Find a doctor"
+              aria-label="Find a specialist"
             >
               <div>
                 <label htmlFor="concern" className={fieldLabel}>
-                  Concern
+                  How can we help you?
                 </label>
                 <SelectMenu id="concern" value={issue} onChange={setIssue} options={CONCERNS} />
               </div>
@@ -115,7 +110,7 @@ export default function LandingPage() {
         <section className="border-t border-line bg-page px-4 py-14 sm:px-6 lg:px-8 lg:py-16">
           <div className="mx-auto flex max-w-[1160px] flex-col gap-6 md:flex-row md:items-center md:justify-between">
             <div className="max-w-[40rem]">
-              <h2 className="text-[24px] font-semibold leading-[1.3] text-ink">Are you an audiologist or speech therapist?</h2>
+              <h2 className="text-[24px] font-semibold leading-[1.3] text-ink">Are you an audiologist or speech-language pathologist?</h2>
               <p className="mt-2 text-[16px] leading-[1.6] text-body">
                 List your practice on iRehabCare so patients searching in your city can find you.
               </p>

@@ -2,11 +2,10 @@ import Link from 'next/link'
 import Header from '@/components/doctor/Header'
 import LandingFooter from '@/components/LandingFooter'
 import DoctorFAQ from '@/components/landing/DoctorFAQ'
-import { BRAND_NAME } from '@/lib/brand'
 import { BOOKING_URL, CONTACT_EMAIL } from '@/lib/contact'
 
 export const metadata = {
-  title: `For doctors - ${BRAND_NAME}`,
+  title: 'For doctors',
   description: 'Grow your audiology or speech therapy practice with patients who are ready to book.',
 }
 

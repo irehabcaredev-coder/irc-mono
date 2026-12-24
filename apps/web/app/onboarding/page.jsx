@@ -25,19 +25,26 @@ import {
 import Header from '@/components/doctor/Header'
 import SelectMenu from '@/components/ui/SelectMenu'
 import ConcernPicker from '@/components/doctor/ConcernPicker'
+import ChoiceChips from '@/components/doctor/ChoiceChips'
+import { AGE_OPTIONS } from '@/lib/practiceOptions.mjs'
 import { COUNTRY_LIST, countryOf, suggestTimezone } from '@/lib/countryConfig'
 import { checkFile } from '@/lib/imageCompress'
 import { keepValidConcerns } from '@/lib/concerns'
 import CityPicker from '@/components/CityPicker'
 import PhoneInput from '@/components/PhoneInput'
 import { isValidE164, PHONE_ERROR } from '@/lib/phone'
+import BusyLabel from '@/components/ui/BusyLabel'
+import HelpLink from '@/components/HelpLink'
+import TimeSelect, { hoursSummary } from '@/components/ui/TimeSelect'
+import { experienceError } from '@/lib/experience.mjs'
+import { SPECIALTY_OPTIONS } from '@/lib/doctorOptions'
 
 const genders = ['Male', 'Female', 'Other', 'Prefer not to say']
-const specialties = ['Audiologist', 'Speech Therapist', 'Both']
 const daysOfWeek = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 
 const currentYear = new Date().getFullYear()
-const graduationYears = Array.from({ length: currentYear - 1994 }, (_, i) => currentYear - i)
+// Back to 1960, so doctors with long careers can sign up too
+const graduationYears = Array.from({ length: currentYear - 1959 }, (_, i) => currentYear - i)
 
 function OnboardingContent() {
   const router = useRouter()
@@ -107,6 +114,7 @@ function OnboardingContent() {
   const [professionalData, setProfessionalData] = useState(doctorProfile.professional || {
     specialty: '',
     concerns: [],
+    ageGroups: [],
     certificationType: '',
     certificationNumber: '',
     stateLicenseNumber: '',
@@ -339,6 +347,7 @@ function OnboardingContent() {
       } else if (!(professionalData?.concerns?.length > 0)) {
         newErrors.concerns = 'Choose at least one thing you treat'
       }
+      if (!(professionalData?.ageGroups?.length > 0)) newErrors.ageGroups = 'Choose at least one age group'
       if (
         professionalData?.yearsOfExperience === null ||
         professionalData?.yearsOfExperience === undefined ||
@@ -346,6 +355,10 @@ function OnboardingContent() {
         professionalData?.yearsOfExperience > 50
       ) {
         newErrors.yearsOfExperience = 'Please enter valid years of experience (0-50)'
+      }
+      if (!newErrors.yearsOfExperience && professionalData?.recentGraduation) {
+        const tooMuch = experienceError(professionalData.yearsOfExperience, professionalData.recentGraduation)
+        if (tooMuch) newErrors.yearsOfExperience = tooMuch
       }
       if (!professionalData?.recentGraduation) {
         newErrors.recentGraduation = 'Please select graduation year'
@@ -377,7 +390,7 @@ function OnboardingContent() {
         const from = practiceData.timings.from
         const to = practiceData.timings.to
         if (from >= to) {
-          newErrors.timings = 'Start time must be before end time'
+          newErrors.timings = 'The closing time must be later than the opening time'
         }
       }
     }
@@ -451,6 +464,14 @@ function OnboardingContent() {
       setSubmitLoading(false)
     }
   }
+
+  // Each step opens at its top. Next is at the bottom of the page, so without this the first questions would be out of sight
+  const shownStep = useRef(step)
+  useEffect(() => {
+    if (shownStep.current === step) return
+    shownStep.current = step
+    window.scrollTo(0, 0)
+  }, [step])
 
   const handleNext = () => {
     handleSubmitStep(step)
@@ -556,7 +577,7 @@ function OnboardingContent() {
                     </span>
                   </label>
                 ))}
-                <p className="text-xs text-gray-500">You cannot change this after registering. Contact support if you picked the wrong one.</p>
+                <p className="text-[13px] text-gray-500">You cannot change this after registering. Contact support if you picked the wrong one.</p>
               </fieldset>
             )}
 
@@ -591,19 +612,19 @@ function OnboardingContent() {
                             }
                           }}
                           disabled={rciLoading || rciVerified === null}
-                          className="flex-1 px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-blue focus:border-transparent uppercase"
+                          className="min-w-0 flex-1 px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-blue focus:border-transparent uppercase"
                           placeholder="e.g. A12345"
                         />
                         <button
                           type="button"
                           onClick={handleVerifyRci}
                           disabled={rciLoading || rciVerified === null}
-                          className="px-6 py-3 bg-primary-blue text-white rounded-lg font-semibold hover:bg-[#155a7a] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                          className="shrink-0 px-6 py-3 bg-primary-blue text-white rounded-lg font-semibold hover:bg-[#155a7a] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                         >
-                          {rciLoading ? 'Verifying...' : 'Verify'}
+                          {rciLoading ? <BusyLabel>Verifying...</BusyLabel> : 'Verify'}
                         </button>
                       </div>
-                      <p className="mt-1 text-xs text-gray-500">
+                      <p className="mt-1 text-[13px] text-gray-500">
                         Your registration must be active with the Rehabilitation Council of India. Each RCI number can be linked to one account only.
                       </p>
                     </>
@@ -676,7 +697,7 @@ function OnboardingContent() {
                         setBasicData((prev) => ({ ...prev, gender: v }))
                         if (errors.gender) setErrors((prev) => ({ ...prev, gender: null }))
                       }}
-                      placeholder="Select gender"
+                      placeholder="Select"
                       options={genders.map((g) => ({ value: g, label: g }))}
                     />
                     {errors.gender && (
@@ -777,7 +798,7 @@ function OnboardingContent() {
                       if (errors.specialty) setErrors((prev) => ({ ...prev, specialty: null }))
                     }}
                     placeholder="Select specialty"
-                    options={specialties.map((spec) => ({ value: spec, label: spec }))}
+                    options={SPECIALTY_OPTIONS}
                   />
                   {errors.specialty && (
                     <p className="mt-1 text-sm text-accent-red">{errors.specialty}</p>
@@ -792,6 +813,21 @@ function OnboardingContent() {
                     }}
                     error={errors.concerns}
                   />
+
+                  <div className="mt-6">
+                    <ChoiceChips
+                      id="ob-ages"
+                      legend="Which ages do you see? *"
+                      hint="Tick everything that applies. Patients can search by age. It is shown on your public profile."
+                      options={AGE_OPTIONS}
+                      value={professionalData?.ageGroups || []}
+                      onChange={(ageGroups) => {
+                        setProfessionalData((prev) => ({ ...prev, ageGroups }))
+                        if (errors.ageGroups) setErrors((prev) => ({ ...prev, ageGroups: null }))
+                      }}
+                      error={errors.ageGroups}
+                    />
+                  </div>
                 </div>
 
                 <div className="grid grid-cols-2 gap-4">
@@ -827,7 +863,7 @@ function OnboardingContent() {
                         setProfessionalData((prev) => ({ ...prev, recentGraduation: parseInt(v) || null }))
                         if (errors.recentGraduation) setErrors((prev) => ({ ...prev, recentGraduation: null }))
                       }}
-                      placeholder="Select year"
+                      placeholder="Select"
                       options={graduationYears.map((year) => ({ value: String(year), label: String(year) }))}
                     />
                     {errors.recentGraduation && (
@@ -888,9 +924,9 @@ function OnboardingContent() {
                       <p className="block text-sm font-medium text-gray-700 mb-2">Or upload your certificate</p>
                       <input id="ob-certfile" type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" onChange={handleCertFile} className="sr-only" />
                       <label htmlFor="ob-certfile" className={`inline-flex min-h-[44px] cursor-pointer items-center rounded-lg border border-gray-300 px-4 text-sm font-medium text-gray-700 hover:bg-gray-50 ${certUploading ? 'opacity-60' : ''}`}>
-                        {certUploading ? 'Uploading...' : certUpload && certUpload !== 'REJECTED' ? 'Replace the file' : 'Choose a PDF, JPG or PNG'}
+                        {certUploading ? <BusyLabel>Uploading...</BusyLabel> : certUpload && certUpload !== 'REJECTED' ? 'Replace the file' : 'Choose a PDF, JPG or PNG'}
                       </label>
-                      <p className="mt-1 text-xs text-gray-500">Up to 5 MB. Only our review team can see it.</p>
+                      <p className="mt-1 text-[13px] text-gray-500">Up to 5 MB. Only our review team can see it.</p>
                       {certUpload === 'PENDING' && <p className="mt-2 text-sm text-green-700" role="status">Certificate uploaded. It will be reviewed.</p>}
                       {certUpload === 'APPROVED' && <p className="mt-2 text-sm text-green-700" role="status">Certificate verified.</p>}
                       {certUpload === 'REJECTED' && <p className="mt-2 text-sm text-accent-red">The last upload could not be verified. Upload a clearer copy.</p>}
@@ -1004,43 +1040,47 @@ function OnboardingContent() {
 
                 <div className="grid grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
-                      From *
+                    <label htmlFor="onb-from" className="block text-sm font-medium text-gray-700 mb-2">
+                      Opening time *
                     </label>
-                    <input
-                      type="time"
+                    <TimeSelect
+                      id="onb-from"
                       value={practiceData?.timings?.from || ''}
-                      onChange={(e) => {
+                      onChange={(v) => {
                         setPracticeData((prev) => ({
                           ...prev,
-                          timings: { ...prev.timings, from: e.target.value },
+                          timings: { ...prev.timings, from: v },
                         }))
                         if (errors.timings) setErrors((prev) => ({ ...prev, timings: null }))
                       }}
-                      className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-blue focus:border-transparent"
+                      className="w-full min-h-[48px] px-3 border border-gray-300 rounded-lg bg-white focus:ring-2 focus:ring-primary-blue focus:border-transparent"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
-                      To *
+                    <label htmlFor="onb-to" className="block text-sm font-medium text-gray-700 mb-2">
+                      Closing time *
                     </label>
-                    <input
-                      type="time"
+                    <TimeSelect
+                      id="onb-to"
                       value={practiceData?.timings?.to || ''}
-                      onChange={(e) => {
+                      onChange={(v) => {
                         setPracticeData((prev) => ({
                           ...prev,
-                          timings: { ...prev.timings, to: e.target.value },
+                          timings: { ...prev.timings, to: v },
                         }))
                         if (errors.timings) setErrors((prev) => ({ ...prev, timings: null }))
                       }}
-                      className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-blue focus:border-transparent"
+                      className="w-full min-h-[48px] px-3 border border-gray-300 rounded-lg bg-white focus:ring-2 focus:ring-primary-blue focus:border-transparent"
                     />
                   </div>
                 </div>
-                {errors.timings && (
+                {errors.timings ? (
                   <p className="text-sm text-accent-red">{errors.timings}</p>
+                ) : (
+                  hoursSummary(practiceData?.timings?.from, practiceData?.timings?.to) && (
+                    <p className="text-sm text-gray-700">{hoursSummary(practiceData.timings.from, practiceData.timings.to)} Patients see these hours.</p>
+                  )
                 )}
 
                 {cfg.postalRequired && (
@@ -1081,7 +1121,7 @@ function OnboardingContent() {
                         placeholder="Select a time zone"
                         options={cfg.timezones.map((z) => ({ value: z.value, label: z.label }))}
                       />
-                      <p className="mt-1 text-xs text-gray-500">Patients see your hours in this time zone, and in their own time too.</p>
+                      <p className="mt-1 text-[13px] text-gray-500">Patients see your hours in this time zone, and in their own time too.</p>
                       {errors.timezone && <p className="mt-1 text-sm text-accent-red">{errors.timezone}</p>}
                     </>
                   ) : (
@@ -1107,16 +1147,16 @@ function OnboardingContent() {
                     placeholder={country === 'USA' ? '90' : '500'}
                   />
                   {errors.consultationFee && <p className="mt-1 text-sm text-accent-red">{errors.consultationFee}</p>}
-                  <p className="mt-1 text-xs text-gray-500">You can add your bank details later from your profile. They are only needed before you receive a payout.</p>
+                  <p className="mt-1 text-[13px] text-gray-500">You can add your bank details later from your profile. They are only needed before you receive a payout.</p>
                 </div>
               </div>
             )}
 
-            <div className="mt-8 flex justify-between">
+            <div className="mt-8 flex flex-col-reverse gap-3 sm:flex-row sm:justify-between">
               <button
                 onClick={handleBack}
                 disabled={step === 0 || submitLoading}
-                className="flex items-center px-6 py-3 border border-gray-300 rounded-lg font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                className="flex items-center justify-center px-6 py-3 border border-gray-300 rounded-lg font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
               >
                 <ArrowLeft className="w-5 h-5 mr-2" />
                 Back
@@ -1124,10 +1164,10 @@ function OnboardingContent() {
               {step !== 2 && <button
                 onClick={handleNext}
                 disabled={submitLoading || (step === 1 && RCI_REQUIRED && !rciVerified)}
-                className="flex items-center px-6 py-3 bg-primary-blue text-white rounded-lg font-semibold hover:bg-[#155a7a] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                className="flex items-center justify-center px-6 py-3 bg-primary-blue text-white rounded-lg font-semibold hover:bg-[#155a7a] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {submitLoading
-                  ? 'Saving...'
+                  ? <BusyLabel>Saving...</BusyLabel>
                   : step === 4
                     ? 'Complete registration'
                     : step === 0
@@ -1137,6 +1177,7 @@ function OnboardingContent() {
               </button>}
             </div>
           </div>
+          <HelpLink className="mt-6" />
         </div>
       </div>
     </div>

@@ -1,8 +1,8 @@
 'use client'
 
 import { CalendarDays, Clock, Video } from 'lucide-react'
+import { withTitle } from '@/lib/doctorDisplay'
 
-const withTitle = (name = '') => (/^(dr|prof)\.?\s/i.test(name.trim()) ? name.trim() : `Dr. ${name.trim()}`)
 
 const secondary =
   'inline-flex min-h-[44px] items-center justify-center gap-2 rounded-control border border-line-strong bg-surface px-4 text-[14px] font-semibold text-ink transition-colors hover:bg-subtle'
@@ -22,7 +22,7 @@ export default function AppointmentCard({ appointment, onJoin, onNote, onChange 
   const upcoming = !cancelled && start > now
   const open = live || upcoming // still to come, or happening now
   const canJoinNow = live || (upcoming && start - now <= 10 * 60_000) // the call opens 10 minutes before the start
-  const doctorName = withTitle(appointment.doctor?.name || 'your doctor')
+  const doctorName = withTitle(appointment.doctor?.name || 'your specialist')
   const pending = appointment.changeRequestType
 
   const date = new Date(appointment.scheduledAt).toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'short' })
@@ -43,7 +43,7 @@ export default function AppointmentCard({ appointment, onJoin, onNote, onChange 
           <h3 className="truncate text-[18px] font-semibold leading-[1.35] text-ink">{doctorName}</h3>
           <p className="text-[14px] text-body">{appointment.meetingName || 'Consultation'}</p>
         </div>
-        <span className={`shrink-0 rounded-sm px-2 py-0.5 text-[12px] font-semibold ${badge.cls}`}>{badge.text}</span>
+        <span className={`shrink-0 rounded-sm px-2 py-0.5 text-[13px] font-semibold ${badge.cls}`}>{badge.text}</span>
       </div>
 
       <ul className="mt-3 space-y-1.5 text-[14px] text-body tabular">
@@ -69,12 +69,12 @@ export default function AppointmentCard({ appointment, onJoin, onNote, onChange 
               .filter(([, v]) => v)
               .map(([k, v]) => (
                 <div key={k}>
-                  <dt className="text-[12px] font-semibold uppercase tracking-wide text-muted">{k}</dt>
+                  <dt className="text-[13px] font-semibold uppercase tracking-wide text-muted">{k}</dt>
                   <dd className="whitespace-pre-wrap text-body">{v}</dd>
                 </div>
               ))}
           </dl>
-          <p className="mt-3 text-[12px] leading-[1.5] text-muted">Follow your doctor&apos;s advice. For anything urgent or unclear, send them a note or call your local emergency number.</p>
+          <p className="mt-3 text-[13px] leading-[1.5] text-muted">Follow your specialist&apos;s advice. For anything urgent or unclear, send them a note or call your local emergency number.</p>
         </div>
       )}
 

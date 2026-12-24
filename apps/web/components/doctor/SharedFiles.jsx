@@ -29,7 +29,7 @@ export default function SharedFiles({ files = [], heading = 'Files shared', comp
 
   return (
     <div className={compact ? 'mt-4' : ''}>
-      <p className="text-[12px] font-semibold uppercase tracking-wide text-muted">
+      <p className="text-[13px] font-semibold uppercase tracking-wide text-muted">
         {heading} ({files.length})
       </p>
       <ul className="mt-1 divide-y divide-line">
@@ -39,7 +39,7 @@ export default function SharedFiles({ files = [], heading = 'Files shared', comp
             <button type="button" onClick={() => open(f)} className="min-h-[36px] min-w-0 flex-1 truncate text-left text-[14px] font-semibold text-primary hover:text-primary-hover">
               {f.name}
             </button>
-            <span className="shrink-0 text-[12px] text-muted tabular">
+            <span className="shrink-0 text-[13px] text-muted tabular">
               {mine(f) ? 'Prescription' : 'Report'} · {sizeText(f.sizeBytes)} · {day(f.createdAt)}
             </span>
           </li>

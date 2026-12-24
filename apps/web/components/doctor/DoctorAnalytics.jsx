@@ -64,7 +64,7 @@ export default function DoctorAnalytics() {
               ))}
             </ul>
           )}
-          <p className="mt-2 text-[12px] leading-[1.5] text-muted">A name shows only if the patient chose to share it.</p>
+          <p className="mt-2 text-[13px] leading-[1.5] text-muted">A name shows only if the patient chose to share it.</p>
         </section>
       </div>
     </div>

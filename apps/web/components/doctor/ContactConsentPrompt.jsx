@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useDoctorStore } from '@/store/useDoctorStore'
 import { fetchDoctorProfile, acceptContactConsent } from '@/lib/doctorApi'
+import BusyLabel from '@/components/ui/BusyLabel'
 
 /**
  * For doctors who registered before consent was asked: their phone / WhatsApp numbers are shown on their public
@@ -55,7 +56,7 @@ export default function ContactConsentPrompt() {
         )}
         <div className="mt-6 flex flex-col gap-2 sm:flex-row-reverse">
           <button type="button" onClick={accept} disabled={saving} className="min-h-[48px] flex-1 rounded-control bg-primary px-4 text-[14px] font-semibold text-white transition-colors hover:bg-primary-hover active:bg-primary-pressed disabled:opacity-50">
-            {saving ? 'Saving...' : 'I agree'}
+            {saving ? <BusyLabel>Saving...</BusyLabel> : 'I agree'}
           </button>
           <button type="button" onClick={() => setDismissed(true)} disabled={saving} className="min-h-[48px] flex-1 rounded-control border border-line-strong bg-surface px-4 text-[14px] font-semibold text-ink transition-colors hover:bg-subtle disabled:opacity-50">
             Not now

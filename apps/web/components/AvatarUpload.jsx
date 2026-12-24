@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Camera, Loader2, Trash2 } from 'lucide-react'
 import Avatar from '@/components/Avatar'
+import BusyLabel from '@/components/ui/BusyLabel'
 
 const MAX_BYTES = 30 * 1024 * 1024
 const ACCEPTED = ['image/jpeg', 'image/png', 'image/webp']
@@ -113,7 +114,7 @@ export default function AvatarUpload({
             ) : (
               <Camera className="h-4 w-4 text-primary" aria-hidden="true" />
             )}
-            {busy === 'uploading' ? 'Uploading...' : src ? 'Change photo' : 'Upload photo'}
+            {busy === 'uploading' ? <BusyLabel>Uploading...</BusyLabel> : src ? 'Change photo' : 'Upload photo'}
           </button>
 
           {src && (

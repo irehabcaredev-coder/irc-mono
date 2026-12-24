@@ -134,7 +134,7 @@ export default function FilesPanel({ otherId, asPatient, appointmentId, onUpload
           </button>
         )}
       </div>
-      <p className="mt-2 text-[12px] text-muted">PDF, JPG, PNG or iPhone photos, up to 30 MB. Photos are made smaller before they are sent.</p>
+      <p className="mt-2 text-[13px] text-muted">PDF, JPG, PNG or iPhone photos, up to 30 MB. Photos are made smaller before they are sent.</p>
 
       {qr && (
         <div className="mt-4 flex flex-wrap items-center gap-4 rounded-control bg-subtle p-4">
@@ -171,7 +171,7 @@ export default function FilesPanel({ otherId, asPatient, appointmentId, onUpload
                 <button type="button" onClick={() => open(f)} className="block max-w-full truncate text-left text-[14px] font-semibold text-primary hover:text-primary-hover">
                   {f.name}
                 </button>
-                <p className="text-[12px] text-muted tabular">
+                <p className="text-[13px] text-muted tabular">
                   {f.fromMe ? 'You' : asPatient ? 'Doctor' : 'Patient'} · {sizeText(f.sizeBytes)} · {when(f.createdAt)}
                 </p>
               </div>

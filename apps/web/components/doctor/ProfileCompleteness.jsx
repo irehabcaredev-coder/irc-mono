@@ -58,7 +58,7 @@ export default function ProfileCompleteness() {
           style={{ width: `${completeness}%` }}
         />
       </div>
-      <p className="text-xs sm:text-sm text-gray-600">
+      <p className="text-[13px] sm:text-sm text-gray-600">
         {completeness < 100
           ? 'Complete your profile to get more visibility and leads.'
           : 'Your profile is complete! Keep it updated to maintain visibility.'}

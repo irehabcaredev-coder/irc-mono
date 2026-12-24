@@ -1,7 +1,11 @@
 
 import { Router } from 'express';
 import passport from 'passport';
-import { authLimiter } from '../middlewares/rateLimit';
+import { authLimiter, otpLimiter } from '../middlewares/rateLimit';
+import validate from '../middlewares/validateResource';
+import asyncHandler from '../utils/asyncHandler';
+import { forgotPasswordSchema, verifyOtpSchema, resetPasswordSchema } from './auth.schema';
+import * as recovery from './recovery.service';
 import { issueAuthCode, redeemAuthCode } from './authCode';
 
 const router = Router();
@@ -24,7 +28,7 @@ router.get('/google/patient', startGoogle('patient'));
 
 // Callback
 router.get('/google/callback', 
-    passport.authenticate('google', { session: false, failureRedirect: `${FRONTEND_URL}/patients?auth_error=google_failed` }),
+    passport.authenticate('google', { session: false, failureRedirect: `${FRONTEND_URL}/login?auth_error=google_failed` }),
     (req: any, res) => {
         const oauthType = req.session.oauth?.type;
         delete req.session.oauth;
@@ -43,7 +47,9 @@ router.get('/google/callback',
             res.redirect(redirectUrl);
         } else {
             const reason = result?.reason || 'google_failed';
-            res.redirect(oauthType === 'doctor' ? `${DOCTORS_FRONTEND_URL}/auth?auth_error=${reason}` : `${FRONTEND_URL}/patients?auth_error=${reason}`);
+            // A new patient who has not ticked the Privacy Policy goes to the sign-up form, which asks them to tick it
+            const patientPage = reason === 'consent_required' ? '/login?mode=register&' : '/login?';
+            res.redirect(oauthType === 'doctor' ? `${DOCTORS_FRONTEND_URL}/auth?auth_error=${reason}` : `${FRONTEND_URL}${patientPage}auth_error=${reason}`);
         }
     }
 );
@@ -55,5 +61,18 @@ router.post('/exchange', authLimiter, (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     res.json({ success: true, data: { token } });
 });
+
+// Password recovery. The same three steps work from the patient page and the doctor page (see recovery.service.ts).
+router.post('/forgot-password', authLimiter, validate(forgotPasswordSchema), asyncHandler(async (req, res) => {
+    res.json(await recovery.requestReset(req.body.email));
+}));
+
+router.post('/verify-reset-otp', otpLimiter, validate(verifyOtpSchema), asyncHandler(async (req, res) => {
+    res.json({ success: true, data: await recovery.verifyResetCode(req.body.email, req.body.otp) });
+}));
+
+router.post('/reset-password', otpLimiter, validate(resetPasswordSchema), asyncHandler(async (req, res) => {
+    res.json(await recovery.resetPassword(req.body.email, req.body.otp, req.body.newPassword));
+}));
 
 export default router;

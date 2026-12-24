@@ -194,7 +194,7 @@ In accordance with the Information Technology Act and Intermediary Guidelines Ru
 
 **Grievance Officer Name:** Vikrant Verma  
 **Company:** Fambience Private Limited  
-**Email:** Connect@irehabcare.com  
+**Email:** hello@irehabcare.com  
 **Phone:** ${CONTACT_PHONE}  
 
 **Registered Address:**  

@@ -148,6 +148,7 @@ export function transformProfessionalDetailsToAPI(professionalData) {
   return {
     specialty: professionalData.specialty || '',
     concerns: professionalData.concerns || [],
+    ageGroups: professionalData.ageGroups || [],
     certificationType: professionalData.certificationType || undefined,
     certificationNumber: professionalData.certificationNumber || undefined,
     stateLicenseNumber: professionalData.stateLicenseNumber || undefined,
@@ -214,6 +215,7 @@ export function transformApiProfileToUI(apiProfile) {
     professional: {
       specialty: apiProfile.specialty || '',
       concerns: apiProfile.concerns || [],
+      ageGroups: apiProfile.ageGroups || [],
       certificationType: apiProfile.certificationType || '',
       certificationNumber: apiProfile.certificationNumber || '',
       stateLicenseNumber: apiProfile.stateLicenseNumber || '',
@@ -273,14 +275,16 @@ export function transformApiDoctorToCard(apiDoctor) {
     timezone: apiDoctor.timezone || '',
     experienceYears: apiDoctor.yearsOfExperience || 0,
     languages: apiDoctor.languages || [],
-    // Doctors are not asked how they consult, so nothing is shown for it
-    consultModes: [],
+    // The ages they see (empty = not said yet)
+    ageGroups: Array.isArray(apiDoctor.ageGroups) ? apiDoctor.ageGroups : [],
     phone: apiDoctor.contactNumber || '',
     whatsapp: apiDoctor.whatsappNumber || apiDoctor.contactNumber || '',
     availableDays: apiDoctor.availableDays || [],
     availableTiming: apiDoctor.availableTiming || '',
     // Only doctors whose registration was actually verified get the badge
     verified: apiDoctor.rciVerified === true,
+    // Areas of clinical expertise the clinician ticked (keys; see lib/concerns.js for the words)
+    expertise: Array.isArray(apiDoctor.concerns) ? apiDoctor.concerns : [],
   }
 }
 

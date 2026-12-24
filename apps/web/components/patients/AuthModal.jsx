@@ -14,6 +14,10 @@ import { mapGenderToAPI } from '@/lib/dataTransformers'
 import CityPicker from '@/components/CityPicker'
 import PhoneInput from '@/components/PhoneInput'
 import { isValidE164, whatsappUrl, PHONE_ERROR } from '@/lib/phone'
+import PasswordInput from '@/components/ui/PasswordInput'
+import ForgotPasswordFlow from '@/components/auth/ForgotPasswordFlow'
+import { savePendingSignup, readPendingSignup, clearPendingSignup } from '@/lib/pendingSignup.mjs'
+import BusyLabel from '@/components/ui/BusyLabel'
 
 const GENDER_OPTIONS = ['Male', 'Female', 'Other', 'Prefer not to say'].map((g) => ({ value: g, label: g }))
 const issuesOptions = ['Speech & Communication', 'Hearing', 'Child-related', 'Adult / Age-related', 'Not sure']
@@ -61,14 +65,40 @@ export default function AuthModal({ variant = 'modal' }) {
   const [consent, setConsent] = useState(false) // Privacy Policy accepted
   const [consentError, setConsentError] = useState('')
   const [shareWithDoctors, setShareWithDoctors] = useState(false) // optional: show my details to doctors I view
+  // Google sign-in sends people back here with ?auth_error=... when it could not finish: say why instead of a silent reload
+  const [googleError, setGoogleError] = useState('')
+  useEffect(() => {
+    const reason = new URLSearchParams(window.location.search).get('auth_error')
+    if (reason === 'consent_required') {
+      setAuthMode('register')
+      setConsentError('To create your account, tick the box to accept the Privacy Policy, then continue with Google again.')
+    } else if (reason) {
+      setGoogleError('Google sign-in could not be completed. Please try again.')
+    }
+  }, [setAuthMode])
 
-  // Forgot Password State
-  const [forgotPasswordStep, setForgotPasswordStep] = useState(0) // 0: email, 1: otp, 2: new password
-  const [resetEmail, setResetEmail] = useState('')
-  const [resetOtp, setResetOtp] = useState('')
-  const [newPassword, setNewPassword] = useState('')
-  const [resetError, setResetError] = useState('')
-  const [resetSuccess, setResetSuccess] = useState('')
+  // Back from the email app (or the phone reloaded the tab): reopen the code screen, or the details form, where they left it
+  useEffect(() => {
+    const pending = readPendingSignup('patient')
+    if (!pending || (variant !== 'page' && !usePatientStore.getState().authModalOpen)) return
+    // The details step needs the login that the email code created. If it is gone (cleared, or another tab signed out),
+    // starting over is better than a form that cannot be saved.
+    if (pending.step === 'details' && !localStorage.getItem('patient_token')) {
+      clearPendingSignup()
+      return
+    }
+    setAuthMode('register')
+    setEmail(pending.email)
+    if (pending.step === 'code') {
+      setOtpSent(true)
+      setAuthStep(2)
+    } else {
+      setAuthStep(3)
+    }
+  }, [variant, setAuthMode, setAuthStep])
+
+  // Set after a password was reset, shown above the log-in form
+  const [loginNotice, setLoginNotice] = useState('')
 
   useEffect(() => {
     if (resendTimer > 0) {
@@ -129,6 +159,7 @@ export default function AuthModal({ variant = 'modal' }) {
           if (result.data.mockOtp) {
             setMockOtp(result.data.mockOtp)
           }
+          savePendingSignup('patient', email, 'code')
           setOtpSent(true)
           setAuthStep(2)
           setResendTimer(30)
@@ -178,6 +209,7 @@ export default function AuthModal({ variant = 'modal' }) {
           }
           console.log('OTP verified, patientId:', pId)
           // Token is already stored in localStorage by verifyPatientOTP
+          savePendingSignup('patient', email, 'details')
           setAuthStep(3) // Move to personal info step
         }
       } else {
@@ -226,6 +258,7 @@ export default function AuthModal({ variant = 'modal' }) {
         // Token is already stored in localStorage by loginPatient
         // Update store with patient data
         const profile = { name, email: patientEmail, patientId, onboardingStep }
+        clearPendingSignup()
         setAuthSuccess(patientEmail, profile)
         // If they were in the middle of something (asking a doctor for an appointment, saving a doctor), take them
         // back to the doctor list and finish it. Otherwise open their dashboard.
@@ -291,6 +324,7 @@ export default function AuthModal({ variant = 'modal' }) {
   }
 
   const handleAuthSuccess = (patientEmail, patientProfile) => {
+    clearPendingSignup()
     setAuthSuccess(patientEmail, patientProfile)
     setEmail('')
     setPassword('')
@@ -407,6 +441,7 @@ export default function AuthModal({ variant = 'modal' }) {
   }
 
   const handleChangeEmail = () => {
+    clearPendingSignup()
     setOtp('')
     setOtpSent(false)
     setOtpError('')
@@ -435,6 +470,7 @@ export default function AuthModal({ variant = 'modal' }) {
   }
 
   const handleGoogleSignIn = () => {
+    setGoogleError('')
     setEmailError('')
     setPasswordError('')
     if (authMode === 'register' && !consent) {
@@ -450,203 +486,6 @@ export default function AuthModal({ variant = 'modal' }) {
 
 
 
-
-  const handleForgotPassword = async () => {
-    if (!resetEmail || !resetEmail.includes('@')) {
-      setResetError('Please enter a valid email address')
-      return
-    }
-
-    setResetError('')
-    setIsLoading(true)
-
-    try {
-      const { forgotPassword } = await import('@/lib/patientApi')
-      await forgotPassword(resetEmail)
-      setForgotPasswordStep(1)
-      setResetSuccess('OTP sent to your email')
-    } catch (error) {
-      if (error instanceof ApiError) {
-        setResetError(error.message || 'Failed to send OTP')
-      } else {
-        setResetError('An error occurred. Please try again.')
-      }
-    } finally {
-      setIsLoading(false)
-    }
-  }
-
-  const handleVerifyResetOtp = async () => {
-    if (resetOtp.length !== 6) return
-
-    setResetError('')
-    setIsLoading(true)
-
-    try {
-      const { verifyResetOtp } = await import('@/lib/patientApi')
-      await verifyResetOtp(resetEmail, resetOtp)
-      setForgotPasswordStep(2)
-      setResetSuccess('OTP verified. Please enter new password.')
-    } catch (error) {
-      if (error instanceof ApiError) {
-        setResetError(error.message || 'Invalid OTP')
-      } else {
-        setResetError('An error occurred. Please try again.')
-      }
-    } finally {
-      setIsLoading(false)
-    }
-  }
-
-  const handleResetPassword = async () => {
-    if (!newPassword || newPassword.length < 8) {
-      setResetError('Password must be at least 8 characters')
-      return
-    }
-    const passwordRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,}$/
-    if (!newPassword || !passwordRegex.test(newPassword)) {
-      setResetError('Password must be at least 8 characters with uppercase, lowercase, and number')
-      return
-    }
-
-    setResetError('')
-    setIsLoading(true)
-
-    try {
-      const { resetPassword } = await import('@/lib/patientApi')
-      await resetPassword(resetEmail, resetOtp, newPassword)
-      setResetSuccess('Password reset successfully. Please login.')
-      setTimeout(() => {
-        setAuthMode('login')
-        setAuthStep(1)
-        setForgotPasswordStep(0)
-        setEmail(resetEmail)
-        setResetEmail('')
-        setResetOtp('')
-        setNewPassword('')
-        setResetSuccess('')
-      }, 2000)
-    } catch (error) {
-      if (error instanceof ApiError) {
-        setResetError(error.message || 'Failed to reset password')
-      } else {
-        setResetError('An error occurred. Please try again.')
-      }
-    } finally {
-      setIsLoading(false)
-    }
-  }
-
-  const renderForgotPassword = () => (
-    <div className="space-y-5">
-      {resetSuccess && (
-        <p role="status" className="rounded-control bg-success-light p-3 text-[14px] text-success-text">
-          {resetSuccess}
-        </p>
-      )}
-
-      {forgotPasswordStep === 0 && (
-        <>
-          <div>
-            <label htmlFor="reset-email" className={labelCls}>
-              Email
-            </label>
-            <input
-              id="reset-email"
-              type="email"
-              inputMode="email"
-              autoComplete="email"
-              value={resetEmail}
-              onChange={(e) => {
-                setResetEmail(e.target.value)
-                setResetError('')
-              }}
-              className={inputCls(false)}
-            />
-            <p className="mt-1.5 text-[13px] text-muted">We will email you a code to reset your password.</p>
-          </div>
-          <button type="button" onClick={handleForgotPassword} disabled={!resetEmail || isLoading} className={primaryBtn}>
-            {isLoading ? 'Sending...' : 'Send code'}
-          </button>
-        </>
-      )}
-
-      {forgotPasswordStep === 1 && (
-        <>
-          <div>
-            <label htmlFor="reset-otp" className={labelCls}>
-              Enter the 6-digit code
-            </label>
-            <input
-              id="reset-otp"
-              type="text"
-              inputMode="numeric"
-              autoComplete="one-time-code"
-              value={resetOtp}
-              onChange={(e) => {
-                setResetOtp(e.target.value.replace(/\D/g, '').slice(0, 6))
-                setResetError('')
-              }}
-              maxLength={6}
-              className={`${inputCls(false)} text-center text-[24px] tracking-[0.4em] tabular`}
-            />
-          </div>
-          <button type="button" onClick={handleVerifyResetOtp} disabled={resetOtp.length !== 6 || isLoading} className={primaryBtn}>
-            {isLoading ? 'Checking...' : 'Continue'}
-          </button>
-        </>
-      )}
-
-      {forgotPasswordStep === 2 && (
-        <>
-          <div>
-            <label htmlFor="reset-password" className={labelCls}>
-              New password
-            </label>
-            <input
-              id="reset-password"
-              type="password"
-              autoComplete="new-password"
-              value={newPassword}
-              onChange={(e) => {
-                setNewPassword(e.target.value)
-                setResetError('')
-              }}
-              aria-describedby="reset-password-hint"
-              className={inputCls(false)}
-            />
-            <p id="reset-password-hint" className="mt-1.5 text-[13px] text-muted">
-              At least 8 characters, with an uppercase letter, a lowercase letter and a number.
-            </p>
-          </div>
-          <button type="button" onClick={handleResetPassword} disabled={!newPassword || isLoading} className={primaryBtn}>
-            {isLoading ? 'Saving...' : 'Reset password'}
-          </button>
-        </>
-      )}
-
-      {resetError && (
-        <p role="alert" className="text-[14px] text-error">
-          {resetError}
-        </p>
-      )}
-
-      <p className="text-center text-[14px]">
-        <button
-          type="button"
-          onClick={() => {
-            setForgotPasswordStep(0)
-            setAuthMode('login')
-            setResetError('')
-            setResetSuccess('')
-          }}
-          className={linkBtn}
-        >
-          Back to log in
-        </button>
-      </p>
-    </div>
-  )
 
   const resetForm = () => {
     setAuthStep(1)
@@ -670,6 +509,7 @@ export default function AuthModal({ variant = 'modal' }) {
   }
 
   const switchMode = (mode) => {
+    clearPendingSignup()
     setAuthMode(mode)
     resetForm()
   }
@@ -703,11 +543,29 @@ export default function AuthModal({ variant = 'modal' }) {
 
       <div className="mt-6">
         {authMode === 'forgot-password' ? (
-          renderForgotPassword()
+          <ForgotPasswordFlow
+            initialEmail={email}
+            onBack={() => {
+              setAuthMode('login')
+              setAuthStep(1)
+            }}
+            onDone={(doneEmail) => {
+              setEmail(doneEmail)
+              setPassword('')
+              setLoginNotice('Your password was changed. Please log in with the new one.')
+              setAuthMode('login')
+              setAuthStep(1)
+            }}
+          />
         ) : (
           <>
             {authStep === 1 && (
               <div>
+                {isLogin && loginNotice && (
+                  <p role="status" className="mb-5 rounded-control bg-success-light p-3 text-[14px] text-success-text">
+                    {loginNotice}
+                  </p>
+                )}
                 <form
                   noValidate
                   onSubmit={(e) => {
@@ -764,11 +622,8 @@ export default function AuthModal({ variant = 'modal' }) {
                         <button
                           type="button"
                           onClick={() => {
+                            setLoginNotice('')
                             setAuthMode('forgot-password')
-                            setForgotPasswordStep(0)
-                            setResetEmail(email) // Pre-fill email if available
-                            setResetError('')
-                            setResetSuccess('')
                           }}
                           className="mb-1.5 text-[13px] font-medium text-primary hover:text-primary-hover"
                         >
@@ -776,9 +631,8 @@ export default function AuthModal({ variant = 'modal' }) {
                         </button>
                       )}
                     </div>
-                    <input
+                    <PasswordInput
                       id="auth-password"
-                      type="password"
                       autoComplete={isLogin ? 'current-password' : 'new-password'}
                       value={password}
                       onChange={(e) => {
@@ -835,7 +689,7 @@ export default function AuthModal({ variant = 'modal' }) {
                   )}
 
                   <button type="submit" disabled={isLoading} className={primaryBtn}>
-                    {isRegister ? (isLoading ? 'Sending code...' : 'Continue') : isLoading ? 'Logging in...' : 'Log in'}
+                    {isRegister ? (isLoading ? <BusyLabel>Sending code...</BusyLabel> : 'Continue') : isLoading ? <BusyLabel>Logging in...</BusyLabel> : 'Log in'}
                   </button>
                   {isRegister && (
                     <p className="-mt-2 text-center text-[13px] text-muted">We'll email you a one-time code to confirm your address.</p>
@@ -862,6 +716,11 @@ export default function AuthModal({ variant = 'modal' }) {
                   </svg>
                   Continue with Google
                 </button>
+                {googleError && (
+                  <p role="alert" className="mt-2 text-center text-[13px] text-error">
+                    {googleError}
+                  </p>
+                )}
 
                 <p className="mt-8 text-center text-[14px] text-body">
                   {isLogin ? (
@@ -929,7 +788,7 @@ export default function AuthModal({ variant = 'modal' }) {
                     </p>
                   )}
                   <button type="button" onClick={handleVerifyOTP} disabled={otp.length !== 6 || isLoading} className={primaryBtn}>
-                    {isLoading ? 'Verifying...' : 'Verify and continue'}
+                    {isLoading ? <BusyLabel>Verifying...</BusyLabel> : 'Verify and continue'}
                   </button>
                   <div className="flex items-center justify-between text-[14px]">
                     <button type="button" onClick={handleChangeEmail} className={`min-h-[44px] ${linkBtn}`}>
@@ -949,7 +808,7 @@ export default function AuthModal({ variant = 'modal' }) {
 
               {authStep === 3 && (
                 <div className="space-y-5">
-                  <p className="-mt-2 text-[15px] leading-[1.55] text-body">This helps us suggest the right doctors. Only the doctor you ask for an appointment sees your name and phone.</p>
+                  <p className="-mt-2 text-[15px] leading-[1.55] text-body">This helps us suggest the right specialists. Only the specialist you ask for an appointment sees your name and phone.</p>
                   <div>
                     <label htmlFor="pf-name" className={labelCls}>
                       Full name
@@ -1032,7 +891,7 @@ export default function AuthModal({ variant = 'modal' }) {
                   <label className="flex min-h-[44px] items-start gap-3 text-[14px] leading-[1.5] text-body">
                     <input type="checkbox" checked={shareWithDoctors} onChange={(e) => setShareWithDoctors(e.target.checked)} className="mt-1 h-4 w-4 shrink-0" />
                     <span>
-                      <strong className="text-ink">Optional.</strong> Let doctors whose profile I view see my name, phone number and what I need help with, so they can contact me. If this is off, doctors see only that a patient viewed their profile. You can change this any time in your profile.
+                      <strong className="text-ink">Optional.</strong> Let specialists whose profile I view see my name, phone number and what I need help with, so they can contact me. If this is off, specialists see only that a patient viewed their profile. You can change this any time in your profile.
                     </span>
                   </label>
                   <button
@@ -1041,7 +900,7 @@ export default function AuthModal({ variant = 'modal' }) {
                     disabled={!name || !age || !gender || !phone || !city || isLoading || parseInt(age) < 0 || parseInt(age) > 120 || !isValidE164(phone)}
                     className={primaryBtn}
                   >
-                    {isLoading ? 'Saving...' : 'Finish'}
+                    {isLoading ? <BusyLabel>Saving...</BusyLabel> : 'Finish'}
                   </button>
                 </div>
               )}

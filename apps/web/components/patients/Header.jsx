@@ -2,7 +2,8 @@
 
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { LogOut } from 'lucide-react'
+import { LifeBuoy, LogOut } from 'lucide-react'
+import { HELP_MAILTO } from '@/lib/contact'
 import { usePatientStore } from '@/store/usePatientStore'
 import BrandWordmark from '@/components/BrandWordmark'
 
@@ -24,6 +25,11 @@ export default function Header() {
           </Link>
         </div>
 
+        <div className="flex items-center gap-2">
+        <a href={HELP_MAILTO} className={headerButton} aria-label="Help: email us">
+          <LifeBuoy className="h-4 w-4" aria-hidden="true" />
+          Help
+        </a>
         {isAuthed ? (
           <button type="button" onClick={logout} className={headerButton}>
             <LogOut className="h-4 w-4" aria-hidden="true" />
@@ -35,6 +41,7 @@ export default function Header() {
             Log in
           </button>
         )}
+        </div>
       </div>
     </header>
   )

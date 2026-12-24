@@ -2,7 +2,7 @@ import { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
 import { isTokenCurrent } from '../utils/tokenCutoff';
 import { jwtSecret } from '../config/secrets';
-import { isAccountActive } from '../utils/accountStatus';
+import { sessionState } from '../utils/accountStatus';
 
 export interface AuthenticatedRequest extends Request {
     user?: any;
@@ -26,9 +26,9 @@ export const authenticateJWT = (req: AuthRequest, res: Response, next: NextFunct
             return reject(res, 403, 'Your session has expired. Please sign in again.', 'INVALID_TOKEN');
         }
         try {
-            if (!(await isAccountActive(user.type, user.id))) {
-                return reject(res, 403, 'This account no longer exists.', 'INVALID_TOKEN');
-            }
+            const state = await sessionState(user.type, user.id, user.iat);
+            if (state === 'signed_out') return reject(res, 403, 'Your session has expired. Please sign in again.', 'INVALID_TOKEN');
+            if (state === 'gone') return reject(res, 403, 'This account no longer exists.', 'INVALID_TOKEN');
         } catch (e) {
             return next(e);
         }

@@ -79,8 +79,12 @@ model Doctor {
     specialty           String?
     yearsOfExperience   Int?
     latestQualification String?
-    // What they treat, in detail (see doctor-service/concerns.ts). Used only to match patients' concerns; never shown publicly.
+    // Areas of clinical expertise (see doctor-service/concerns.ts). Matched against patients' concerns and shown on the public profile.
     concerns            String[] @default([])
+    // The ages the clinician sees: INFANT, CHILD, ADOLESCENT, ADULT, OLDER_ADULT (see doctor-service/practice.ts). Empty = not said yet.
+    ageGroups           String[] @default([])
+    // The database still has an unused "consultationModes" column (visits in person were dropped). The server that is running
+    // during a release reads it, so remove it with a migration only after a release without it is live.
 
     // Availability
     address    String?
@@ -114,6 +118,10 @@ model Doctor {
 
     otp       String?
     otpExpiry DateTime?
+    // Wrong tries at the current email code; five and the code is cancelled
+    otpAttempts Int @default(0)
+    // Logins issued before this moment are no longer accepted (set when the password is reset)
+    passwordChangedAt DateTime?
 
     viewCount Int @default(0) // Number of times doctor profile was viewed
 
@@ -188,6 +196,10 @@ model Patient {
 
     otp       String?
     otpExpiry DateTime?
+    // Wrong tries at the current email code; five and the code is cancelled
+    otpAttempts Int @default(0)
+    // Logins issued before this moment are no longer accepted (set when the password is reset)
+    passwordChangedAt DateTime?
 
     createdAt DateTime @default(now())
     updatedAt DateTime @updatedAt

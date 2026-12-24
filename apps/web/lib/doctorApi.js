@@ -182,6 +182,7 @@ export async function submitProfessionalInfo(doctorId, professionalInfo) {
         yearsOfExperience: professionalInfo.yearsOfExperience,
         latestQualification: professionalInfo.latestQualification.trim(),
         concerns: professionalInfo.concerns || [],
+        ...(professionalInfo.ageGroups?.length ? { ageGroups: professionalInfo.ageGroups } : {}),
         // United States only; the server ignores them for other countries
         ...(professionalInfo.certificationType ? { certificationType: professionalInfo.certificationType } : {}),
         ...(professionalInfo.certificationNumber?.trim() ? { certificationNumber: professionalInfo.certificationNumber.trim() } : {}),
@@ -302,7 +303,7 @@ export async function fetchDoctorProfile(doctorId, options = {}) {
  * @param {number} options.limit - Items per page (default 10)
  * @returns {Promise<{success: boolean, data: array, count: number}>}
  */
-export async function fetchAllDoctors({ page = 1, limit = 10, search, specialty, doctorType, lang, saved, sortBy, verified, verifiedOnly, usePatientToken = false } = {}) {
+export async function fetchAllDoctors({ page = 1, limit = 10, search, specialty, doctorType, age, mode, country, lang, saved, sortBy, verified, verifiedOnly, usePatientToken = false } = {}) {
   try {
     const params = new URLSearchParams()
     params.append('page', page)
@@ -311,6 +312,9 @@ export async function fetchAllDoctors({ page = 1, limit = 10, search, specialty,
     if (search) params.append('search', search)
     if (specialty) params.append('specialty', specialty)
     if (doctorType) params.append('type', doctorType)
+    if (age) params.append('age', age)
+    if (mode) params.append('mode', mode)
+    if (country) params.append('country', country)
     if (lang) params.append('lang', lang)
     if (saved) params.append('saved', saved)
     if (sortBy) params.append('sortBy', sortBy)

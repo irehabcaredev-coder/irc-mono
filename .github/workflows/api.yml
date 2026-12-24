@@ -15,4 +15,5 @@ jobs:
         with: { node-version: 20, cache: pnpm }
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter ./apps/api exec prisma generate
+      - run: pnpm --filter ./apps/api test
       - run: pnpm build:api

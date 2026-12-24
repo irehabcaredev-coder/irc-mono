@@ -112,7 +112,7 @@ export const updatePatientProfile = async (id: string, data: any) => {
 
 // What a patient may see of their own record: never the password hash, OTP state or Google id
 export const presentPatient = <T extends Record<string, any>>(patient: T) => {
-    const { password, otp, otpExpiry, googleId, profileImageKey, ...safe } = patient;
+    const { password, otp, otpExpiry, otpAttempts, passwordChangedAt, googleId, profileImageKey, ...safe } = patient;
     return {
         ...safe,
         profileImageUrl: patient.id ? avatarUrlFor('patient', patient.id, profileImageKey) : null,
@@ -132,64 +132,6 @@ export const findPatientById = async (id: string) => {
         return await prisma.patient.findUnique({ where: { id } });
     } catch (error: any) {
         throw new AppError('Error finding patient by ID: ' + error.message, INTERNAL_SERVER_ERROR);
-    }
-};
-
-export const forgotPassword = async (email: string) => {
-    try {
-        const patient = await prisma.patient.findUnique({ where: { email } });
-        // Same answer whether or not the account exists, so this can't be used to find out who is registered
-        if (!patient) return { message: 'If this email is registered, an OTP has been sent.' };
-
-        const otp = generateOTP();
-        const otpExpiry = new Date(Date.now() + 10 * 60 * 1000);
-
-        await prisma.patient.update({
-            where: { email },
-            data: { otp: hashOtp(otp), otpExpiry }
-        });
-
-        await emailService.sendEmail(email, 'Reset Password OTP', `<p>Your OTP for password reset is ${otp}</p>`);
-        
-        return { message: 'If this email is registered, an OTP has been sent.' };
-    } catch (error: any) {
-        if (error instanceof AppError) throw error;
-        throw new AppError('Error initiating password reset: ' + error.message, INTERNAL_SERVER_ERROR);
-    }
-};
-
-export const verifyResetOtp = async (email: string, otp: string) => {
-    try {
-        const patient = await prisma.patient.findUnique({ where: { email } });
-        if (!patient) throw new AppError('Invalid OTP', BAD_REQUEST);
-        if (!otpMatches(patient.otp, otp)) throw new AppError('Invalid OTP', BAD_REQUEST);
-        if (patient.otpExpiry && new Date() > patient.otpExpiry) throw new AppError('OTP Expired', BAD_REQUEST);
-
-        return { success: true };
-    } catch (error: any) {
-        if (error instanceof AppError) throw error;
-        throw new AppError('Error verifying reset OTP: ' + error.message, INTERNAL_SERVER_ERROR);
-    }
-};
-
-export const resetPassword = async (email: string, otp: string, newPassword: string) => {
-    try {
-        const patient = await prisma.patient.findUnique({ where: { email } });
-        if (!patient) throw new AppError('Invalid OTP', BAD_REQUEST);
-        if (!otpMatches(patient.otp, otp)) throw new AppError('Invalid OTP', BAD_REQUEST);
-        if (patient.otpExpiry && new Date() > patient.otpExpiry) throw new AppError('OTP Expired', BAD_REQUEST);
-
-        const hashedPassword = await bcrypt.hash(newPassword, 10);
-        
-        await prisma.patient.update({
-            where: { email },
-            data: { password: hashedPassword, otp: null, otpExpiry: null }
-        });
-
-        return { success: true, message: 'Password reset successfully' };
-    } catch (error: any) {
-        if (error instanceof AppError) throw error;
-        throw new AppError('Error resetting password: ' + error.message, INTERNAL_SERVER_ERROR);
     }
 };
 

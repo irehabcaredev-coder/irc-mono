@@ -2,14 +2,16 @@
 
 import { useEffect, useRef } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { BadgeCheck, Clock, Globe, GraduationCap, MapPin, MessageCircle, Phone, X } from 'lucide-react'
+import { BadgeCheck, Clock, Globe, GraduationCap, MapPin, MessageCircle, Phone, Stethoscope, Users, Video, X } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import { usePatientStore } from '@/store/usePatientStore'
 import { fetchDoctorProfile } from '@/lib/doctorApi'
 import { transformApiDoctorToCard } from '@/lib/dataTransformers'
 import { whatsappUrl } from '@/lib/phone'
 import { describeAvailability } from '@/lib/availability'
-import { experienceText, locationLine, qualificationText, specialtyLabel } from '@/lib/doctorDisplay'
+import { experienceText, tidyCase, locationLine, qualificationText, specialtyLabel } from '@/lib/doctorDisplay'
+import { expertiseFor } from '@/lib/concerns'
+import { agesText, VISIT_SENTENCE } from '@/lib/practiceOptions.mjs'
 import Avatar from '@/components/Avatar'
 
 export default function DoctorProfile() {
@@ -20,7 +22,7 @@ export default function DoctorProfile() {
   const { data: apiDoctor, isLoading } = useQuery({
     queryKey: ['doctor', selectedDoctorId],
     queryFn: () => fetchDoctorProfile(selectedDoctorId, { usePatientToken: true }),
-    enabled: !!selectedDoctorId && profileDrawerOpen,
+    enabled: !!selectedDoctorId && profileDrawerOpen && isAuthed,
   })
 
   const lastViewedRef = useRef(null)
@@ -39,7 +41,7 @@ export default function DoctorProfile() {
   if (!profileDrawerOpen || !selectedDoctorId) return null
 
   const shell = (children) => (
-    <div className="fixed inset-0 z-[60] flex items-end justify-center bg-ink/40 p-0 sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label="Doctor profile">
+    <div className="fixed inset-0 z-[60] flex items-end justify-center bg-ink/40 p-0 sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label="Specialist profile">
       <div className="relative max-h-[92vh] w-full max-w-xl overflow-y-auto rounded-t-dialog bg-surface p-6 shadow-elev-3 sm:rounded-dialog sm:p-8">
         <button
           type="button"
@@ -72,7 +74,7 @@ export default function DoctorProfile() {
 
   // Signed-out visitors go to the login page; what they were doing is remembered and finished after they sign in
   const requireLogin = (action) => {
-    setPendingAction(action)
+    setPendingAction({ ...action, doctorName: doctor.name })
     closeProfileDrawer()
     router.push('/login')
   }
@@ -96,8 +98,10 @@ export default function DoctorProfile() {
   const qualification = qualificationText(doctor.qualification)
   const experience = experienceText(doctor.experienceYears)
   const location = locationLine(doctor)
+  const shownName = tidyCase(doctor.name)
   const availability = describeAvailability({ days: doctor.availableDays, timing: doctor.availableTiming, country: doctor.country, timeZone: doctor.timezone })
   const isRequested = requestedDoctorIds.includes(doctor.id)
+  const expertise = expertiseFor(doctor.expertise)
 
   const row = (Icon, label, content) =>
     content ? (
@@ -116,9 +120,9 @@ export default function DoctorProfile() {
         <Avatar src={doctor.profileImageUrl} name={doctor.name} fallback="DR" size="xl" />
         <div className="min-w-0">
           <h2 className="flex flex-wrap items-center gap-x-2 text-[22px] font-bold leading-[1.25] text-ink">
-            {doctor.name}
+            {shownName}
             {doctor.verified && (
-              <span className="inline-flex items-center gap-1 rounded-sm bg-success-light px-2 py-0.5 text-[12px] font-semibold text-success-text">
+              <span className="inline-flex items-center gap-1 rounded-sm bg-success-light px-2 py-0.5 text-[13px] font-semibold text-success-text">
                 <BadgeCheck className="h-3.5 w-3.5" aria-hidden="true" />
                 Verified
               </span>
@@ -130,6 +134,21 @@ export default function DoctorProfile() {
 
       <dl className="mt-6 space-y-4">
         {row(GraduationCap, 'Qualification and experience', [qualification, experience].filter(Boolean).join(' · '))}
+        {row(
+          Stethoscope,
+          'Areas of expertise',
+          expertise.length > 0 && (
+            <ul className="mt-1 flex flex-wrap gap-2">
+              {expertise.map(({ key, plain, term }) => (
+                <li key={key} className="rounded-sm bg-subtle px-2.5 py-1 text-[14px] leading-[1.4] text-ink">
+                  {plain}
+                  <span className="block text-[12px] text-muted">{term}</span>
+                </li>
+              ))}
+            </ul>
+          ),
+        )}
+        {row(Users, 'Patient ages', agesText(doctor.ageGroups))}
         {row(MapPin, 'Practice', location)}
         {row(
           Clock,
@@ -149,6 +168,7 @@ export default function DoctorProfile() {
           ),
         )}
         {row(Globe, 'Languages', doctor.languages.join(', '))}
+        {row(Video, 'How the appointment happens', VISIT_SENTENCE)}
       </dl>
 
       <div className="mt-8 flex flex-col gap-2 sm:flex-row">
@@ -157,7 +177,7 @@ export default function DoctorProfile() {
           onClick={handleRequest}
           className="min-h-[48px] flex-1 rounded-control bg-primary px-4 text-[14px] font-semibold text-white transition-colors hover:bg-primary-hover active:bg-primary-pressed"
         >
-          {isRequested ? 'Request sent' : 'Request appointment'}
+          {isRequested ? 'Request sent' : isAuthed ? 'Request appointment' : 'Log in to request appointment'}
         </button>
         <button
           type="button"

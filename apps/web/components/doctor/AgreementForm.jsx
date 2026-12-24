@@ -6,6 +6,7 @@ import { BadgeCheck } from 'lucide-react'
 import { fetchProviderAgreement, acceptProviderAgreement } from '@/lib/doctorApi'
 import { ApiError } from '@/lib/apiClient'
 import AgreementText from './AgreementText'
+import BusyLabel from '@/components/ui/BusyLabel'
 
 // Read the full agreement, tick every statement, sign with your legal name, accept.
 // Nothing can be ticked until the text has been scrolled to the end.
@@ -84,11 +85,15 @@ export default function AgreementForm({ alreadyAccepted = false, onAccepted, onC
     <div className="space-y-5">
       <div>
         <h2 className="text-lg font-bold text-gray-900">{agreement.title}</h2>
-        <p className="text-xs text-gray-500">
+        <p className="text-[13px] text-gray-500">
           Version {agreement.version} ·{' '}
           <Link href="/provider-agreement" target="_blank" className="underline hover:text-gray-700">Open in a new page</Link>
         </p>
       </div>
+
+      <p className="text-sm text-gray-700">
+        Please read the agreement in the box below. Scroll down inside the box to the end. The tick boxes under it unlock when you reach the end.
+      </p>
 
       <div
         ref={boxRef}
@@ -99,7 +104,20 @@ export default function AgreementForm({ alreadyAccepted = false, onAccepted, onC
       >
         <AgreementText content={agreement.content} />
       </div>
-      {!readToEnd && <p className="text-xs text-amber-700">Scroll to the end of the agreement to continue.</p>}
+      {readToEnd ? (
+        <p className="text-sm font-medium text-green-700" role="status">You reached the end. Now tick each box below and type your name.</p>
+      ) : (
+        <div className="flex flex-wrap items-center gap-3" role="status">
+          <p className="text-sm font-medium text-amber-800">Scroll to the end of the agreement to continue.</p>
+          <button
+            type="button"
+            onClick={() => boxRef.current?.scrollBy({ top: boxRef.current.clientHeight - 40, behavior: 'smooth' })}
+            className="min-h-[40px] px-4 py-2 border border-gray-300 rounded-lg text-sm font-semibold text-gray-800 bg-white hover:bg-gray-50"
+          >
+            Scroll down ↓
+          </button>
+        </div>
+      )}
 
       <fieldset disabled={!readToEnd} className={`space-y-3 border-0 p-0 m-0 min-w-0 ${readToEnd ? '' : 'opacity-50'}`}>
         {agreement.attestations.map((text, i) => (
@@ -133,7 +151,7 @@ export default function AgreementForm({ alreadyAccepted = false, onAccepted, onC
         disabled={!canAccept}
         className="px-6 py-3 bg-primary-blue text-white rounded-lg font-semibold hover:bg-[#155a7a] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
       >
-        {submitting ? 'Saving...' : 'I accept the agreement'}
+        {submitting ? <BusyLabel>Saving...</BusyLabel> : 'I accept the agreement'}
       </button>
     </div>
   )
