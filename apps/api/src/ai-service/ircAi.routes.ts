@@ -19,9 +19,12 @@ const aiLimiter = rateLimit({
 
 const ALLOWED_REPORT_TYPES = ['application/pdf', 'image/jpeg', 'image/png', 'image/webp'];
 
+// The same limit as the AI service (MAX_FILE_BYTES there), so a file is never accepted here and refused there
+const MAX_REPORT_MB = 5;
+
 const reportUpload = multer({
     storage: multer.memoryStorage(),
-    limits: { fileSize: 10 * 1024 * 1024, files: 1 },
+    limits: { fileSize: MAX_REPORT_MB * 1024 * 1024, files: 1 },
     fileFilter: (_req, file, cb) =>
         ALLOWED_REPORT_TYPES.includes(file.mimetype)
             ? cb(null, true)
@@ -37,7 +40,7 @@ const parseOptionalUpload = (req: Request, res: Response, next: NextFunction) =>
         if (err instanceof multer.MulterError) {
             return next(
                 new AppError(
-                    err.code === 'LIMIT_FILE_SIZE' ? 'File is too large (max 10 MB).' : err.message,
+                    err.code === 'LIMIT_FILE_SIZE' ? `File is too large (max ${MAX_REPORT_MB} MB).` : err.message,
                     err.code === 'LIMIT_FILE_SIZE' ? 413 : BAD_REQUEST
                 )
             );
