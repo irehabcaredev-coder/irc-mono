@@ -604,14 +604,14 @@ function OnboardingContent() {
                             }
                           }}
                           disabled={rciLoading || rciVerified === null}
-                          className="flex-1 px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-blue focus:border-transparent uppercase"
+                          className="min-w-0 flex-1 px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-blue focus:border-transparent uppercase"
                           placeholder="e.g. A12345"
                         />
                         <button
                           type="button"
                           onClick={handleVerifyRci}
                           disabled={rciLoading || rciVerified === null}
-                          className="px-6 py-3 bg-primary-blue text-white rounded-lg font-semibold hover:bg-[#155a7a] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                          className="shrink-0 px-6 py-3 bg-primary-blue text-white rounded-lg font-semibold hover:bg-[#155a7a] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                         >
                           {rciLoading ? <BusyLabel>Verifying...</BusyLabel> : 'Verify'}
                         </button>
