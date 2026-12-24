@@ -26,6 +26,9 @@ export const agesText = (keys) => labelsIn(AGE_OPTIONS, keys).join(', ')
 /** The name of a country from its code, or the code itself if it is one we do not list */
 export const countryName = (code) => COUNTRY_OPTIONS.find((o) => o.value === code)?.label || code || ''
 
+/** The country as it reads inside a sentence: "specialists in the United States" */
+export const countryInSentence = (code) => (code === 'USA' ? 'the United States' : countryName(code))
+
 /** How every appointment on the site happens: one line for a card, and the longer sentence for the profile */
 export const VISIT_LINE = 'Video call appointment'
 export const VISIT_SENTENCE = 'By video call, on your phone or computer. Nothing to install: you join from a link.'

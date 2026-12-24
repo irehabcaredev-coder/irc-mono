@@ -33,7 +33,7 @@ const languages = ['English', 'Hindi', 'Bengali', 'Assamese', 'Tamil', 'Telugu',
 import { Suspense } from 'react'
 import { withTitle } from '@/lib/doctorDisplay'
 import { CONCERN_OPTIONS, isConcernValue, normalizeConcern } from '@/lib/patientConcerns.mjs'
-import { AGE_OPTIONS, countryName } from '@/lib/practiceOptions.mjs'
+import { AGE_OPTIONS, countryInSentence, countryName } from '@/lib/practiceOptions.mjs'
 import { fetchPatientProfile } from '@/lib/patientApi'
 import { patientViewUrl, tabForView, viewForTab } from '@/lib/patientViews'
 
@@ -511,7 +511,20 @@ function PatientsContent() {
           ) : (
             <div className="rounded-card border border-line bg-surface px-6 py-12 text-center">
               <h2 className="text-[18px] font-semibold text-ink">No specialists match these filters</h2>
-              <p className="mt-2 text-[15px] text-body">Try a different city or language, or clear the filters to see everyone.</p>
+              <p className="mt-2 text-[15px] text-body">
+                {selectedCountry
+                  ? `You are looking at specialists in ${countryInSentence(selectedCountry)} only. You can also look in all countries.`
+                  : 'Try a different city or language, or clear the filters to see everyone.'}
+              </p>
+              {selectedCountry && (
+                <button
+                  type="button"
+                  onClick={() => setSelectedCountry('')}
+                  className="mt-5 min-h-[48px] rounded-control bg-primary px-5 text-[14px] font-semibold text-white transition-colors hover:bg-primary-hover active:bg-primary-pressed sm:mr-2"
+                >
+                  Look in all countries
+                </button>
+              )}
               {hasFilters && (
                 <button
                   type="button"
