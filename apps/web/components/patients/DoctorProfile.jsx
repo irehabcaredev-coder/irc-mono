@@ -10,7 +10,7 @@ import { transformApiDoctorToCard } from '@/lib/dataTransformers'
 import { whatsappUrl } from '@/lib/phone'
 import { describeAvailability } from '@/lib/availability'
 import { experienceText, tidyCase, locationLine, qualificationText, specialtyLabel } from '@/lib/doctorDisplay'
-import { expertiseLabels } from '@/lib/concerns'
+import { expertiseFor } from '@/lib/concerns'
 import { agesText, VISIT_SENTENCE } from '@/lib/practiceOptions.mjs'
 import Avatar from '@/components/Avatar'
 
@@ -101,7 +101,7 @@ export default function DoctorProfile() {
   const shownName = tidyCase(doctor.name)
   const availability = describeAvailability({ days: doctor.availableDays, timing: doctor.availableTiming, country: doctor.country, timeZone: doctor.timezone })
   const isRequested = requestedDoctorIds.includes(doctor.id)
-  const expertise = expertiseLabels(doctor.expertise)
+  const expertise = expertiseFor(doctor.expertise)
 
   const row = (Icon, label, content) =>
     content ? (
@@ -139,9 +139,10 @@ export default function DoctorProfile() {
           'Areas of expertise',
           expertise.length > 0 && (
             <ul className="mt-1 flex flex-wrap gap-2">
-              {expertise.map((label) => (
-                <li key={label} className="rounded-sm bg-subtle px-2.5 py-1 text-[13px] leading-[1.4] text-ink">
-                  {label}
+              {expertise.map(({ key, plain, term }) => (
+                <li key={key} className="rounded-sm bg-subtle px-2.5 py-1 text-[14px] leading-[1.4] text-ink">
+                  {plain}
+                  <span className="block text-[12px] text-muted">{term}</span>
                 </li>
               ))}
             </ul>
