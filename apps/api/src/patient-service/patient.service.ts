@@ -112,7 +112,7 @@ export const updatePatientProfile = async (id: string, data: any) => {
 
 // What a patient may see of their own record: never the password hash, OTP state or Google id
 export const presentPatient = <T extends Record<string, any>>(patient: T) => {
-    const { password, otp, otpExpiry, googleId, profileImageKey, ...safe } = patient;
+    const { password, otp, otpExpiry, otpAttempts, passwordChangedAt, googleId, profileImageKey, ...safe } = patient;
     return {
         ...safe,
         profileImageUrl: patient.id ? avatarUrlFor('patient', patient.id, profileImageKey) : null,

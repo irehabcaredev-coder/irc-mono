@@ -5,7 +5,7 @@ import { avatarUrlFor } from '../file-service/avatar.service';
 export const HIDDEN_NAME = 'Verification pending';
 
 // Bank details live in their own record now; the old columns are never sent to anyone, not even the doctor
-const SECRET_FIELDS = ['password', 'otp', 'otpExpiry', 'googleId', 'bankAccountNumber', 'bankIfsc', 'bankBeneficiaryName', 'profileImageKey'];
+const SECRET_FIELDS = ['password', 'otp', 'otpExpiry', 'otpAttempts', 'passwordChangedAt', 'googleId', 'bankAccountNumber', 'bankIfsc', 'bankBeneficiaryName', 'profileImageKey'];
 const PRIVATE_FIELDS = ['razorpayAccountId', 'certificationNumber', 'certificationType', 'stateLicenseNumber', 'postalCode', 'countrySelectedAt'];
 
 /**
@@ -37,5 +37,5 @@ export const presentDoctor = <T extends Record<string, any>>(doctor: T, viewerDo
             }
         }
     }
-    return out as Omit<T, 'password' | 'otp' | 'otpExpiry' | 'googleId' | 'profileImageKey'> & Record<string, any>;
+    return out as Omit<T, 'password' | 'otp' | 'otpExpiry' | 'otpAttempts' | 'passwordChangedAt' | 'googleId' | 'profileImageKey'> & Record<string, any>;
 };
