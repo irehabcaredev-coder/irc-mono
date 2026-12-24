@@ -46,11 +46,13 @@ export const scheduleAppointment = async (doctorId: string, patientId: string, s
         // The patient's first appointment moves them from NEW to ACTIVE, which changes what the app shows them
         await prisma.patient.update({ where: { id: patientId }, data: { stage: 'ACTIVE' } });
 
-        // Send confirmation emails
+        // Send confirmation emails, each with the link to the call
+        const joinHtml = `<p>This is a video call. <a href="${escapeHtml(process.env.FRONTEND_URL || '#')}/meeting/${appointment.id}">Join the call</a> from 10 minutes before it starts. There is nothing to install.</p>`;
         const doctorHtml = `
             <p>You have a new appointment scheduled with ${escapeHtml(patient.name ?? 'a patient')}.</p>
             <p>When: ${escapeHtml(whenFor(doctor, appointmentStart, appointmentEnd))}</p>
             <p>Meeting Name: ${escapeHtml(meetingName)}</p>
+            ${joinHtml}
         `;
         await emailService.sendEmail(doctor.email, 'New Appointment Scheduled', doctorHtml);
 
@@ -58,6 +60,7 @@ export const scheduleAppointment = async (doctorId: string, patientId: string, s
             <p>Your appointment with ${escapeHtml(withDoctorTitle(doctor.name))} has been scheduled.</p>
             <p>When: ${escapeHtml(whenFor(patient, appointmentStart, appointmentEnd))}</p>
             <p>Meeting Name: ${escapeHtml(meetingName)}</p>
+            ${joinHtml}
         `;
         await emailService.sendEmail(patient.email, 'Appointment Confirmation', patientHtml);
 
