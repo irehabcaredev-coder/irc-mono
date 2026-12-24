@@ -3,7 +3,7 @@ import { AppError } from '../utils/AppError';
 import { NOT_FOUND } from '../utils/httpStatusCodes';
 import { publicSelect, publicWhere } from './blog.visibility';
 
-const card = { slug: true, title: true, excerpt: true, category: true, publishedAt: true, heroImageKey: true, heroImageAlt: true, authorName: true, readingMinutes: true } as const;
+const card = { slug: true, title: true, excerpt: true, category: true, concern: true, publishedAt: true, heroImageKey: true, heroImageAlt: true, authorName: true, readingMinutes: true } as const;
 
 export const listPublic = async (page: number, limit: number, category?: string) => {
     const where = { ...publicWhere(), ...(category ? { category } : {}) };

@@ -28,6 +28,7 @@ export const publicSelect = {
     faq: true,
     keywords: true,
     category: true,
+    concern: true,
     sources: true,
     publishedAt: true,
     updatedAt: true,

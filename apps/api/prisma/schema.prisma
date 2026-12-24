@@ -601,6 +601,7 @@ model BlogPost {
   faq             Json           @default("[]") // [{ question, answer }]
   keywords        String[]
   category        String?
+  concern         String? // the patient concern this post is about (see blog.concern.ts); picks which specialists are suggested
   sources         Json           @default("[]") // [{ title, url }]
   status          BlogPostStatus @default(DRAFT)
   scheduledFor    DateTime?

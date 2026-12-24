@@ -7,6 +7,7 @@ import { AuthenticatedRequest } from '../middlewares/auth.middleware';
 import { requireAdmin } from '../admin-service/admin.routes';
 import * as svc from './blog.admin.service';
 import { SCENES } from './blog.images';
+import { BLOG_CONCERNS } from './blog.concern';
 
 const router = Router();
 router.use(requireAdmin);
@@ -35,6 +36,7 @@ const fields = {
     faq: faq.optional(),
     keywords: z.array(z.string().trim().min(1).max(80)).max(20).optional(),
     category: z.string().trim().max(80).nullable().optional(),
+    concern: z.enum(BLOG_CONCERNS).nullable().optional(),
     sources: sources.optional(),
     heroImageKey: z.string().regex(/^blog\/[a-z0-9-]{8,80}\.webp$/).nullable().optional(),
     heroImageAlt: z.string().trim().max(200).nullable().optional(),

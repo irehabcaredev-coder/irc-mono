@@ -22,7 +22,10 @@ export const uniqueSlug = async (title: string, isTaken: (slug: string) => Promi
     return `${base}-${Date.now().toString(36)}`;
 };
 
-export const isValidSlug = (slug: string): boolean => /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) && slug.length <= 90;
+// /blog/author and /blog/feed.xml are real pages, so no post may take those addresses
+export const RESERVED_SLUGS = ['author', 'feed', 'feed-xml', 'page'];
+
+export const isValidSlug = (slug: string): boolean => /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) && slug.length <= 90 && !RESERVED_SLUGS.includes(slug);
 
 /** Words per minute for health reading, rounded up, never less than one minute */
 export const readingMinutes = (markdown: string): number => Math.max(1, Math.ceil(markdown.split(/\s+/).filter(Boolean).length / 200));

@@ -21,7 +21,7 @@ test('uniqueSlug adds a number when the address is taken', async () => {
 });
 
 test('isValidSlug rejects anything that is not lower case words and hyphens', () => {
-    for (const bad of ['', 'Has-Caps', 'has space', 'trailing-', '-leading', 'double--hyphen', '../etc', 'a'.repeat(91)]) assert.equal(isValidSlug(bad), false, bad);
+    for (const bad of ['', 'Has-Caps', 'has space', 'trailing-', '-leading', 'double--hyphen', '../etc', 'a'.repeat(91), 'author', 'feed']) assert.equal(isValidSlug(bad), false, bad);
     assert.equal(isValidSlug('ok-slug-2'), true);
 });
 
