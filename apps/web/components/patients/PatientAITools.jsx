@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import {
   AlertCircle,
   ClipboardCheck,
@@ -66,7 +66,11 @@ const primaryBtn =
 const secondaryBtn =
   'inline-flex min-h-[44px] items-center justify-center gap-2 rounded-control border border-line-strong bg-surface px-4 text-[14px] font-semibold text-ink transition-colors hover:bg-subtle disabled:cursor-not-allowed disabled:opacity-50'
 
-export default function PatientAITools({ initialTool = 'intake', prefillPractice = null, onConsumePrefill }) {
+/**
+ * The patient's AI tools. `initialTool` is the one that opens; `prefillPractice` ({ plan, doctorName }) fills the home practice
+ * helper from an appointment. Both are read once: the page gives the component a new `key` to open it afresh.
+ */
+export default function PatientAITools({ initialTool = 'intake', prefillPractice = null }) {
   const patientProfile = usePatientStore((s) => s.patientProfile)
   const setSelectedConcern = usePatientStore((s) => s.setSelectedConcern)
   const setSelectedLanguage = usePatientStore((s) => s.setSelectedLanguage)
@@ -101,15 +105,6 @@ export default function PatientAITools({ initialTool = 'intake', prefillPractice
   const [answers, setAnswers] = useState({})
   const [screeningNotes, setScreeningNotes] = useState('')
   const [screeningResult, setScreeningResult] = useState(null)
-
-  useEffect(() => {
-    if (prefillPractice?.plan) {
-      setActiveTool('practice')
-      setCarePlanText(prefillPractice.plan)
-      setDoctorName(prefillPractice.doctorName || '')
-      onConsumePrefill?.()
-    }
-  }, [prefillPractice, onConsumePrefill])
 
   const currentTool = TOOLS.find((t) => t.id === activeTool) || TOOLS[0]
 
@@ -232,14 +227,14 @@ export default function PatientAITools({ initialTool = 'intake', prefillPractice
 
   return (
     <div className="mx-auto max-w-[920px] px-4 pb-16 pt-4 sm:px-6 lg:px-8">
-      <div className="grid gap-6 lg:grid-cols-[230px_minmax(0,1fr)] lg:items-start">
+      <div className="grid gap-6 grid-cols-1 lg:grid-cols-[230px_minmax(0,1fr)] lg:items-start">
         <nav aria-label="Patient AI care tools" className="rounded-card border border-line bg-surface p-2">
-          <ul className="flex gap-1 overflow-x-auto lg:flex-col">
+          <ul className="grid grid-cols-2 gap-1 lg:grid-cols-1">
             {TOOLS.map((tool) => {
               const Icon = tool.icon
               const active = activeTool === tool.id
               return (
-                <li key={tool.id} className="shrink-0">
+                <li key={tool.id} className="min-w-0">
                   <button
                     type="button"
                     onClick={() => switchTool(tool.id)}
@@ -249,7 +244,7 @@ export default function PatientAITools({ initialTool = 'intake', prefillPractice
                     }`}
                   >
                     <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-                    <span className="whitespace-nowrap">{tool.label}</span>
+                    <span className="min-w-0 leading-snug">{tool.label}</span>
                   </button>
                 </li>
               )
@@ -361,7 +356,7 @@ export default function PatientAITools({ initialTool = 'intake', prefillPractice
             <form onSubmit={handleReportSubmit} className="mt-5 space-y-4">
               <div className="grid gap-3 sm:grid-cols-2">
                 <div>
-                  <label htmlFor="pt-rep-file" className={labelCls}>Upload PDF or photo</label>
+                  <label htmlFor="pt-rep-file" className={labelCls}>Upload PDF or photo (up to 5 MB)</label>
                   <label className="flex min-h-[44px] cursor-pointer items-center gap-2 rounded-control border border-line-input bg-surface px-3 text-[14px] text-ink hover:bg-subtle">
                     <Upload className="h-4 w-4 text-muted" aria-hidden="true" />
                     <span className="truncate">{reportFile ? reportFile.name : 'Choose a file'}</span>
@@ -507,8 +502,8 @@ export default function PatientAITools({ initialTool = 'intake', prefillPractice
               <div className="space-y-3">
                 {SCREENING_TRACKS[track].questions.map((q) => (
                   <fieldset key={q.id} className="rounded-control border border-line bg-subtle p-3.5">
-                    <legend className="text-[14px] font-medium text-ink">{q.text}</legend>
-                    <div className="mt-2.5 flex flex-wrap gap-2">
+                    <legend className="float-left mb-2.5 w-full text-[14px] font-medium text-ink">{q.text}</legend>
+                    <div className="clear-both flex flex-wrap gap-2">
                       {['Yes, often', 'Sometimes', 'No', 'Not sure'].map((opt) => {
                         const selected = answers[q.id] === opt
                         return (
@@ -516,7 +511,7 @@ export default function PatientAITools({ initialTool = 'intake', prefillPractice
                             key={opt}
                             type="button"
                             onClick={() => setAnswers((prev) => ({ ...prev, [q.id]: opt }))}
-                            className={`min-h-[36px] rounded-control border px-3 text-[13px] font-semibold transition-colors ${
+                            className={`min-h-[44px] rounded-control border px-3 text-[14px] font-semibold transition-colors ${
                               selected
                                 ? 'border-primary bg-primary-light text-primary'
                                 : 'border-line-strong bg-surface text-ink hover:bg-subtle'

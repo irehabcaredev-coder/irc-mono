@@ -362,10 +362,9 @@ function PatientsContent() {
           </div>
           {aiMode === 'tools' ? (
             <PatientAITools
-              key={practicePrefill ? 'practice-prefill' : aiTool}
+              key={practicePrefill ? `plan-${practicePrefill.id}` : aiTool}
               initialTool={practicePrefill ? 'practice' : aiTool}
               prefillPractice={practicePrefill}
-              onConsumePrefill={() => setPracticePrefill(null)}
             />
           ) : (
             <ChatInterface />
@@ -388,7 +387,7 @@ function PatientsContent() {
                   apt.prescription && `Prescription / exercises: ${apt.prescription}`,
                   apt.medicines && `Medicines: ${apt.medicines}`,
                 ].filter(Boolean).join('\n\n')
-                setPracticePrefill({ plan, doctorName: withTitle(apt.doctor?.name || 'your specialist') })
+                setPracticePrefill({ id: apt.id, plan, doctorName: withTitle(apt.doctor?.name || 'your specialist') })
                 setAiMode('tools')
                 setActiveTab('CHAT_AI')
               }}
@@ -425,6 +424,7 @@ function PatientsContent() {
             <button
               type="button"
               onClick={() => {
+                setPracticePrefill(null)
                 setAiTool('screening')
                 setAiMode('tools')
                 setActiveTab('CHAT_AI')
