@@ -697,7 +697,7 @@ function OnboardingContent() {
                         setBasicData((prev) => ({ ...prev, gender: v }))
                         if (errors.gender) setErrors((prev) => ({ ...prev, gender: null }))
                       }}
-                      placeholder="Select gender"
+                      placeholder="Select"
                       options={genders.map((g) => ({ value: g, label: g }))}
                     />
                     {errors.gender && (
@@ -863,7 +863,7 @@ function OnboardingContent() {
                         setProfessionalData((prev) => ({ ...prev, recentGraduation: parseInt(v) || null }))
                         if (errors.recentGraduation) setErrors((prev) => ({ ...prev, recentGraduation: null }))
                       }}
-                      placeholder="Select year"
+                      placeholder="Select"
                       options={graduationYears.map((year) => ({ value: String(year), label: String(year) }))}
                     />
                     {errors.recentGraduation && (
@@ -1053,7 +1053,7 @@ function OnboardingContent() {
                         }))
                         if (errors.timings) setErrors((prev) => ({ ...prev, timings: null }))
                       }}
-                      className="w-full min-h-[48px] px-4 py-3 border border-gray-300 rounded-lg bg-white focus:ring-2 focus:ring-primary-blue focus:border-transparent"
+                      className="w-full min-h-[48px] px-3 border border-gray-300 rounded-lg bg-white focus:ring-2 focus:ring-primary-blue focus:border-transparent"
                     />
                   </div>
 
@@ -1071,7 +1071,7 @@ function OnboardingContent() {
                         }))
                         if (errors.timings) setErrors((prev) => ({ ...prev, timings: null }))
                       }}
-                      className="w-full min-h-[48px] px-4 py-3 border border-gray-300 rounded-lg bg-white focus:ring-2 focus:ring-primary-blue focus:border-transparent"
+                      className="w-full min-h-[48px] px-3 border border-gray-300 rounded-lg bg-white focus:ring-2 focus:ring-primary-blue focus:border-transparent"
                     />
                   </div>
                 </div>
