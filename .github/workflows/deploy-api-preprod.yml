@@ -1,0 +1,79 @@
+name: deploy-api-preprod
+# The API for the TEST site (https://api-test.34.14.138.47.nip.io). It has its own database, set in /opt/ecareplus/.env.preprod
+# on the VM, so nothing here can touch live data. Every push to pre-prod that changes the API deploys it.
+# Same secrets/vars as deploy-api. It never uses or moves the `latest` image tag, and never touches the live API container.
+#
+# One-time setup on the VM (the deploy stops with a clear message until this exists):
+#   /opt/ecareplus/.env.preprod  the pre-prod settings, including its own DATABASE_URL, DIRECT_URL, JWT_SECRET, SESSION_SECRET
+#   /opt/ecareplus/.env          needs BLOG_REVALIDATE_TOKEN (shared with .env.preprod) for the test website
+on:
+  push:
+    branches: [pre-prod]
+    paths: ["apps/api/**", "pnpm-lock.yaml", "infra/**", ".github/workflows/deploy-api-preprod.yml"]
+  workflow_dispatch:
+concurrency:
+  group: deploy-api-preprod
+  cancel-in-progress: false
+env:
+  IMAGE: ${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GCP_PROJECT }}/ecareplus/api
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/pre-prod'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: 'projects/244360128721/locations/global/workloadIdentityPools/github-pool/providers/github-provider'
+          service_account: 'github-deployer@ecareplus-prod-41234.iam.gserviceaccount.com'
+      - run: gcloud auth configure-docker ${{ vars.GCP_REGION }}-docker.pkg.dev --quiet
+      - run: |
+          docker build -f apps/api/Dockerfile -t $IMAGE:preprod-${{ github.sha }} .
+          docker push $IMAGE:preprod-${{ github.sha }}
+      - name: Sync infra files to VM
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ secrets.VM_HOST || vars.VM_HOST }}
+          username: ${{ secrets.VM_USER || vars.VM_USER }}
+          key: ${{ secrets.VM_SSH_KEY || vars.VM_SSH_KEY }}
+          source: "infra/docker-compose.yml,infra/caddy/**"
+          target: /opt/ecareplus
+          strip_components: 1
+      - name: Roll out the pre-prod API
+        uses: appleboy/ssh-action@v1.0.3
+        env:
+          IMAGE: ${{ env.IMAGE }}
+        with:
+          host: ${{ secrets.VM_HOST || vars.VM_HOST }}
+          username: ${{ secrets.VM_USER || vars.VM_USER }}
+          key: ${{ secrets.VM_SSH_KEY || vars.VM_SSH_KEY }}
+          envs: IMAGE
+          script_stop: true
+          script: |
+            cd /opt/ecareplus
+            echo "== 1. the pre-prod settings must exist, and must not point at the live database"
+            if [ ! -s .env.preprod ]; then echo "MISSING /opt/ecareplus/.env.preprod: create it first (see the comments at the top of deploy-api-preprod.yml)"; exit 1; fi
+            LIVE_DB=$(grep -E '^DATABASE_URL=' .env | head -1 | cut -d= -f2- | tr -d '"' | sed -E 's#^[a-z]+://[^@]*@##; s#[?].*$##')
+            TEST_DB=$(grep -E '^DATABASE_URL=' .env.preprod | head -1 | cut -d= -f2- | tr -d '"' | sed -E 's#^[a-z]+://[^@]*@##; s#[?].*$##')
+            if [ -z "$TEST_DB" ]; then echo ".env.preprod has no DATABASE_URL"; exit 1; fi
+            if [ "$LIVE_DB" = "$TEST_DB" ]; then echo "STOP: .env.preprod points at the LIVE database"; exit 1; fi
+            echo "== 2. record the new version"
+            sed -i '/^API_PREPROD_IMAGE=/d' .env
+            echo "API_PREPROD_IMAGE=$IMAGE:preprod-${{ github.sha }}" >> .env
+            gcloud auth configure-docker ${{ vars.GCP_REGION }}-docker.pkg.dev --quiet
+            echo "== 3. download, migrate the PRE-PROD database, start"
+            docker compose --profile preprod pull api-preprod
+            docker compose --profile preprod-tools run --rm migrate-preprod
+            docker compose --profile preprod run --rm --no-deps api-preprod node -e "require('./dist/config/secrets').assertSecretsConfigured()"
+            docker compose --profile preprod up -d --no-deps api-preprod
+            echo "== 4. reload the front door"
+            docker compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile
+            echo "== 5. check it answers"
+            sleep 15
+            docker compose --profile preprod ps api-preprod
+            docker compose --profile preprod logs --tail 15 api-preprod
+            curl -fsS http://127.0.0.1:8001/ > /dev/null
+            echo "== done"
