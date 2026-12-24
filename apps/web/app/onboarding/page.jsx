@@ -465,6 +465,14 @@ function OnboardingContent() {
     }
   }
 
+  // Each step opens at its top. Next is at the bottom of the page, so without this the first questions would be out of sight
+  const shownStep = useRef(step)
+  useEffect(() => {
+    if (shownStep.current === step) return
+    shownStep.current = step
+    window.scrollTo(0, 0)
+  }, [step])
+
   const handleNext = () => {
     handleSubmitStep(step)
   }
