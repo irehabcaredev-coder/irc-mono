@@ -9,12 +9,14 @@ import { PageShell, StatusBadge, card, formatDate, hint, input, label, primaryBt
 import ImagePicker from '@/components/admin/ImagePicker'
 import BlogMarkdown from '@/components/blog/BlogMarkdown'
 import BusyLabel from '@/components/ui/BusyLabel'
+import SelectMenu from '@/components/ui/SelectMenu'
+import { CONCERN_OPTIONS } from '@/lib/patientConcerns.mjs'
 import { approveBlogPost, archiveBlogPost, fetchBlogPost, fetchBlogRevision, restoreBlogRevision, saveBlogPost, unpublishBlogPost, verifyBlogClaim } from '@/lib/blogAdminApi'
 
-const EDITABLE = ['title', 'slug', 'metaTitle', 'metaDescription', 'excerpt', 'answer', 'body', 'faq', 'keywords', 'category', 'sources', 'heroImageKey', 'heroImageAlt']
+const EDITABLE = ['title', 'slug', 'metaTitle', 'metaDescription', 'excerpt', 'answer', 'body', 'faq', 'keywords', 'category', 'concern', 'sources', 'heroImageKey', 'heroImageAlt']
 const pickFields = (post) => Object.fromEntries(EDITABLE.map((k) => [k, post[k] ?? (k === 'faq' || k === 'sources' || k === 'keywords' ? [] : '')]))
 // Optional text fields that were left empty are stored as empty, not as a blank string
-const forSave = (form) => ({ ...form, ...Object.fromEntries(['metaTitle', 'metaDescription', 'category', 'heroImageAlt'].map((k) => [k, form[k]?.trim() ? form[k].trim() : null])) })
+const forSave = (form) => ({ ...form, ...Object.fromEntries(['metaTitle', 'metaDescription', 'category', 'concern', 'heroImageAlt'].map((k) => [k, form[k]?.trim() ? form[k].trim() : null])) })
 const wordCount = (s) => (s.trim() ? s.trim().split(/\s+/).length : 0)
 
 function Field({ id, title, help, children }) {
@@ -274,6 +276,9 @@ export default function PostEditorPage() {
             <Field id="f-mt" title="Search title" help={`${(form.metaTitle || '').length}/60 characters. Leave empty to use the title.`}><input id="f-mt" value={form.metaTitle || ''} onChange={(e) => set({ metaTitle: e.target.value })} className={input} maxLength={70} /></Field>
             <Field id="f-md" title="Search description" help={`${(form.metaDescription || '').length}/160 characters.`}><textarea id="f-md" value={form.metaDescription || ''} onChange={(e) => set({ metaDescription: e.target.value })} rows={2} className={`${input} py-2`} maxLength={170} /></Field>
             <Field id="f-cat" title="Category"><input id="f-cat" value={form.category || ''} onChange={(e) => set({ category: e.target.value })} className={input} maxLength={80} /></Field>
+            <Field id="f-concern" title="Concern this article is about" help="Chooses which specialists are suggested under the article and what the search box starts on.">
+              <SelectMenu id="f-concern" value={form.concern || ''} onChange={(v) => set({ concern: v })} options={CONCERN_OPTIONS.map((c) => (c.value ? c : { value: '', label: 'No specific concern (show the most experienced overall)' }))} />
+            </Field>
             <Field id="f-kw" title="Keywords" help="Separate with commas."><input id="f-kw" value={form.keywords.join(', ')} onChange={(e) => set({ keywords: e.target.value.split(',').map((k) => k.trim()).filter(Boolean).slice(0, 20) })} className={input} /></Field>
             <div>
               <span className={label}>Main image</span>

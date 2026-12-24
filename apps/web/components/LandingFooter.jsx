@@ -30,6 +30,11 @@ export default function LandingFooter() {
                   Find specialists
                 </Link>
               </li>
+              <li>
+                <Link href="/blog" className={link}>
+                  Guides and articles
+                </Link>
+              </li>
             </ul>
           </nav>
 

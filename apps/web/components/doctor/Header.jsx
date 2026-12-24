@@ -33,6 +33,9 @@ export default function Header({ audience = 'patient', hideAccountLink = false }
           </Link>
 
           <nav className="flex items-center gap-1 sm:gap-2" aria-label="Main">
+            <Link href="/blog" className={navLink}>
+              Blog
+            </Link>
             <a href={HELP_MAILTO} className={navLink}>
               Help
             </a>
