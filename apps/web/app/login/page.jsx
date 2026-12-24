@@ -1,6 +1,6 @@
 'use client'
 
-import { Suspense, useEffect } from 'react'
+import { Suspense, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import AuthModal from '@/components/patients/AuthModal'
@@ -8,6 +8,7 @@ import BrandWordmark from '@/components/BrandWordmark'
 import { usePatientStore } from '@/store/usePatientStore'
 import { readPendingSignup } from '@/lib/pendingSignup.mjs'
 import HelpLink from '@/components/HelpLink'
+import { takeSignedOut } from '@/lib/signedOut.mjs'
 
 // What the visitor was doing when they were asked to log in
 function loginReason(action) {
@@ -37,6 +38,13 @@ function LoginScreen() {
   const next = safeNext(searchParams.get('next'))
   const mode = searchParams.get('mode')
 
+  // Signed out by the server (a password change, or a login that ran out): say so
+  const [signedOut, setSignedOut] = useState('')
+  useEffect(() => {
+    const message = takeSignedOut()
+    if (message) setSignedOut(message)
+  }, [])
+
   // Open on the right tab, whatever the store remembered from last time (unless a sign-up is waiting for its code)
   useEffect(() => {
     if (readPendingSignup('patient')) return
@@ -56,6 +64,11 @@ function LoginScreen() {
         </Link>
       </header>
       <main className="mx-auto mt-8 flex flex-col items-center sm:mt-12">
+        {signedOut && (
+          <p role="status" className="mb-4 w-full max-w-[440px] rounded-card bg-warning-light px-4 py-3 text-[15px] text-warning-text">
+            {signedOut}
+          </p>
+        )}
         {reason && (
           <p role="status" className="mb-4 w-full max-w-[440px] rounded-card border border-primary/30 bg-primary-light px-4 py-3 text-[15px] text-ink">
             {reason} After that, you will come straight back to this specialist.

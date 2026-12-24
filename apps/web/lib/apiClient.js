@@ -2,6 +2,8 @@
 // Reads from NEXT_PUBLIC_BASE_ENDPOINT environment variable
 // In your .env.local file, set: NEXT_PUBLIC_BASE_ENDPOINT=https://irehabcare-be.onrender.com
 
+import { loginAddress, rememberSignedOut } from '@/lib/signedOut.mjs'
+
 // Helper to safely get error logger function
 // Uses lazy evaluation to avoid SSR issues and potential circular dependencies
 function getErrorLogger() {
@@ -195,7 +197,12 @@ export async function apiRequest(endpoint, options = {}) {
         } catch (e) {
           // Storage unavailable; the redirect still forces a fresh sign-in
         }
-        window.location.assign(options.useAdminToken ? '/admin/login' : options.usePatientToken ? '/' : '/auth')
+        if (options.useAdminToken) {
+          window.location.assign('/admin/login')
+        } else {
+          rememberSignedOut(data.message)
+          window.location.assign(loginAddress(!!options.usePatientToken, window.location.pathname + window.location.search))
+        }
       }
 
       throw apiError
