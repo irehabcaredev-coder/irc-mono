@@ -1,5 +1,5 @@
 name: deploy-api
-# Untested until the GCP VM (Phase 2) exists. Required repo secrets/vars:
+# LIVE API. Runs only from the prod branch (see deploy-api-preprod for the test site's API). Required repo secrets/vars:
 #   secrets: GCP_SA_KEY, VM_HOST, VM_USER, VM_SSH_KEY
 #   vars:    GCP_PROJECT, GCP_REGION (asia-south1)
 on:
@@ -11,6 +11,9 @@ env:
   IMAGE: ${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GCP_PROJECT }}/ecareplus/api
 jobs:
   deploy:
+    # The live API is updated from the prod branch only. Pre-prod has its own API and database (deploy-api-preprod),
+    # so running this workflow from another branch must never replace the live one.
+    if: github.ref == 'refs/heads/prod'
     runs-on: ubuntu-latest
     permissions:
       contents: read

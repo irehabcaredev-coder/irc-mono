@@ -15,6 +15,8 @@ export const metadata = {
   // Each part of the site names itself in the browser tab: "Find a specialist - iRehabCare"
   title: { default: `${BRAND_NAME} - Audiology & Speech Care Network`, template: `%s - ${BRAND_NAME}` },
   description: 'Find verified audiologists and speech-language pathologists near you',
+  // The test site is never indexed (see app/robots.js)
+  ...(process.env.NEXT_PUBLIC_APP_ENV === 'preprod' ? { robots: { index: false, follow: false } } : {}),
 }
 
 export default function RootLayout({ children }) {

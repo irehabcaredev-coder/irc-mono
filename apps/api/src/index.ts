@@ -27,6 +27,8 @@ import paymentRoutes from './payment-service/payment.routes';
 import meetingRoutes from './meeting-service/meeting.routes';
 import aiRoutes from './ai-service/ai.routes';
 import aiAdminRoutes from './ai-service/ai.admin.routes';
+import blogRoutes from './blog-service/blog.routes';
+import blogAdminRoutes from './blog-service/blog.admin.routes';
 import { setupSignalingServer } from './meeting-service/signaling.server';
 
 // Refuse to boot in production without real secrets
@@ -73,12 +75,16 @@ app.use(cors({
 
 // Image chat sends base64 in the JSON body, so /ai gets a larger limit (mounted first; the default parser then skips it)
 app.use('/ai', express.json({ limit: '8mb' }));
+// Image uploads arrive as base64 JSON, so they get a larger limit (mounted first; the default parser then skips it)
+app.use('/admin/blog/images', express.json({ limit: '9mb' }));
 app.use(express.json());
 
 // Routes
 app.use('/auth', authRoutes);
 app.use('/doctors', doctorRoutes);
+app.use('/admin/blog', blogAdminRoutes);
 app.use('/admin', adminRoutes);
+app.use('/blog', blogRoutes);
 app.use('/agreements', agreementRoutes);
 app.use('/patients', patientRoutes);
 app.use('/cities', cityRoutes);

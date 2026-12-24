@@ -15,6 +15,25 @@ services:
       retries: 3
       start_period: 20s
 
+  # The PRE-PROD API: the same code, but its own database (.env.preprod) and its own web address, used only by the test website.
+  # It is in its own profile, so `docker compose up -d` (the live deploy) never starts, stops or replaces it.
+  # Start it with:  docker compose --profile preprod up -d --no-deps api-preprod
+  api-preprod:
+    image: ${API_PREPROD_IMAGE:-not-set-see-deploy-api-preprod}
+    profiles: ["preprod"]
+    restart: unless-stopped
+    env_file: .env.preprod
+    expose: ["8000"]
+    ports:
+      - "127.0.0.1:8001:8000"
+    mem_limit: 700m
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:8000/').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
   # The website (Next.js). It is in its own profile, so API deploys (`docker compose up -d`) never start, stop or pull it.
   # The website workflow starts it with:  docker compose --profile web up -d --no-deps web
   web:
@@ -23,6 +42,11 @@ services:
     restart: unless-stopped
     expose: ["3000"]
     mem_limit: 700m # a runaway website must never starve the API on this small server
+    environment:
+      # This container is the TEST website. Blog pages read from the pre-prod API over the internal network, and the
+      # pre-prod API tells this site to refresh its blog pages with this shared secret (set both in .env).
+      BLOG_API_URL: http://api-preprod:8000
+      BLOG_REVALIDATE_TOKEN: ${BLOG_REVALIDATE_TOKEN:-}
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://localhost:3000/').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
       interval: 30s
@@ -35,6 +59,13 @@ services:
     image: ${API_IMAGE}
     profiles: ["tools"]
     env_file: .env
+    command: ["npx", "--no-install", "prisma", "migrate", "deploy"]
+
+  # One-off:  docker compose --profile preprod-tools run --rm migrate-preprod
+  migrate-preprod:
+    image: ${API_PREPROD_IMAGE:-not-set-see-deploy-api-preprod}
+    profiles: ["preprod-tools"]
+    env_file: .env.preprod
     command: ["npx", "--no-install", "prisma", "migrate", "deploy"]
 
   caddy:

@@ -546,3 +546,156 @@ model DoctorBankAccount {
     createdAt     DateTime @default(now())
     updatedAt     DateTime @updatedAt
 }
+
+// ---------------------------------------------------------------------------------------------------------------
+// Blog. Posts come from the automated pipeline (BlogRun) or are written by hand in the admin area.
+// A post is public only when its status is SCHEDULED or PUBLISHED and publishedAt has passed (see blog.visibility.ts).
+// ---------------------------------------------------------------------------------------------------------------
+
+enum BlogPostStatus {
+  DRAFT
+  NEEDS_VERIFICATION // has a price nobody has verified yet; cannot be scheduled or published
+  IN_REVIEW
+  SCHEDULED
+  PUBLISHED
+  ARCHIVED
+}
+
+enum BlogClaimStatus {
+  PENDING
+  VERIFIED
+  REMOVED
+}
+
+enum BlogRunStatus {
+  RUNNING
+  SUCCEEDED
+  FAILED
+}
+
+enum BlogRunTrigger {
+  SCHEDULE
+  MANUAL
+}
+
+enum BlogTopicStatus {
+  QUEUED
+  USED
+  SKIPPED
+}
+
+enum BlogMode {
+  REVIEW_FIRST // every draft waits for a person
+  AUTO // clean drafts schedule themselves; posts with unverified prices still wait
+}
+
+model BlogPost {
+  id              String         @id @default(uuid())
+  slug            String         @unique
+  title           String
+  metaTitle       String?
+  metaDescription String?
+  excerpt         String         @default("")
+  answer          String         @default("") // the 40 to 60 word direct answer shown first
+  body            String         @default("") // Markdown
+  faq             Json           @default("[]") // [{ question, answer }]
+  keywords        String[]
+  category        String?
+  concern         String? // the patient concern this post is about (see blog.concern.ts); picks which specialists are suggested
+  sources         Json           @default("[]") // [{ title, url }]
+  status          BlogPostStatus @default(DRAFT)
+  scheduledFor    DateTime?
+  publishedAt     DateTime?
+  heroImageKey    String?
+  heroImageAlt    String?
+  authorName      String         @default("Bhanu Shukla")
+  reviewedBy      String?
+  reviewedAt      DateTime?
+  readingMinutes  Int            @default(1)
+  runId           String?
+  topicId         String?
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+
+  run       BlogRun?       @relation(fields: [runId], references: [id], onDelete: SetNull)
+  topic     BlogTopic?     @relation(fields: [topicId], references: [id], onDelete: SetNull)
+  claims    BlogClaim[]
+  revisions BlogRevision[]
+
+  @@index([status, publishedAt])
+  @@index([runId])
+}
+
+model BlogRevision {
+  id        String   @id @default(uuid())
+  postId    String
+  snapshot  Json // the editable fields as they were before this edit
+  editedBy  String
+  createdAt DateTime @default(now())
+
+  post BlogPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@index([postId, createdAt])
+}
+
+model BlogClaim {
+  id         String          @id @default(uuid())
+  postId     String
+  text       String // the sentence the price appears in
+  amount     String // as written, e.g. "₹15,000 to ₹40,000"
+  currency   String? // INR, USD or null when unclear
+  status     BlogClaimStatus @default(PENDING)
+  sourceUrl  String?
+  verifiedBy String?
+  verifiedAt DateTime?
+  createdAt  DateTime        @default(now())
+
+  post BlogPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@index([postId, status])
+}
+
+model BlogRun {
+  id           String         @id @default(uuid())
+  trigger      BlogRunTrigger
+  status       BlogRunStatus  @default(RUNNING)
+  startedAt    DateTime       @default(now())
+  finishedAt   DateTime?
+  topicsFound  Int            @default(0)
+  postsCreated Int            @default(0)
+  log          Json           @default("[]") // [{ at, step, message }]
+  error        String?
+  startedBy    String?
+
+  posts BlogPost[]
+
+  @@index([startedAt])
+}
+
+model BlogTopic {
+  id        String          @id @default(uuid())
+  keyword   String          @unique
+  pillar    String?
+  intent    String? // informational, commercial, cost, how-to
+  score     Float           @default(0)
+  source    String // autosuggest, competitor, pillar
+  notes     Json            @default("{}") // competitor gap brief
+  status    BlogTopicStatus @default(QUEUED)
+  createdAt DateTime        @default(now())
+
+  posts BlogPost[]
+
+  @@index([status, score])
+}
+
+// One row (id = 'default')
+model BlogSettings {
+  id               String    @id @default("default")
+  mode             BlogMode  @default(REVIEW_FIRST)
+  postsPerRun      Int       @default(2)
+  pillars          String[]
+  competitors      Json      @default("[]") // [{ name, domain, kind: 'direct' | 'indirect' }]
+  author           Json      @default("{}") // { name, credentials, bio, photoKey }
+  firstPublishedAt DateTime?
+  updatedAt        DateTime  @updatedAt
+}
