@@ -19,7 +19,7 @@ export const COUNTRIES = {
     code: 'IND',
     name: 'India',
     flag: '🇮🇳',
-    blurb: 'Registered with the Rehabilitation Council of India (RCI).',
+    blurb: 'Licensed to practise in India.',
     currency: { code: 'INR', symbol: '₹' },
     phoneIso: 'IN',
     languages: ['English', 'Hindi', 'Bengali', 'Assamese', 'Tamil', 'Telugu', 'Marathi', 'Gujarati', 'Kannada', 'Malayalam', 'Punjabi', 'Urdu'],

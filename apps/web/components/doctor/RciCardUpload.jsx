@@ -77,7 +77,7 @@ export default function RciCardUpload({ registrationNo = '', expanded = false, o
       setReplacing(false)
       await queryClient.invalidateQueries({ queryKey: ['rciCardStatus', doctorId] })
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : 'Could not upload your card. Please try again.')
+      setError(e instanceof ApiError ? e.message : 'Could not upload your license. Please try again.')
     } finally {
       setUploading(false)
     }
@@ -88,10 +88,10 @@ export default function RciCardUpload({ registrationNo = '', expanded = false, o
       <div className="flex items-start gap-3 p-4 bg-amber-50 border border-amber-200 rounded-lg text-sm text-amber-900">
         <Clock className="w-5 h-5 mt-0.5 flex-shrink-0" />
         <div>
-          <p className="font-medium">Your RCI card is under review</p>
+          <p className="font-medium">Your license is under review</p>
           <p className="mt-1">We will verify it shortly and let you know by email. You can continue as soon as it is approved.</p>
           <button type="button" onClick={() => { setReplacing(true); setOpen(true) }} className="mt-2 underline">
-            Upload a different card
+            Upload a different license
           </button>
         </div>
       </div>
@@ -101,9 +101,9 @@ export default function RciCardUpload({ registrationNo = '', expanded = false, o
   if (!open && submission?.status !== 'REJECTED') {
     return (
       <p className="text-sm text-gray-600">
-        Older RCI card that is not in our records?{' '}
+        License not in our records?{' '}
         <button type="button" onClick={() => setOpen(true)} className="text-primary-blue font-medium hover:underline">
-          Upload your card instead
+          Upload your license instead
         </button>
       </p>
     )
@@ -122,7 +122,7 @@ export default function RciCardUpload({ registrationNo = '', expanded = false, o
       )}
 
       <p className="text-sm text-gray-700">
-        We could not match your number automatically. Upload a clear photo or scan of your RCI registration card and our team will verify it.
+        We could not match your number automatically. Upload a clear photo or scan of your license and our team will verify it.
       </p>
 
       <div
@@ -134,7 +134,7 @@ export default function RciCardUpload({ registrationNo = '', expanded = false, o
         {file ? (
           <div className="flex flex-col items-center gap-2">
             {previewUrl ? (
-              <img src={previewUrl} alt="RCI card preview" className="max-h-48 rounded border border-gray-200" />
+              <img src={previewUrl} alt="License preview" className="max-h-48 rounded border border-gray-200" />
             ) : (
               <FileText className="w-10 h-10 text-gray-400" />
             )}
@@ -144,7 +144,7 @@ export default function RciCardUpload({ registrationNo = '', expanded = false, o
         ) : (
           <div className="flex flex-col items-center gap-2 text-gray-600">
             <Upload className="w-8 h-8 text-gray-400" />
-            <p className="text-sm">Drag and drop your card here</p>
+            <p className="text-sm">Drag and drop your license here</p>
             <p className="text-[13px] text-gray-500">JPG, PNG or PDF, up to 5 MB</p>
           </div>
         )}
