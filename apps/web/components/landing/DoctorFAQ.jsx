@@ -4,7 +4,7 @@ import { ChevronDown } from 'lucide-react'
 // deliberately left out: add it here once the business terms are final.
 const FAQS = [
   {
-    q: 'How do I join as a doctor?',
+    q: 'How do I join as a specialist?',
     a: 'Create an account with your email and confirm it with a one-time code. Then fill in five short steps: where you practise, your personal details, the provider agreement, your professional details, and your practice details (address, days, hours and fee). Your progress is saved, so you can stop and finish later.',
   },
   {

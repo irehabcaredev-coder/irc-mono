@@ -122,7 +122,7 @@ function SubmissionCard({ submission, onChanged }) {
                 onChange={(e) => setNote(e.target.value)}
                 rows={2}
                 maxLength={500}
-                placeholder="Reason shown to the doctor, e.g. the photo is blurry"
+                placeholder="Reason shown to the specialist, e.g. the photo is blurry"
                 className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-primary-blue focus:border-transparent"
               />
               <div className="flex gap-3">
@@ -195,7 +195,7 @@ export default function AdminDashboardPage() {
         <div className="flex items-center justify-between mb-6">
           <div>
             <h1 className="text-2xl sm:text-3xl font-bold text-gray-900">Credential review</h1>
-            <p className="text-sm text-gray-600">Doctors whose registration was not found and who uploaded their card</p>
+            <p className="text-sm text-gray-600">Specialists whose registration was not found and who uploaded their card</p>
           </div>
           <button type="button" onClick={signOut} className="inline-flex items-center px-3 py-2 border border-gray-300 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-50">
             <LogOut className="w-4 h-4 mr-1.5" />

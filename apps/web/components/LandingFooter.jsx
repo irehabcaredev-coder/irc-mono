@@ -38,8 +38,8 @@ export default function LandingFooter() {
             </ul>
           </nav>
 
-          <nav aria-label="For doctors">
-            <h2 className="font-heading text-[14px] font-semibold text-white">For doctors</h2>
+          <nav aria-label="For specialists">
+            <h2 className="font-heading text-[14px] font-semibold text-white">For specialists</h2>
             <ul className="mt-3">
               <li>
                 <Link href={DOCTORS_URL} className={link}>
@@ -48,7 +48,7 @@ export default function LandingFooter() {
               </li>
               <li>
                 <Link href="/auth" className={link}>
-                  Doctor login
+                  Specialist login
                 </Link>
               </li>
             </ul>

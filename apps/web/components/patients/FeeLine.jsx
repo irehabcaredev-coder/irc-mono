@@ -25,7 +25,7 @@ export default function FeeLine({ doctor }) {
     <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
       <span>
         <span className="font-semibold text-ink tabular">{fee.text}</span> <span className="text-muted">per consultation</span>
-        {fee.approx && <span className="block text-[13px] text-muted">Doctor charges {fee.original}</span>}
+        {fee.approx && <span className="block text-[13px] text-muted">Specialist charges {fee.original}</span>}
       </span>
       {fee.canConvert && (
         <span role="group" aria-label="Show fee in" className="inline-flex overflow-hidden rounded-control border border-line-strong text-[12px] font-semibold">
@@ -51,7 +51,7 @@ export default function FeeLine({ doctor }) {
       )}
       {fee.approx && rate && (
         <span className="basis-full text-[12px] text-muted">
-          Rate 1 USD = ₹{rate.rate.toFixed(2)}{rate.stale ? ' (may be out of date)' : ''}. Approximate; you pay the doctor's own price.
+          Rate 1 USD = ₹{rate.rate.toFixed(2)}{rate.stale ? ' (may be out of date)' : ''}. Approximate; you pay the specialist's own price.
         </span>
       )}
     </span>

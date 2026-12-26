@@ -172,7 +172,7 @@ export default function FilesPanel({ otherId, asPatient, appointmentId, onUpload
                   {f.name}
                 </button>
                 <p className="text-[13px] text-muted tabular">
-                  {f.fromMe ? 'You' : asPatient ? 'Doctor' : 'Patient'} · {sizeText(f.sizeBytes)} · {when(f.createdAt)}
+                  {f.fromMe ? 'You' : asPatient ? 'Specialist' : 'Patient'} · {sizeText(f.sizeBytes)} · {when(f.createdAt)}
                 </p>
               </div>
               {f.fromMe && (
