@@ -14,7 +14,8 @@ import {
 import AgreementForm from '@/components/doctor/AgreementForm'
 import RciCardUpload from '@/components/doctor/RciCardUpload'
 import { RCI_REQUIRED } from '@/lib/featureFlags'
-import { fetchDoctorProfile, submitCountry, uploadCredential, fetchCredentialStatus } from '@/lib/doctorApi'
+import { fetchDoctorProfile, submitCountry, uploadCredential, fetchCredentialStatus, uploadDoctorAvatar, removeDoctorAvatar } from '@/lib/doctorApi'
+import AvatarUpload from '@/components/AvatarUpload'
 
 import { ApiError } from '@/lib/apiClient'
 import {
@@ -24,6 +25,9 @@ import {
 } from '@/lib/dataTransformers'
 import Header from '@/components/doctor/Header'
 import SelectMenu from '@/components/ui/SelectMenu'
+import TimezonePicker from '@/components/ui/TimezonePicker'
+import { checkFeeInput } from '@/lib/feeInput.mjs'
+import { isValidZone } from '@/lib/timeConvert.mjs'
 import ConcernPicker from '@/components/doctor/ConcernPicker'
 import ChoiceChips from '@/components/doctor/ChoiceChips'
 import { AGE_OPTIONS } from '@/lib/practiceOptions.mjs'
@@ -138,6 +142,9 @@ function OnboardingContent() {
 
   // Registration ends with the consultation fee, in the doctor's currency. Bank details are added later from the profile.
   const [paymentData, setPaymentData] = useState({ consultationFee: '' })
+
+  // Step 5 (after registration is saved): an optional profile photo. The same upload the dashboard profile uses.
+  const [photoUrl, setPhotoUrl] = useState(null)
 
   // Wait for Zustand to hydrate from localStorage
   useEffect(() => {
@@ -367,9 +374,9 @@ function OnboardingContent() {
 
     if (stepNum === 4) {
       if (cfg.postalRequired && !/^\d{5}(-\d{4})?$/.test((practiceData?.postalCode || '').trim())) newErrors.postalCode = 'Enter a ZIP code like 60601'
-      if (!practiceData?.timezone && cfg.timezones.length > 1) newErrors.timezone = 'Choose the time zone your hours are in'
-      const fee = Number(paymentData?.consultationFee)
-      if (!paymentData?.consultationFee || isNaN(fee) || fee <= 0) newErrors.consultationFee = 'Please enter a valid consultation fee'
+      if (!isValidZone(practiceData?.timezone || cfg.defaultTimezone)) newErrors.timezone = 'Choose the time zone your hours are in'
+      const feeCheck = checkFeeInput(paymentData?.consultationFee, cfg.currency.code)
+      if (feeCheck.error) newErrors.consultationFee = feeCheck.error
       // Step 4: Availability
       if (!practiceData?.address?.trim() || practiceData.address.trim().length < 5) {
         newErrors.address = 'Address must be at least 5 characters'
@@ -447,7 +454,8 @@ function OnboardingContent() {
           updatePracticeDetails(practiceData)
           setOnboardingStep('COMPLETE')
           setOnboarded({ basic: basicData, professional: professionalData, practice: practiceData, payment: paymentData })
-          router.push('/dashboard')
+          // One more, optional step: a photo. Registration itself is already saved, so leaving here loses nothing.
+          setStep(5)
         }
       }
     } catch (error) {
@@ -474,6 +482,10 @@ function OnboardingContent() {
   }, [step])
 
   const handleNext = () => {
+    if (step === 5) {
+      router.push('/dashboard')
+      return
+    }
     handleSubmitStep(step)
   }
 
@@ -551,8 +563,9 @@ function OnboardingContent() {
                 {step === 2 && 'Provider Agreement'}
                 {step === 3 && 'Professional Details'}
                 {step === 4 && 'Practice Details'}
+                {step === 5 && 'Add your photo'}
               </h1>
-              <p className="text-gray-600">Step {step + 1} of 5</p>
+              <p className="text-gray-600">Step {step + 1} of 6</p>
             </div>
           </div>
 
@@ -984,7 +997,7 @@ function OnboardingContent() {
                       onlyCountry={country}
                       onSelect={({ name, state }) => {
                         // Picking a city also suggests the time zone for it, until the doctor chooses one themselves
-                        setPracticeData((prev) => ({ ...prev, city: name, state, country, ...(timezoneTouched ? {} : { timezone: suggestTimezone(country, state) }) }))
+                        setPracticeData((prev) => ({ ...prev, city: name, state, country, ...(timezoneTouched ? {} : { timezone: suggestTimezone(country, state, name) }) }))
                         setErrors((prev) => ({ ...prev, city: null, state: null }))
                       }}
                       placeholder="Search city"
@@ -1106,38 +1119,34 @@ function OnboardingContent() {
 
                 <div>
                   <label htmlFor="ob-timezone" className="block text-sm font-medium text-gray-700 mb-2">
-                    Time zone of your hours{cfg.timezones.length > 1 ? ' *' : ''}
+                    Time zone of your hours *
                   </label>
-                  {cfg.timezones.length > 1 ? (
-                    <>
-                      <SelectMenu
-                        id="ob-timezone"
-                        value={practiceData?.timezone || ''}
-                        onChange={(v) => {
-                          setTimezoneTouched(true)
-                          setPracticeData((prev) => ({ ...prev, timezone: v }))
-                          if (errors.timezone) setErrors((prev) => ({ ...prev, timezone: null }))
-                        }}
-                        placeholder="Select a time zone"
-                        options={cfg.timezones.map((z) => ({ value: z.value, label: z.label }))}
-                      />
-                      <p className="mt-1 text-[13px] text-gray-500">Patients see your hours in this time zone, and in their own time too.</p>
-                      {errors.timezone && <p className="mt-1 text-sm text-accent-red">{errors.timezone}</p>}
-                    </>
-                  ) : (
-                    <p className="rounded-lg bg-gray-50 px-4 py-3 text-sm text-gray-700">{cfg.timezones[0].label}</p>
-                  )}
+                  <TimezonePicker
+                    id="ob-timezone"
+                    value={practiceData?.timezone || cfg.defaultTimezone}
+                    onChange={(v) => {
+                      setTimezoneTouched(true)
+                      setPracticeData((prev) => ({ ...prev, timezone: v }))
+                      if (errors.timezone) setErrors((prev) => ({ ...prev, timezone: null }))
+                    }}
+                    suggested={[suggestTimezone(country, practiceData?.state, practiceData?.city), ...cfg.timezones.map((z) => z.value)]}
+                  />
+                  <p className="mt-1 text-[13px] text-gray-500">
+                    We chose this from your city. Change it if your hours are on a different clock. Patients see your hours in their own time too.
+                  </p>
+                  {errors.timezone && <p className="mt-1 text-sm text-accent-red">{errors.timezone}</p>}
                 </div>
 
                 <div>
                   <label htmlFor="ob-fee" className="block text-sm font-medium text-gray-700 mb-2">
-                    Consultation fee ({cfg.currency.symbol}) *
+                    Consultation fee ({cfg.currency.symbol} {cfg.currency.code}) *
                   </label>
                   <input
                     id="ob-fee"
-                    type="number"
-                    min="0"
+                    type="text"
                     inputMode="decimal"
+                    autoComplete="off"
+                    maxLength={9}
                     value={paymentData.consultationFee}
                     onChange={(e) => {
                       setPaymentData((prev) => ({ ...prev, consultationFee: e.target.value }))
@@ -1147,20 +1156,39 @@ function OnboardingContent() {
                     placeholder={country === 'USA' ? '90' : '500'}
                   />
                   {errors.consultationFee && <p className="mt-1 text-sm text-accent-red">{errors.consultationFee}</p>}
+                  <p className="mt-1 text-[13px] text-gray-500">{country === 'USA' ? 'In US dollars.' : 'In Indian rupees.'} Patients elsewhere can see it converted to their currency.</p>
                   <p className="mt-1 text-[13px] text-gray-500">You can add your bank details later from your profile. They are only needed before you receive a payout.</p>
                 </div>
               </div>
             )}
 
-            <div className="mt-8 flex flex-col-reverse gap-3 sm:flex-row sm:justify-between">
-              <button
+            {/* Step 5: Profile photo (optional). Registration is already complete; this only helps patients recognise you. */}
+            {step === 5 && (
+              <div className="space-y-4">
+                <p className="rounded-lg bg-green-50 px-4 py-3 text-sm text-green-800" role="status">
+                  Your registration is complete. Adding a photo is optional.
+                </p>
+                <AvatarUpload
+                  name={basicData?.name || 'Doctor'}
+                  fallback="DR"
+                  src={photoUrl}
+                  hint="A clear, friendly photo helps patients recognize you. JPG, PNG or WebP, up to 30 MB. You can change it any time from your profile."
+                  onUpload={uploadDoctorAvatar}
+                  onRemove={removeDoctorAvatar}
+                  onChanged={(url) => setPhotoUrl(url)}
+                />
+              </div>
+            )}
+
+            <div className={`mt-8 flex flex-col-reverse gap-3 sm:flex-row ${step === 5 ? 'sm:justify-end' : 'sm:justify-between'}`}>
+              {step !== 5 && <button
                 onClick={handleBack}
                 disabled={step === 0 || submitLoading}
                 className="flex items-center justify-center px-6 py-3 border border-gray-300 rounded-lg font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
               >
                 <ArrowLeft className="w-5 h-5 mr-2" />
                 Back
-              </button>
+              </button>}
               {step !== 2 && <button
                 onClick={handleNext}
                 disabled={submitLoading || (step === 1 && RCI_REQUIRED && !rciVerified)}
@@ -1168,7 +1196,9 @@ function OnboardingContent() {
               >
                 {submitLoading
                   ? <BusyLabel>Saving...</BusyLabel>
-                  : step === 4
+                  : step === 5
+                    ? (photoUrl ? 'Go to my dashboard' : 'Skip for now')
+                    : step === 4
                     ? 'Complete registration'
                     : step === 0
                       ? 'Continue'
