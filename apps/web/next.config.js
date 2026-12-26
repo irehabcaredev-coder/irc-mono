@@ -13,6 +13,16 @@ const nextConfig = {
       ? [{ source: '/_api/:path*', destination: `${process.env.DEV_API_PROXY}/:path*` }]
       : []
   },
+  // The logo and brand pictures change rarely: browsers keep them for a day and refresh quietly after that, instead of
+  // asking the server again on every visit (files in /public are otherwise sent with max-age=0).
+  async headers() {
+    const keep = [{ key: 'Cache-Control', value: 'public, max-age=86400, stale-while-revalidate=604800' }]
+    return [
+      { source: '/logo.webp', headers: keep },
+      { source: '/logo.png', headers: keep },
+      { source: '/brand/:path*', headers: keep },
+    ]
+  },
   // New-lead emails sent before the link was fixed point at /doctor/leads
   async redirects() {
     return [{ source: '/doctor/leads', destination: '/dashboard/leads', permanent: true }]
