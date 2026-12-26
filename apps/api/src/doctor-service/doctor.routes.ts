@@ -7,7 +7,9 @@ import { AppError } from '../utils/AppError';
 import { BAD_REQUEST, FORBIDDEN, NOT_FOUND } from '../utils/httpStatusCodes';
 import validate from '../middlewares/validateResource';
 import { onboardingPersonalInfoSchema, onboardingProfessionalInfoSchema, onboardingAvailabilitySchema, countrySchema, concernsSchema, profileUpdateSchema, CERTIFICATION_NUMBER } from './doctor.schema';
-import { COUNTRY_CONFIG, timezoneAllowed, US_STATE_TIMEZONE } from '../country-service/country.config';
+import { COUNTRY_CONFIG } from '../country-service/country.config';
+import { feeProblem, toMinorUnits } from './fees';
+import { timezoneAllowed, suggestTimezone } from '../country-service/timezones';
 import * as bankService from './bank.service';
 import { readAvatar, removeAvatar, replaceAvatar, uploadAvatarMiddleware } from '../file-service/avatar.service';
 import { unlockSchema, saveBankSchema } from './bank.schema';
@@ -102,7 +104,7 @@ router.post('/onboarding/country', authenticateJWT, validate(countrySchema), asy
     if (!doctor) throw new AppError('Doctor not found', NOT_FOUND);
     if (doctor.onboardingStep === 'COMPLETE') throw new AppError('Your country cannot be changed after registration. Contact support.', BAD_REQUEST);
     const country = req.body.country as keyof typeof COUNTRY_CONFIG;
-    await doctorService.updateDoctorProfile(doctorId, { country, countrySelectedAt: new Date(), timezone: COUNTRY_CONFIG[country].defaultTimezone });
+    await doctorService.updateDoctorProfile(doctorId, { country, countrySelectedAt: new Date(), timezone: suggestTimezone(country) });
     res.json({ success: true, data: { country } });
 }));
 
@@ -169,15 +171,18 @@ router.post('/onboarding/availability', authenticateJWT, validate(onboardingAvai
     const cfg = COUNTRY_CONFIG[country];
     if (cfg.stateRequired && !data.state?.trim()) throw new AppError('Choose a city so we know your state', BAD_REQUEST);
     if (cfg.postalCodeRequired && !postalCode) throw new AppError('Enter your ZIP code', BAD_REQUEST);
-    const clock = timezone ?? cfg.defaultTimezone;
+    // The doctor may pick any real zone; without a choice it comes from their city
+    const clock = timezone ?? suggestTimezone(country, data.state, data.city);
     if (!timezoneAllowed(country, clock)) throw new AppError('Choose the time zone your hours are in', BAD_REQUEST);
+    const feeError = feeProblem(country, consultationFee);
+    if (feeError) throw new AppError(feeError, BAD_REQUEST);
 
     // Registration is complete here. Bank details are added later from the profile, and only needed before payouts.
     const updated = await doctorService.updateDoctorProfile(doctorId, {
         ...data,
         postalCode: cfg.postalCodeRequired ? postalCode : null,
         timezone: clock,
-        consultationFee: Math.round(consultationFee * 100),
+        consultationFee: toMinorUnits(consultationFee),
         onboardingStep: 'COMPLETE',
     });
     res.json({ success: true, data: presentDoctor(updated, doctorId) });
@@ -241,11 +246,15 @@ router.patch('/me/profile', authenticateJWT, validate(profileUpdateSchema), asyn
     }
     // Country-specific fields are checked against the doctor's own country, which cannot be changed from here
     const country = doctor.country as keyof typeof COUNTRY_CONFIG;
-    if (data.timezone !== undefined && !timezoneAllowed(country, data.timezone)) throw new AppError('Choose a time zone that fits your country', BAD_REQUEST);
+    if (data.timezone !== undefined && !timezoneAllowed(country, data.timezone)) throw new AppError('Choose a valid time zone', BAD_REQUEST);
     if (country !== 'USA' && (data.postalCode || data.certificationType || data.certificationNumber || data.stateLicenseNumber)) {
         throw new AppError('Those details are for clinicians in the United States', BAD_REQUEST);
     }
-    if (data.consultationFee !== undefined) data.consultationFee = Math.round(data.consultationFee * 100);
+    if (data.consultationFee !== undefined) {
+        const feeError = feeProblem(country, data.consultationFee);
+        if (feeError) throw new AppError(feeError, BAD_REQUEST);
+        data.consultationFee = toMinorUnits(data.consultationFee);
+    }
     if (data.certificationNumber) data.certificationNumber = String(data.certificationNumber).toUpperCase();
     if (data.stateLicenseNumber !== undefined) data.stateLicenseNumber = data.stateLicenseNumber ? String(data.stateLicenseNumber).trim() : null;
     // A new specialty can make some of what they treat invalid; keep only what still fits

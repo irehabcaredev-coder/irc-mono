@@ -2,6 +2,8 @@
 // described. Keep in step with apps/api/src/country-service/country.config.ts (the server is the one that enforces it).
 // To support another country, add it here and there.
 
+import { zoneOption } from './timezones.mjs'
+
 const US_ZONES = [
   { value: 'America/New_York', label: 'Eastern Time (ET)' },
   { value: 'America/Chicago', label: 'Central Time (CT)' },
@@ -76,10 +78,23 @@ export const US_STATE_TIMEZONE = {
   Virginia: 'America/New_York', Washington: 'America/Los_Angeles', 'West Virginia': 'America/New_York', Wisconsin: 'America/Chicago', Wyoming: 'America/Denver',
 }
 
-export const suggestTimezone = (countryCode, state) => (countryCode === 'USA' ? US_STATE_TIMEZONE[state] : null) || countryOf(countryCode).defaultTimezone
+/** Cities on the other side of their state's usual clock line, "City|State". Keep in step with apps/api/src/country-service/timezones.ts. */
+export const US_CITY_TIMEZONE = {
+  'El Paso|Texas': 'America/Denver', 'Pensacola|Florida': 'America/Chicago', 'Panama City|Florida': 'America/Chicago', 'Destin|Florida': 'America/Chicago',
+  'Fort Walton Beach|Florida': 'America/Chicago', 'Evansville|Indiana': 'America/Chicago', 'Gary|Indiana': 'America/Chicago', 'Hammond|Indiana': 'America/Chicago',
+  'Valparaiso|Indiana': 'America/Chicago', 'Bowling Green|Kentucky': 'America/Chicago', 'Owensboro|Kentucky': 'America/Chicago', 'Paducah|Kentucky': 'America/Chicago',
+  'Knoxville|Tennessee': 'America/New_York', 'Chattanooga|Tennessee': 'America/New_York', 'Johnson City|Tennessee': 'America/New_York', 'Kingsport|Tennessee': 'America/New_York',
+  'Iron Mountain|Michigan': 'America/Chicago', 'Ironwood|Michigan': 'America/Chicago', 'Menominee|Michigan': 'America/Chicago', 'Scottsbluff|Nebraska': 'America/Denver',
+  'Rapid City|South Dakota': 'America/Denver', 'Goodland|Kansas': 'America/Denver', "Coeur d'Alene|Idaho": 'America/Los_Angeles', 'Lewiston|Idaho': 'America/Los_Angeles',
+  'Moscow|Idaho': 'America/Los_Angeles', 'Sandpoint|Idaho': 'America/Los_Angeles', 'Ontario|Oregon': 'America/Boise',
+}
+
+/** The clock to suggest for a place (the doctor can change it): India is one clock; the USA goes by city, then state. */
+export const suggestTimezone = (countryCode, state, city) =>
+  (countryCode === 'USA' ? US_CITY_TIMEZONE[`${(city || '').trim()}|${(state || '').trim()}`] || US_STATE_TIMEZONE[(state || '').trim()] : null) || countryOf(countryCode).defaultTimezone
 
 /** "Central Time (CT)" for "America/Chicago", from the country's own list. */
-export const timezoneLabel = (countryCode, zone) => countryOf(countryCode).timezones.find((z) => z.value === zone)?.label || zone || ''
+export const timezoneLabel = (countryCode, zone) => countryOf(countryCode).timezones.find((z) => z.value === zone)?.label || (zone ? zoneOption(zone).label : '')
 
 /** A short label for showing next to hours ("CT", "IST"), from the browser's own names for the zone. */
 export function timezoneAbbreviation(zone, date = new Date()) {

@@ -699,3 +699,17 @@ model BlogSettings {
   firstPublishedAt DateTime?
   updatedAt        DateTime  @updatedAt
 }
+
+// The latest exchange rate between the two currencies clinicians charge in, so a patient can see a fee in the other one.
+// One row per pair; refreshed from free public sources (see currency-service/rates.service.ts).
+model ExchangeRate {
+    id        String   @id @default(uuid())
+    base      String // e.g. USD
+    quote     String // e.g. INR: 1 base = rate quote
+    rate      Float
+    source    String // which source gave it
+    asOf      DateTime // the moment the source says the rate is from
+    fetchedAt DateTime @default(now())
+
+    @@unique([base, quote])
+}
