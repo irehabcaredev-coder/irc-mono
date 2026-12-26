@@ -26,8 +26,8 @@ export async function generateMetadata({ params }) {
     keywords: post.keywords,
     alternates: { canonical: url },
     authors: [{ name: post.authorName }],
-    openGraph: { type: 'article', url, title: post.metaTitle || post.title, description: post.metaDescription || post.excerpt, siteName: BRAND_NAME, publishedTime: post.publishedAt, modifiedTime: post.updatedAt, authors: [post.authorName], section: post.category || undefined, images: image ? [{ url: image, width: 1200, height: 630, alt: post.heroImageAlt || post.title }] : undefined },
-    twitter: { card: 'summary_large_image', title: post.metaTitle || post.title, description: post.metaDescription || post.excerpt, images: image ? [image] : undefined },
+    openGraph: { type: 'article', url, title: post.metaTitle || post.title, description: post.metaDescription || post.excerpt, siteName: BRAND_NAME, publishedTime: post.publishedAt, modifiedTime: post.updatedAt, authors: [post.authorName], section: post.category || undefined, images: image ? [{ url: image, width: 1200, height: 630, alt: post.heroImageAlt || post.title }] : [{ url: `${SITE_URL}/brand/og-default.png`, width: 1200, height: 630, alt: BRAND_NAME }] },
+    twitter: { card: 'summary_large_image', title: post.metaTitle || post.title, description: post.metaDescription || post.excerpt, images: image ? [image] : [`${SITE_URL}/brand/og-default.png`] },
   }
 }
 

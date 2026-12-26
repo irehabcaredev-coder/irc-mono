@@ -10,7 +10,9 @@ export function PostCard({ post }) {
         {post.heroImageKey ? (
           <img src={blogImageUrl(post.heroImageKey)} alt={post.heroImageAlt || ''} width="1600" height="900" loading="lazy" className="aspect-video w-full object-cover" />
         ) : (
-          <div className="aspect-video w-full bg-primary-light" aria-hidden="true" />
+          <div className="flex aspect-video w-full items-center justify-center bg-primary-light" aria-hidden="true">
+            <img src="/brand/mark.svg" alt="" width="72" height="65" className="opacity-90" draggable="false" />
+          </div>
         )}
       </Link>
       <div className="flex flex-1 flex-col p-5">

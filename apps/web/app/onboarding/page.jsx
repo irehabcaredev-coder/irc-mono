@@ -1,5 +1,6 @@
 'use client'
 
+import Art from '@/components/brand/BrandArt'
 import { useOAuthToken } from '@/hooks/useOAuthToken'
 import { useState, useEffect, useRef, Suspense } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
@@ -185,7 +186,7 @@ function OnboardingContent() {
 
   const handleVerifyRci = async () => {
     if (!rciNumber.trim()) {
-      setRciError('Enter your RCI registration number')
+      setRciError('Enter your license number')
       return
     }
     setRciError('')
@@ -196,7 +197,7 @@ function OnboardingContent() {
       setRciVerified(true)
     } catch (error) {
       setRciNotFound(error instanceof ApiError && error.status === 404)
-      setRciError(error instanceof ApiError ? error.message : 'Could not verify your RCI number. Please try again.')
+      setRciError(error instanceof ApiError ? error.message : 'Could not verify your license number. Please try again.')
     } finally {
       setRciLoading(false)
     }
@@ -600,12 +601,12 @@ function OnboardingContent() {
                 {country === 'IND' && (
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-2">
-                    RCI Registration Number{RCI_REQUIRED ? ' *' : ' (optional)'}
+                    License number{RCI_REQUIRED ? ' *' : ' (optional)'}
                   </label>
                   {rciVerified ? (
                     <div className="flex items-center gap-2 px-4 py-3 bg-green-50 border border-green-200 text-green-700 rounded-lg text-sm font-medium">
                       <BadgeCheck className="w-5 h-5" />
-                      RCI registration verified
+                      License verified
                     </div>
                   ) : (
                     <>
@@ -638,7 +639,7 @@ function OnboardingContent() {
                         </button>
                       </div>
                       <p className="mt-1 text-[13px] text-gray-500">
-                        Your registration must be active with the Rehabilitation Council of India. Each RCI number can be linked to one account only.
+                        Your license must be active. Each license number can be linked to one account only.
                       </p>
                     </>
                   )}
@@ -1165,11 +1166,12 @@ function OnboardingContent() {
             {/* Step 5: Profile photo (optional). Registration is already complete; this only helps patients recognise you. */}
             {step === 5 && (
               <div className="space-y-4">
+                <Art name="care-heart" size={96} className="mx-auto" />
                 <p className="rounded-lg bg-green-50 px-4 py-3 text-sm text-green-800" role="status">
                   Your registration is complete. Adding a photo is optional.
                 </p>
                 <AvatarUpload
-                  name={basicData?.name || 'Doctor'}
+                  name={basicData?.name || 'Specialist'}
                   fallback="DR"
                   src={photoUrl}
                   hint="A clear, friendly photo helps patients recognize you. JPG, PNG or WebP, up to 30 MB. You can change it any time from your profile."

@@ -1,5 +1,6 @@
 'use client'
 
+import Art from '@/components/brand/BrandArt'
 import { useOAuthToken } from '@/hooks/useOAuthToken'
 import { parseJwt, accountKind } from '@/lib/jwt.mjs'
 import { useQuery, useInfiniteQuery } from '@tanstack/react-query'
@@ -598,9 +599,7 @@ function PatientAppointments({ isAuthed, openAuthModal }) {
   if (!isAuthed) {
     return (
       <section className="rounded-card border border-line bg-surface p-6 text-center sm:p-10">
-        <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-primary-light text-primary">
-          <CalendarDays className="h-6 w-6" aria-hidden="true" />
-        </span>
+        <Art name="care-heart" size={104} className="mx-auto" />
         <h2 className="mt-4 text-[22px] font-bold leading-[1.25] text-ink">Log in to see your appointments</h2>
         <p className="mx-auto mt-2 max-w-sm text-[15px] leading-[1.55] text-body">Your video consultations and follow-ups are kept in your account.</p>
         <button type="button" onClick={() => openAuthModal('login')} className="mt-6 min-h-[48px] rounded-control bg-primary px-6 text-[14px] font-semibold text-white transition-colors hover:bg-primary-hover active:bg-primary-pressed">
@@ -631,9 +630,7 @@ function PatientAppointments({ isAuthed, openAuthModal }) {
     const findDoctors = () => setActiveTab(stage === 'ACTIVE' ? 'FIND_SPECIALIST' : 'DASHBOARD')
     return (
       <section className="rounded-card border border-line bg-surface p-6 text-center sm:p-10">
-        <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-primary-light text-primary">
-          <CalendarDays className="h-6 w-6" aria-hidden="true" />
-        </span>
+        <Art name="care-heart" size={104} className="mx-auto" />
         <h2 className="mt-4 text-[22px] font-bold leading-[1.25] text-ink">No appointments yet</h2>
         <p className="mx-auto mt-2 max-w-sm text-[15px] leading-[1.55] text-body">
           Find a specialist and request an appointment. When the specialist confirms a time, it shows up here.

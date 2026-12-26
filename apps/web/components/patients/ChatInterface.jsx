@@ -1,8 +1,9 @@
 'use client'
 
 import { useState, useRef, useEffect } from 'react'
-import { Send, Paperclip, MessageSquare, Plus, PanelRightClose, PanelRightOpen, History, X, Loader2, Image as ImageIcon, FileText, Sparkles } from 'lucide-react'
+import { Send, Paperclip, MessageSquare, Plus, PanelRightClose, PanelRightOpen, History, X, Loader2, Image as ImageIcon, FileText } from 'lucide-react'
 import ReactMarkdown from 'react-markdown'
+import { MarkBadge } from '@/components/brand/BrandArt'
 import { useRehabAIChat } from '@/hooks/useRehabAIChat'
 import BusyLabel from '@/components/ui/BusyLabel'
 
@@ -222,9 +223,7 @@ export default function ChatInterface({ useChat = useRehabAIChat, copy = PATIENT
                         <button type="button" onClick={() => setShowMobileHistory(true)} className={`${iconButton} -ml-2 md:hidden`} aria-label="Chat history">
                             <History className="h-5 w-5" aria-hidden="true" />
                         </button>
-                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary-light text-primary" aria-hidden="true">
-                            <Sparkles className="h-4 w-4" />
-                        </span>
+                        <MarkBadge size={36} />
                         <div className="min-w-0">
                             <h2 className="truncate text-[16px] font-semibold leading-[1.3] text-ink">Ask AI</h2>
                             <p className="flex items-center gap-1.5 text-[13px] text-muted">
@@ -263,9 +262,7 @@ export default function ChatInterface({ useChat = useRehabAIChat, copy = PATIENT
                         <>
                             {messages.length === 0 && (
                                 <div className="mx-auto max-w-md pt-6 text-center">
-                                    <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-primary-light text-primary" aria-hidden="true">
-                                        <Sparkles className="h-6 w-6" />
-                                    </span>
+                                    <MarkBadge size={56} className="mx-auto" />
                                     <h3 className="mt-4 text-[20px] font-semibold text-ink">{copy.title}</h3>
                                     <p className="mt-2 text-[15px] leading-[1.55] text-body">{copy.text}</p>
                                 </div>
