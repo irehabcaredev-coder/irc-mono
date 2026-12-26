@@ -5,6 +5,9 @@ import { useQuery } from '@tanstack/react-query'
 import { apiGet } from '@/lib/apiClient'
 import { isValidZone } from '@/lib/timeConvert.mjs'
 import { canonicalZone } from '@/lib/timezones.mjs'
+import { currencyForCountry, currencyForZone } from '@/lib/money.mjs'
+import { fetchPatientProfile } from '@/lib/patientApi'
+import { usePatientStore } from '@/store/usePatientStore'
 
 // What a visitor chooses about how they read the site, kept in their browser (no account needed):
 //   time zone: whose clock the clinic hours are shown on (default: the browser's own)
@@ -59,11 +62,32 @@ export function useViewerZone() {
   return [zone || (isClient ? browserZone() || null : null), setZone, !!zone]
 }
 
-/** [preference, setPreference]: 'NATIVE' | 'INR' | 'USD'. */
+/** The country a signed-in patient registered with (their profile address), or '' for a visitor. Shares its cache with the patient page. */
+function useViewerCountry() {
+  const isAuthed = usePatientStore((s) => s.isAuthed)
+  const patientId = usePatientStore((s) => s.patientProfile?.patientId)
+  const { data } = useQuery({
+    queryKey: ['patientCountry', patientId],
+    queryFn: async () => (await fetchPatientProfile(patientId))?.data?.country || '',
+    enabled: !!isAuthed && !!patientId,
+    staleTime: 10 * 60 * 1000,
+  })
+  return data || ''
+}
+
+/**
+ * [preference, setPreference]: 'NATIVE' | 'INR' | 'USD'.
+ * Until the reader chooses, prices start in their own currency: from the country on their account (their address), else from
+ * their device's time zone. Other countries start on each specialist's own price. A choice, including "as the specialist
+ * charges" (NATIVE), is remembered.
+ */
 export function useCurrencyPreference() {
   const saved = useSyncExternalStore(subscribe, () => get(CURRENCY_KEY), () => null)
-  const pref = saved === 'INR' || saved === 'USD' ? saved : 'NATIVE'
-  const setPref = useCallback((p) => write(CURRENCY_KEY, p === 'INR' || p === 'USD' ? p : null), [])
+  const country = useViewerCountry()
+  const [zone] = useViewerZone()
+  const own = currencyForCountry(country) || currencyForZone(zone)
+  const pref = saved === 'INR' || saved === 'USD' || saved === 'NATIVE' ? saved : own || 'NATIVE'
+  const setPref = useCallback((p) => write(CURRENCY_KEY, p === 'INR' || p === 'USD' || p === 'NATIVE' ? p : null), [])
   return [pref, setPref]
 }
 

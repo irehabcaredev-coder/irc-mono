@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { convertMajor, currencyOfDoctor, describeFee, feeMinor, formatMajor, formatMinor } from './money.mjs'
+import { currencyForCountry, currencyForZone, convertMajor, currencyOfDoctor, describeFee, feeMinor, formatMajor, formatMinor } from './money.mjs'
 
 const RATE = 90
 
@@ -83,4 +83,20 @@ test('without a rate the real price is still shown, and conversion is not offere
 
 test('an unknown preference falls back to the doctor\'s own currency', () => {
   assert.equal(describeFee({ consultationFee: 5000, currency: 'USD', preference: 'EUR', usdInr: RATE }).text, '$50')
+})
+
+
+test('the viewer\'s country picks the currency', () => {
+  assert.equal(currencyForCountry('IND'), 'INR')
+  assert.equal(currencyForCountry('in'), 'INR')
+  assert.equal(currencyForCountry('USA'), 'USD')
+  assert.equal(currencyForCountry(' us '), 'USD')
+  for (const c of ['', null, undefined, 'GBR', 'XX', 42]) assert.equal(currencyForCountry(c), null)
+})
+
+test('the viewer\'s time zone picks the currency only for India and the US', () => {
+  assert.equal(currencyForZone('Asia/Kolkata'), 'INR')
+  assert.equal(currencyForZone('Asia/Calcutta'), 'INR')
+  for (const z of ['America/Chicago', 'America/New_York', 'America/Los_Angeles', 'America/Indiana/Indianapolis', 'America/Kentucky/Louisville', 'America/North_Dakota/Center', 'Pacific/Honolulu', 'America/Anchorage', 'America/Phoenix']) assert.equal(currencyForZone(z), 'USD', z)
+  for (const z of ['America/Toronto', 'America/Sao_Paulo', 'America/Mexico_City', 'Europe/London', 'Asia/Tokyo', 'Asia/Dubai', '', null, undefined]) assert.equal(currencyForZone(z), null, String(z))
 })

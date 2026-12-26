@@ -11,6 +11,24 @@ export const isCurrency = (c) => c === 'INR' || c === 'USD'
 /** The currency a clinician charges in, from what the server sent, else from their country. */
 export const currencyOfDoctor = (doctor) => (isCurrency(doctor?.feeCurrency) ? doctor.feeCurrency : doctor?.country === 'USA' ? 'USD' : 'INR')
 
+/** The currency of a viewer's country ('IND' / 'IN' → INR, 'USA' / 'US' → USD), or null for any other country. */
+export function currencyForCountry(country) {
+  const c = String(country || '').trim().toUpperCase()
+  if (c === 'IND' || c === 'IN') return 'INR'
+  if (c === 'USA' || c === 'US') return 'USD'
+  return null
+}
+
+const US_ZONES = new Set(['Pacific/Honolulu', 'Pacific/Johnston'])
+/** The currency of a time zone (India → INR, a US zone → USD), or null when it says nothing about which one to use. */
+export function currencyForZone(zone) {
+  const z = String(zone || '')
+  if (z === 'Asia/Kolkata' || z === 'Asia/Calcutta') return 'INR'
+  if (US_ZONES.has(z) || z.startsWith('US/')) return 'USD'
+  if (/^America\/(New_York|Chicago|Denver|Los_Angeles|Phoenix|Anchorage|Boise|Detroit|Juneau|Sitka|Nome|Yakutat|Adak|Menominee|Metlakatla|Indiana\/[A-Za-z_]+|Kentucky\/[A-Za-z_]+|North_Dakota\/[A-Za-z_]+)$/.test(z)) return 'USD'
+  return null
+}
+
 /** A usable fee in the smaller unit, or null (not set, zero, negative, not a number). */
 export const feeMinor = (value) => (Number.isFinite(value) && value > 0 ? Math.round(value) : null)
 
