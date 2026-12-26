@@ -8,6 +8,10 @@ import { BadgeCheck, ExternalLink, LogOut, MessageSquare } from 'lucide-react'
 import { useDoctorStore } from '@/store/useDoctorStore'
 import { fetchDoctorProfile, removeDoctorAvatar, updateMyProfile, uploadCredential, uploadDoctorAvatar, fetchCredentialStatus } from '@/lib/doctorApi'
 import { countryOf, suggestTimezone, timezoneLabel } from '@/lib/countryConfig'
+import TimezonePicker from '@/components/ui/TimezonePicker'
+import { checkFeeInput } from '@/lib/feeInput.mjs'
+import { isValidZone } from '@/lib/timeConvert.mjs'
+import { formatMinor } from '@/lib/money.mjs'
 import BankDetailsTab from '@/components/doctor/profile/BankDetailsTab'
 import { mapDaysFromAPI, mapDaysToAPI, mapGenderFromAPI, mapGenderToAPI, transformApiProfileToUI } from '@/lib/dataTransformers'
 import { DAYS, GENDERS, SPECIALTY_OPTIONS, normalizeSpecialty, specialtyName } from '@/lib/doctorOptions'
@@ -402,7 +406,7 @@ export default function ProfilePage() {
                     <Fact label="Available days">{days.join(', ')}</Fact>
                     <Fact label="Hours">{from && to ? `${clock(from)} – ${clock(to)}${profile.timezone ? ` · ${timezoneLabel(country, profile.timezone)}` : ''}` : ''}</Fact>
                     {usa && <Fact label="ZIP code">{profile.postalCode}</Fact>}
-                    <Fact label="Consultation fee">{profile.consultationFee != null ? `${cfg.currency.symbol}${profile.consultationFee / 100}` : ''}</Fact>
+                    <Fact label="Consultation fee">{profile.consultationFee != null ? formatMinor(profile.consultationFee, cfg.currency.code) : ''}</Fact>
                   </dl>
                 )}
                 start={() => ({ address: profile.address || '', city: profile.city || '', state: profile.state || '', country: profile.country || 'IND', locality: profile.locality || '', days, from, to, postalCode: profile.postalCode || '', timezone: profile.timezone || cfg.defaultTimezone, tzTouched: false, fee: profile.consultationFee != null ? String(profile.consultationFee / 100) : '' })}
@@ -419,7 +423,7 @@ export default function ProfilePage() {
                         <label htmlFor="pf-city" className={labelCls}>
                           City
                         </label>
-                        <CityPicker id="pf-city" value={d.city} state={d.state} onlyCountry={country} onSelect={({ name, state }) => set({ city: name, state: state || '', ...(d.tzTouched ? {} : { timezone: suggestTimezone(country, state) }) })} className={fieldCls} />
+                        <CityPicker id="pf-city" value={d.city} state={d.state} onlyCountry={country} onSelect={({ name, state }) => set({ city: name, state: state || '', ...(d.tzTouched || d.timezone !== suggestTimezone(country, d.state, d.city) ? {} : { timezone: suggestTimezone(country, state, name) }) })} className={fieldCls} />
                       </div>
                       <div>
                         <label htmlFor="pf-locality" className={labelCls}>
@@ -456,25 +460,23 @@ export default function ProfilePage() {
                       <label htmlFor="pf-tz" className={labelCls}>
                         Time zone of your hours
                       </label>
-                      {cfg.timezones.length > 1 ? (
-                        <SelectMenu id="pf-tz" value={d.timezone} onChange={(v) => set({ timezone: v, tzTouched: true })} placeholder="Select" options={cfg.timezones.map((z) => ({ value: z.value, label: z.label }))} />
-                      ) : (
-                        <p className="rounded-control bg-subtle px-3 py-3 text-[15px] text-body">{cfg.timezones[0].label}</p>
-                      )}
+                      <TimezonePicker id="pf-tz" value={d.timezone} onChange={(v) => set({ timezone: v, tzTouched: true })} suggested={[suggestTimezone(country, d.state, d.city), ...cfg.timezones.map((z) => z.value)]} />
                       <p className="mt-1.5 text-[13px] text-muted">Patients see your hours in this time zone, and in their own time too.</p>
                     </div>
                     <div>
                       <label htmlFor="pf-fee" className={labelCls}>
-                        Consultation fee ({cfg.currency.symbol})
+                        Consultation fee ({cfg.currency.symbol} {cfg.currency.code})
                       </label>
-                      <input id="pf-fee" type="number" min="0" inputMode="decimal" value={d.fee} onChange={(e) => set({ fee: e.target.value })} className={fieldCls} />
+                      <input id="pf-fee" type="text" inputMode="decimal" autoComplete="off" maxLength={9} value={d.fee} onChange={(e) => set({ fee: e.target.value })} className={fieldCls} />
                     </div>
                   </>
                 )}
                 save={async (d) => {
                   if (usa && !/^\d{5}(-\d{4})?$/.test(d.postalCode.trim())) fail('Enter a ZIP code like 60601')
-                  const fee = Number(d.fee)
-                  if (d.fee === '' || isNaN(fee) || fee < 0) fail('Enter your consultation fee')
+                  const feeCheck = checkFeeInput(d.fee, cfg.currency.code)
+                  if (feeCheck.error) fail(feeCheck.error)
+                  const fee = feeCheck.value
+                  if (!isValidZone(d.timezone)) fail('Choose the time zone your hours are in')
                   if (d.address.trim().length < 5) fail('Enter the clinic address')
                   if (d.city.trim().length < 2) fail('Choose your city')
                   if (d.days.length === 0) fail('Choose at least one day')
@@ -493,6 +495,12 @@ export default function ProfilePage() {
                 <dl className="mt-4 grid gap-4 sm:grid-cols-2">
                   <Fact label="Email">{profile.email || doctorAuth.email}</Fact>
                   <Fact label="Sign-in method">{doctorAuth.authProvider === 'google' ? 'Google' : 'Email and password'}</Fact>
+                  <Fact label="Time zone of your hours">
+                    {profile.timezone ? timezoneLabel(country, profile.timezone) : 'Not set'}{' '}
+                    <a href="#practice" className="font-semibold text-primary underline-offset-2 hover:underline">
+                      Change
+                    </a>
+                  </Fact>
                 </dl>
                 <div className="mt-5 flex flex-wrap gap-2">
                   <button type="button" onClick={() => setFeedbackOpen(true)} className="inline-flex min-h-[44px] items-center gap-2 rounded-control border border-line-strong bg-surface px-4 text-[14px] font-semibold text-ink transition-colors hover:bg-subtle">
