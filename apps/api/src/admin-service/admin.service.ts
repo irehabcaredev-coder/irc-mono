@@ -72,7 +72,7 @@ export const reviewCard = async (id: string, adminEmail: string, decision: 'APPR
     });
     if (!submission) throw new AppError('Submission not found', NOT_FOUND);
     if (submission.status !== 'PENDING') throw new AppError('This submission has already been reviewed.', CONFLICT);
-    if (decision === 'REJECTED' && !note?.trim()) throw new AppError('Add a reason so the doctor knows what to fix.', BAD_REQUEST);
+    if (decision === 'REJECTED' && !note?.trim()) throw new AppError('Add a reason so the specialist knows what to fix.', BAD_REQUEST);
 
     const now = new Date();
     const review = prisma.rciCardSubmission.updateMany({
