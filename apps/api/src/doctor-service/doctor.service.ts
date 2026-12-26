@@ -233,6 +233,7 @@ const LIST_SELECT = {
     availableTiming: true,
     state: true,
     timezone: true,
+    consultationFee: true,
     viewCount: true,
     rciRegistrationId: true,
     rciCardVerifiedAt: true,

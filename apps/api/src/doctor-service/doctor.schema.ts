@@ -6,6 +6,12 @@ import { z } from 'zod';
 import { SUPPORTED_COUNTRY_CODES } from '../country-service/country.codes';
 import { isValidInternationalPhone, PHONE_ERROR } from '../utils/phone';
 import { Gender, DayOfWeek, CertificationType } from '@prisma/client';
+import { isValidTimeZone } from '../country-service/timezones';
+import { hasAtMostTwoDecimals } from './fees';
+
+// The limits depend on the country, so the route checks them (see fees.ts); here it must be a real number with at most two decimals
+const feeNumber = z.number({ message: 'Enter your consultation fee as a number' }).finite().refine(hasAtMostTwoDecimals, 'Use at most two decimal places in your fee');
+const timezoneField = z.string().trim().refine(isValidTimeZone, 'Choose a valid time zone');
 
 export const onboardingPersonalInfoSchema = z.object({
     body: z.object({
@@ -56,11 +62,11 @@ export const onboardingAvailabilitySchema = z.object({
         locality: z.string().optional().nullable(),
         state: z.string().optional().nullable(),
         postalCode: z.string().trim().regex(US_POSTAL_CODE, 'Enter a ZIP code like 60601').optional().nullable(),
-        timezone: z.string().min(3).max(50).optional(),
+        timezone: timezoneField.optional(),
         availableDays: z.array(z.nativeEnum(DayOfWeek)).min(1),
         availableTiming: z.string().regex(/^([0-1][0-9]|2[0-3]):[0-5][0-9]-([0-1][0-9]|2[0-3]):[0-5][0-9]$/),
         // In whole units of the doctor's currency (rupees or dollars); stored in the smaller unit
-        consultationFee: z.number().min(0).max(1_000_000),
+        consultationFee: feeNumber,
     }),
 });
 
@@ -94,8 +100,8 @@ export const profileUpdateSchema = z.object({
             availableDays: z.array(z.nativeEnum(DayOfWeek)).min(1),
             availableTiming: z.string().regex(/^([0-1][0-9]|2[0-3]):[0-5][0-9]-([0-1][0-9]|2[0-3]):[0-5][0-9]$/),
             postalCode: z.string().trim().regex(US_POSTAL_CODE, 'Enter a ZIP code like 60601').nullable(),
-            timezone: z.string().min(3).max(50),
-            consultationFee: z.number().min(0).max(1_000_000),
+            timezone: timezoneField,
+            consultationFee: feeNumber,
             ageGroups: z.array(z.enum(AGE_GROUPS)).min(1, 'Choose at least one age group').max(AGE_GROUPS.length),
             certificationType: z.nativeEnum(CertificationType),
             certificationNumber: z.string().trim().regex(CERTIFICATION_NUMBER, 'Enter the certification number as shown on your ASHA certificate'),
