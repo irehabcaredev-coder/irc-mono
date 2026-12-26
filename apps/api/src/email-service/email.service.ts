@@ -39,6 +39,25 @@ const createTransporter = (): Transporter | null => {
 
 transporter = createTransporter();
 
+const escapeAttr = (v: string) => v.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+
+/**
+ * Puts every email in the same frame: the logo on top, the message, a short footer. The logo is the site's own image
+ * (FRONTEND_URL/brand/email-logo.png). Mail apps may hide pictures, so the name is also written as the picture's alt text.
+ */
+export const wrapEmail = (htmlContent: string): string => {
+    const site = (process.env.FRONTEND_URL || '').replace(/\/$/, '');
+    const logo = /^https?:\/\//.test(site)
+        ? `<a href="${escapeAttr(site)}" style="text-decoration:none"><img src="${escapeAttr(site)}/brand/email-logo.png" width="170" alt="iRehabCare" style="display:block;border:0;height:auto;font:700 20px Arial,sans-serif;color:#001A4A"></a>`
+        : `<span style="font:700 20px Arial,sans-serif;color:#001A4A">iRehab<span style="color:#8A0A2D">Care</span></span>`;
+    return `<div style="background:#F5F7FB;padding:24px 12px;font-family:Arial,Helvetica,sans-serif">
+<div style="max-width:560px;margin:0 auto;background:#ffffff;border:1px solid #DDE3EE;border-radius:12px;overflow:hidden">
+<div style="padding:20px 24px;border-bottom:1px solid #E6EBF3">${logo}</div>
+<div style="padding:24px;color:#17243A;font-size:15px;line-height:1.55">${htmlContent}</div>
+<div style="padding:16px 24px;background:#F5F7FB;color:#5B6B82;font-size:12px;line-height:1.5">iRehabCare connects people with audiologists and speech-language pathologists. Questions? Reply to this email or write to hello@irehabcare.com.</div>
+</div></div>`;
+};
+
 export const sendEmail = async (to: string, subject: string, htmlContent: string) => {
     if (!transporter) {
         if (process.env.NODE_ENV !== 'production') {
@@ -54,7 +73,7 @@ export const sendEmail = async (to: string, subject: string, htmlContent: string
             from: { name: 'iRehabCare', address: process.env.EMAIL_USER as string },
             to,
             subject,
-            html: htmlContent,
+            html: wrapEmail(htmlContent),
         });
         console.log(`✅ Email sent successfully to ${to}`);
         return true;
