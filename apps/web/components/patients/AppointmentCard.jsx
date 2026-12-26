@@ -1,7 +1,10 @@
 'use client'
 
-import { CalendarDays, Clock, Video } from 'lucide-react'
+import { useState } from 'react'
+import { CalendarDays, ChevronDown, Clock, Video } from 'lucide-react'
 import { withTitle } from '@/lib/doctorDisplay'
+import { browserZone } from '@/lib/viewerPrefs'
+import { zoneShortName } from '@/lib/timeConvert.mjs'
 
 
 const secondary =
@@ -24,9 +27,16 @@ export default function AppointmentCard({ appointment, onJoin, onNote, onChange 
   const canJoinNow = live || (upcoming && start - now <= 10 * 60_000) // the call opens 10 minutes before the start
   const doctorName = withTitle(appointment.doctor?.name || 'your specialist')
   const pending = appointment.changeRequestType
+  const [showDetails, setShowDetails] = useState(false)
 
   const date = new Date(appointment.scheduledAt).toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'short' })
   const time = new Date(appointment.scheduledAt).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })
+
+  const timeOpts = { hour: 'numeric', minute: '2-digit' }
+  const endTime = appointment.scheduledEnd ? new Date(appointment.scheduledEnd).toLocaleTimeString('en-IN', timeOpts) : ''
+  const fullDate = new Date(appointment.scheduledAt).toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
+  const minutes = appointment.scheduledEnd ? Math.round((end - start) / 60000) : 0
+  const zoneName = zoneShortName(browserZone(), new Date(appointment.scheduledAt))
 
   const badge = cancelled
     ? { text: 'Cancelled', cls: 'bg-subtle text-body' }
@@ -37,7 +47,7 @@ export default function AppointmentCard({ appointment, onJoin, onNote, onChange 
         : { text: 'Completed', cls: 'bg-subtle text-body' }
 
   return (
-    <article className="rounded-card border border-line bg-surface p-5">
+    <article className={`rounded-card border border-line bg-surface p-5 ${open ? '' : 'cursor-pointer'}`} onClick={open ? undefined : () => setShowDetails((v) => !v)}>
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <h3 className="truncate text-[18px] font-semibold leading-[1.35] text-ink">{doctorName}</h3>
@@ -57,8 +67,56 @@ export default function AppointmentCard({ appointment, onJoin, onNote, onChange 
         </li>
       </ul>
 
+      {!open && (
+        <>
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation()
+              setShowDetails((v) => !v)
+            }}
+            aria-expanded={showDetails}
+            aria-controls={`visit-${appointment.id}`}
+            className="mt-3 inline-flex min-h-[44px] items-center gap-1.5 rounded-control text-[14px] font-semibold text-primary hover:text-primary-hover"
+          >
+            {showDetails ? 'Hide details' : 'View details'}
+            <ChevronDown className={`h-4 w-4 transition-transform ${showDetails ? 'rotate-180' : ''}`} aria-hidden="true" />
+          </button>
+          {showDetails && (
+            <dl id={`visit-${appointment.id}`} onClick={(e) => e.stopPropagation()} className="mt-1 grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 rounded-control bg-subtle p-4 text-[14px] leading-[1.5]">
+              <dt className="font-semibold text-muted">Specialist</dt>
+              <dd className="text-body">{doctorName}</dd>
+              <dt className="font-semibold text-muted">Type</dt>
+              <dd className="text-body">{appointment.meetingName || 'Consultation'}</dd>
+              <dt className="font-semibold text-muted">Date</dt>
+              <dd className="text-body">{fullDate}</dd>
+              <dt className="font-semibold text-muted">Time</dt>
+              <dd className="text-body tabular">
+                {time}
+                {endTime ? ` to ${endTime}` : ''}
+                {zoneName ? ` (${zoneName})` : ''}
+              </dd>
+              {minutes > 0 && (
+                <>
+                  <dt className="font-semibold text-muted">Length</dt>
+                  <dd className="text-body">{minutes} minutes</dd>
+                </>
+              )}
+              <dt className="font-semibold text-muted">Status</dt>
+              <dd className="text-body">{badge.text}</dd>
+              {!cancelled && !(appointment.summary || appointment.prescription || appointment.medicines) && (
+                <>
+                  <dt className="font-semibold text-muted">Notes</dt>
+                  <dd className="text-body">{doctorName} has not added a summary yet.</dd>
+                </>
+              )}
+            </dl>
+          )}
+        </>
+      )}
+
       {!cancelled && !open && (appointment.summary || appointment.prescription || appointment.medicines) && (
-        <div className="mt-4 rounded-control bg-subtle p-4">
+        <div className="mt-4 rounded-control bg-subtle p-4" onClick={(e) => e.stopPropagation()}>
           <p className="text-[13px] font-semibold text-ink">From {doctorName}</p>
           <dl className="mt-2 space-y-3 text-[14px] leading-[1.55]">
             {[
