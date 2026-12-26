@@ -14,7 +14,7 @@ const router = express.Router();
 
 router.post('/schedule', authenticateJWT, asyncHandler(async (req: any, res: any) => {
     if (req.user?.type !== 'doctor') {
-        throw new AppError('Only doctors can schedule appointments', FORBIDDEN);
+        throw new AppError('Only specialists can schedule appointments', FORBIDDEN);
     }
 
     const { patientId, scheduledAt, scheduledEnd, meetingName } = req.body;

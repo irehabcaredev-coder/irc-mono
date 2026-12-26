@@ -17,7 +17,7 @@ export async function generateMetadata({ searchParams }) {
     description: 'Plain-language guides on hearing loss, hearing aids, tinnitus, balance, stuttering, child speech and language, voice and swallowing, written for patients and families.',
     alternates: { canonical: `${SITE_URL}/blog` },
     robots: empty ? { index: false, follow: true } : undefined,
-    openGraph: { type: 'website', url: `${SITE_URL}/blog`, title: `Guides from ${BRAND_NAME}`, siteName: BRAND_NAME },
+    openGraph: { type: 'website', url: `${SITE_URL}/blog`, title: `Guides from ${BRAND_NAME}`, siteName: BRAND_NAME, images: [{ url: `${SITE_URL}/brand/og-default.png`, width: 1200, height: 630, alt: BRAND_NAME }] },
   }
 }
 

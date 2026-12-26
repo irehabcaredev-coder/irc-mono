@@ -37,7 +37,7 @@ function profileChecklist(p) {
   const usa = p.country === 'USA'
   const checks = [
     // India: the RCI registration. United States: the ASHA certification, as a number or a verified certificate.
-    usa ? ['ASHA certification', !!p.certificationNumber || verified] : ['RCI verification', verified],
+    usa ? ['ASHA certification', !!p.certificationNumber || verified] : ['License verification', verified],
     ['What you treat', (p.concerns || []).length > 0],
     ['The ages you see', (p.ageGroups || []).length > 0],
     ['Address and clinic', !!p.address],
@@ -265,7 +265,7 @@ export default function DoctorDashboardHome() {
             </div>
             {!checklist.verified && !checklist.usa && (
               <p className="mt-2 text-[14px] leading-[1.5] text-body">
-                To get verified, add your RCI registration number.{' '}
+                To get verified, add your license number.{' '}
                 <Link href="/dashboard/profile#verify" className="font-semibold text-primary hover:text-primary-hover">
                   Show me how
                 </Link>

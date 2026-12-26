@@ -273,22 +273,22 @@ export default function SettingsPage() {
               />
             </div>
 
+            <fieldset className="border-t border-line pt-5">
+              <legend id="privacy-title" className="text-[16px] font-semibold text-ink">
+                Privacy
+              </legend>
+              <label className="mt-3 flex min-h-[44px] items-start gap-3 text-[14px] leading-[1.5] text-body">
+                <input type="checkbox" checked={shareWithDoctors} disabled={shareSaving} onChange={(e) => handleShareChange(e.target.checked)} className="mt-1 h-4 w-4 shrink-0" />
+                <span>
+                  Let specialists whose profile I view see my name, phone number and health concerns so they can contact me. If this is off, specialists only see that a patient viewed their profile. Asking a specialist for an appointment always shares your name and phone with that specialist.
+                </span>
+              </label>
+            </fieldset>
+
             <button type="submit" disabled={!canSave} className="min-h-[48px] w-full rounded-control bg-primary px-4 text-[14px] font-semibold text-white transition-colors hover:bg-primary-hover active:bg-primary-pressed disabled:cursor-not-allowed disabled:bg-disabled-bg disabled:text-disabled-text">
               {saving ? <BusyLabel>Saving...</BusyLabel> : 'Save changes'}
             </button>
           </form>
-
-          <section aria-labelledby="privacy-title" className="mt-8 max-w-md rounded-card border border-line bg-surface p-5 sm:p-6">
-            <h2 id="privacy-title" className="text-[20px] font-semibold text-ink">
-              Privacy
-            </h2>
-            <label className="mt-3 flex min-h-[44px] items-start gap-3 text-[14px] leading-[1.5] text-body">
-              <input type="checkbox" checked={shareWithDoctors} disabled={shareSaving} onChange={(e) => handleShareChange(e.target.checked)} className="mt-1 h-4 w-4 shrink-0" />
-              <span>
-                Let specialists whose profile I view see my name, phone number and health concerns so they can contact me. If this is off, specialists only see that a patient viewed their profile. Asking a specialist for an appointment always shares your name and phone with that specialist.
-              </span>
-            </label>
-          </section>
         </div>
       </main>
     </div>

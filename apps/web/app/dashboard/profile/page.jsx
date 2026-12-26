@@ -163,7 +163,7 @@ export default function ProfilePage() {
                 {tab === 'profile' && (
                   <div className="mt-4 border-t border-line pt-5">
                     <AvatarUpload
-                      name={profile.name || 'Doctor'}
+                      name={profile.name || 'Specialist'}
                       fallback="DR"
                       src={profile.profileImageUrl || null}
                       hint="A clear, friendly photo helps patients recognize you. JPG, PNG or WebP, up to 30 MB."

@@ -118,7 +118,7 @@ export default function UploadFromPhonePage() {
             Log in as a patient
           </Link>
           <Link href={`/auth?next=${encodeURIComponent(back)}`} className={secondary}>
-            Log in as a doctor
+            Log in as a specialist
           </Link>
         </div>
       </>,
@@ -134,7 +134,7 @@ export default function UploadFromPhonePage() {
             Switch account (patient)
           </button>
           <button type="button" onClick={() => signOutAndGo(`/auth?next=${encodeURIComponent(back)}`)} className={secondary}>
-            Switch account (doctor)
+            Switch account (specialist)
           </button>
         </div>
       </>,

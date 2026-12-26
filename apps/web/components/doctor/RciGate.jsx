@@ -30,7 +30,7 @@ export function RciForm({ onVerified }) {
 
   const submit = async () => {
     if (!value.trim()) {
-      setError('Enter your RCI registration number')
+      setError('Enter your license number')
       return
     }
     setError('')
@@ -41,7 +41,7 @@ export function RciForm({ onVerified }) {
       await onVerified()
     } catch (e) {
       setNotFound(e instanceof ApiError && e.status === 404)
-      setError(e instanceof ApiError ? e.message : 'Could not verify your RCI number. Please try again.')
+      setError(e instanceof ApiError ? e.message : 'Could not verify your license number. Please try again.')
     } finally {
       setLoading(false)
     }
@@ -59,14 +59,14 @@ export function RciForm({ onVerified }) {
           }}
           onKeyDown={(e) => e.key === 'Enter' && submit()}
           disabled={loading}
-          className="flex-1 px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-blue focus:border-transparent uppercase bg-white"
-          placeholder="RCI registration number, e.g. A12345"
+          className="min-w-0 flex-1 px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-blue focus:border-transparent uppercase bg-white"
+          placeholder="License number"
         />
         <button
           type="button"
           onClick={submit}
           disabled={loading}
-          className="px-6 py-3 bg-primary-blue text-white rounded-lg font-semibold hover:bg-[#155a7a] transition-colors disabled:opacity-50"
+          className="shrink-0 px-6 py-3 bg-primary-blue text-white rounded-lg font-semibold hover:bg-[#155a7a] transition-colors disabled:opacity-50"
         >
           {loading ? <BusyLabel>Verifying...</BusyLabel> : 'Verify'}
         </button>
@@ -100,7 +100,7 @@ export default function RciGate({ children }) {
 
   const refresh = () => queryClient.invalidateQueries({ queryKey: ['doctorProfile', doctorAuth.doctorId] })
   const remaining = doctor.complianceDeadline ? timeLeft(doctor.complianceDeadline) : null
-  const todo = [missingRci && 'add your RCI registration number', missingAgreement && 'read and accept the provider agreement'].filter(Boolean).join(' and ')
+  const todo = [missingRci && 'add your license number', missingAgreement && 'read and accept the provider agreement'].filter(Boolean).join(' and ')
 
   // RCI first; the agreement follows once that is done
   const form = missingRci ? <RciForm onVerified={refresh} /> : <AgreementForm onAccepted={refresh} />
@@ -115,7 +115,7 @@ export default function RciGate({ children }) {
           </div>
           <p className="text-gray-600 mb-6">
             The time to {todo} has passed. Complete {missingRci && missingAgreement ? 'both' : 'it'} to get back into your
-            dashboard. Until your RCI number is verified your name stays hidden from patients.
+            dashboard. Until your license is verified your name stays hidden from patients.
           </p>
           {form}
           <button type="button" onClick={logout} className="mt-6 text-sm text-gray-500 hover:text-gray-700 underline">
@@ -134,7 +134,7 @@ export default function RciGate({ children }) {
             <BadgeCheck className="w-5 h-5 text-amber-600 mt-0.5 shrink-0" />
             <p className="text-sm text-amber-900">
               <span className="font-semibold">Please {todo}{remaining ? ` within ${remaining}` : ''}.</span>{' '}
-              {missingRci && missingAgreement ? 'Both are' : 'This is'} now required for every doctor. {missingRci ? 'Until you add your RCI number your name is hidden from patients, and your' : 'Your'} dashboard locks when the time runs out.
+              {missingRci && missingAgreement ? 'Both are' : 'This is'} now required for every specialist. {missingRci ? 'Until you add your license number your name is hidden from patients, and your' : 'Your'} dashboard locks when the time runs out.
             </p>
           </div>
           {form}
