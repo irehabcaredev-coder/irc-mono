@@ -107,7 +107,7 @@ export async function verifyRciRegistration(registrationNo) {
 
 /**
  * Upload a photo/PDF of the RCI card for admin review (for registrations not in our register)
- * @param {File} file - JPG, PNG or PDF, max 5 MB
+ * @param {File} file - JPG or PNG photo, max 5 MB
  * @param {string} registrationNo - Optional: the number printed on the card
  */
 export async function uploadRciCard(file, registrationNo) {

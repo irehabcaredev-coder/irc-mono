@@ -8,10 +8,10 @@ import { fetchRciCardStatus, uploadRciCard } from '@/lib/doctorApi'
 import { ApiError } from '@/lib/apiClient'
 import BusyLabel from '@/components/ui/BusyLabel'
 
-const ACCEPTED = ['image/jpeg', 'image/png', 'application/pdf']
+const ACCEPTED = ['image/jpeg', 'image/png']
 const MAX_BYTES = 5 * 1024 * 1024
 
-// For doctors whose (older) RCI card is not in our register: upload a photo or PDF and an admin approves it.
+// For doctors whose (older) RCI card is not in our register: upload a photo and an admin approves it.
 // `expanded` opens the form straight away (e.g. after the number lookup failed); `onApproved` lets the parent
 // refresh the profile once an admin has approved the card.
 export default function RciCardUpload({ registrationNo = '', expanded = false, onApproved }) {
@@ -57,7 +57,7 @@ export default function RciCardUpload({ registrationNo = '', expanded = false, o
     setError('')
     if (!candidate) return
     if (!ACCEPTED.includes(candidate.type)) {
-      setError('Upload a JPG, PNG or PDF file.')
+      setError('Upload a JPG or PNG photo.')
       return
     }
     if (candidate.size > MAX_BYTES) {
@@ -122,7 +122,7 @@ export default function RciCardUpload({ registrationNo = '', expanded = false, o
       )}
 
       <p className="text-sm text-gray-700">
-        We could not match your number automatically. Upload a clear photo or scan of your license and our team will verify it.
+        We could not match your number automatically. Upload a clear photo of your license and our team will verify it.
       </p>
 
       <div
@@ -145,13 +145,13 @@ export default function RciCardUpload({ registrationNo = '', expanded = false, o
           <div className="flex flex-col items-center gap-2 text-gray-600">
             <Upload className="w-8 h-8 text-gray-400" />
             <p className="text-sm">Drag and drop your license here</p>
-            <p className="text-[13px] text-gray-500">JPG, PNG or PDF, up to 5 MB</p>
+            <p className="text-[13px] text-gray-500">JPG or PNG, up to 5 MB</p>
           </div>
         )}
         <input
           ref={inputRef}
           type="file"
-          accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf"
+          accept=".jpg,.jpeg,.png,image/jpeg,image/png"
           className="hidden"
           onChange={(e) => { pick(e.target.files?.[0]); e.target.value = '' }}
         />
