@@ -600,9 +600,6 @@ function OnboardingContent() {
               <div className="space-y-6">
                 {country === 'IND' && (
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Photo of your license{RCI_REQUIRED ? ' *' : ' (optional)'}
-                  </label>
                   {rciVerified ? (
                     <div className="flex items-center gap-2 px-4 py-3 bg-green-50 border border-green-200 text-green-700 rounded-lg text-sm font-medium">
                       <BadgeCheck className="w-5 h-5" />
