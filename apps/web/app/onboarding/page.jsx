@@ -601,7 +601,7 @@ function OnboardingContent() {
                 {country === 'IND' && (
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-2">
-                    License number{RCI_REQUIRED ? ' *' : ' (optional)'}
+                    Photo of your license{RCI_REQUIRED ? ' *' : ' (optional)'}
                   </label>
                   {rciVerified ? (
                     <div className="flex items-center gap-2 px-4 py-3 bg-green-50 border border-green-200 text-green-700 rounded-lg text-sm font-medium">
@@ -609,47 +609,10 @@ function OnboardingContent() {
                       License verified
                     </div>
                   ) : (
-                    <>
-                      <div className="flex gap-3">
-                        <input
-                          type="text"
-                          value={rciNumber}
-                          onChange={(e) => {
-                            setRciNumber(e.target.value)
-                            if (rciError) setRciError('')
-                            if (errors.rci) setErrors((prev) => ({ ...prev, rci: null }))
-                          }}
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter') {
-                              e.preventDefault()
-                              handleVerifyRci()
-                            }
-                          }}
-                          disabled={rciLoading || rciVerified === null}
-                          className="min-w-0 flex-1 px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-blue focus:border-transparent uppercase"
-                          placeholder="e.g. A12345"
-                        />
-                        <button
-                          type="button"
-                          onClick={handleVerifyRci}
-                          disabled={rciLoading || rciVerified === null}
-                          className="shrink-0 px-6 py-3 bg-primary-blue text-white rounded-lg font-semibold hover:bg-[#155a7a] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                        >
-                          {rciLoading ? <BusyLabel>Verifying...</BusyLabel> : 'Verify'}
-                        </button>
-                      </div>
-                      <p className="mt-1 text-[13px] text-gray-500">
-                        Your license must be active. Each license number can be linked to one account only.
-                      </p>
-                    </>
+                    <RciCardUpload expanded photoOnly onApproved={() => setRciVerified(true)} />
                   )}
                   {(rciError || errors.rci) && (
                     <p className="mt-1 text-sm text-accent-red">{rciError || errors.rci}</p>
-                  )}
-                  {rciVerified === false && (
-                    <div className="mt-4">
-                      <RciCardUpload registrationNo={rciNumber} expanded={rciNotFound} onApproved={() => setRciVerified(true)} />
-                    </div>
                   )}
                 </div>
 
