@@ -35,7 +35,7 @@ export default function DeleteAccountSection() {
         Delete account
       </h2>
       <p className="mt-1 text-[14px] leading-[1.55] text-body">
-        This permanently erases your profile, contact numbers, bank details, RCI documents, patient conversations and AI chats, and removes you from the listing. It cannot be undone. Payment records are kept without your personal details for 7 years, as the law requires. You cannot delete your account while you have upcoming appointments.
+        This permanently erases your profile, contact numbers, bank details, license documents, patient conversations and AI chats, and removes you from the listing. It cannot be undone. Payment records are kept without your personal details for 7 years, as the law requires. You cannot delete your account while you have upcoming appointments.
       </p>
 
       {!open ? (

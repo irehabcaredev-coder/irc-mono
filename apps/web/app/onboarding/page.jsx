@@ -1,5 +1,6 @@
 'use client'
 
+import Art from '@/components/brand/BrandArt'
 import { useOAuthToken } from '@/hooks/useOAuthToken'
 import { useState, useEffect, useRef, Suspense } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
@@ -14,7 +15,8 @@ import {
 import AgreementForm from '@/components/doctor/AgreementForm'
 import RciCardUpload from '@/components/doctor/RciCardUpload'
 import { RCI_REQUIRED } from '@/lib/featureFlags'
-import { fetchDoctorProfile, submitCountry, uploadCredential, fetchCredentialStatus } from '@/lib/doctorApi'
+import { fetchDoctorProfile, submitCountry, uploadCredential, fetchCredentialStatus, uploadDoctorAvatar, removeDoctorAvatar } from '@/lib/doctorApi'
+import AvatarUpload from '@/components/AvatarUpload'
 
 import { ApiError } from '@/lib/apiClient'
 import {
@@ -24,6 +26,9 @@ import {
 } from '@/lib/dataTransformers'
 import Header from '@/components/doctor/Header'
 import SelectMenu from '@/components/ui/SelectMenu'
+import TimezonePicker from '@/components/ui/TimezonePicker'
+import { checkFeeInput } from '@/lib/feeInput.mjs'
+import { isValidZone } from '@/lib/timeConvert.mjs'
 import ConcernPicker from '@/components/doctor/ConcernPicker'
 import ChoiceChips from '@/components/doctor/ChoiceChips'
 import { AGE_OPTIONS } from '@/lib/practiceOptions.mjs'
@@ -139,6 +144,9 @@ function OnboardingContent() {
   // Registration ends with the consultation fee, in the doctor's currency. Bank details are added later from the profile.
   const [paymentData, setPaymentData] = useState({ consultationFee: '' })
 
+  // Step 5 (after registration is saved): an optional profile photo. The same upload the dashboard profile uses.
+  const [photoUrl, setPhotoUrl] = useState(null)
+
   // Wait for Zustand to hydrate from localStorage
   useEffect(() => {
     setIsHydrated(true)
@@ -178,7 +186,7 @@ function OnboardingContent() {
 
   const handleVerifyRci = async () => {
     if (!rciNumber.trim()) {
-      setRciError('Enter your RCI registration number')
+      setRciError('Enter your license number')
       return
     }
     setRciError('')
@@ -189,7 +197,7 @@ function OnboardingContent() {
       setRciVerified(true)
     } catch (error) {
       setRciNotFound(error instanceof ApiError && error.status === 404)
-      setRciError(error instanceof ApiError ? error.message : 'Could not verify your RCI number. Please try again.')
+      setRciError(error instanceof ApiError ? error.message : 'Could not verify your license number. Please try again.')
     } finally {
       setRciLoading(false)
     }
@@ -328,19 +336,19 @@ function OnboardingContent() {
         newErrors.phone = PHONE_ERROR
       }
       if (!contactConsent) newErrors.contactConsent = 'Please agree to show your contact number on your profile to continue'
-    }
-
-    if (stepNum === 3) {
-      // United States: the ASHA certification, as a number or an uploaded certificate (at least one)
       if (country === 'USA') {
+        // United States: the ASHA certification, as a number or an uploaded certificate (at least one)
         const hasNumber = !!professionalData?.certificationNumber?.trim()
         if (hasNumber && !/^[A-Za-z0-9-]{4,20}$/.test(professionalData.certificationNumber.trim())) {
           newErrors.certificationNumber = 'Enter the number as shown on your ASHA certificate'
         }
         const hasUpload = certUpload && certUpload !== 'REJECTED'
         if (!hasNumber && !hasUpload) newErrors.credential = 'Enter your certification number or upload your certificate'
-        if (hasNumber && professionalData?.specialty === 'Both' && !professionalData?.certificationType) newErrors.certificationType = 'Choose CCC-SLP or CCC-A'
+        if (hasNumber && !professionalData?.certificationType) newErrors.certificationType = 'Choose CCC-SLP or CCC-A'
       }
+    }
+
+    if (stepNum === 3) {
       // Step 3: Professional Info
       if (!professionalData?.specialty?.trim()) {
         newErrors.specialty = 'Please select a specialty'
@@ -367,9 +375,9 @@ function OnboardingContent() {
 
     if (stepNum === 4) {
       if (cfg.postalRequired && !/^\d{5}(-\d{4})?$/.test((practiceData?.postalCode || '').trim())) newErrors.postalCode = 'Enter a ZIP code like 60601'
-      if (!practiceData?.timezone && cfg.timezones.length > 1) newErrors.timezone = 'Choose the time zone your hours are in'
-      const fee = Number(paymentData?.consultationFee)
-      if (!paymentData?.consultationFee || isNaN(fee) || fee <= 0) newErrors.consultationFee = 'Please enter a valid consultation fee'
+      if (!isValidZone(practiceData?.timezone || cfg.defaultTimezone)) newErrors.timezone = 'Choose the time zone your hours are in'
+      const feeCheck = checkFeeInput(paymentData?.consultationFee, cfg.currency.code)
+      if (feeCheck.error) newErrors.consultationFee = feeCheck.error
       // Step 4: Availability
       if (!practiceData?.address?.trim() || practiceData.address.trim().length < 5) {
         newErrors.address = 'Address must be at least 5 characters'
@@ -447,7 +455,8 @@ function OnboardingContent() {
           updatePracticeDetails(practiceData)
           setOnboardingStep('COMPLETE')
           setOnboarded({ basic: basicData, professional: professionalData, practice: practiceData, payment: paymentData })
-          router.push('/dashboard')
+          // One more, optional step: a photo. Registration itself is already saved, so leaving here loses nothing.
+          setStep(5)
         }
       }
     } catch (error) {
@@ -474,6 +483,10 @@ function OnboardingContent() {
   }, [step])
 
   const handleNext = () => {
+    if (step === 5) {
+      router.push('/dashboard')
+      return
+    }
     handleSubmitStep(step)
   }
 
@@ -492,7 +505,7 @@ function OnboardingContent() {
     const problem = checkFile(file)
     if (problem) return setCertError(problem.replace('30 MB', '5 MB'))
     if (file.size > 5 * 1024 * 1024) return setCertError('This file is larger than 5 MB. Choose a smaller one.')
-    if (!/^(application\/pdf|image\/(jpeg|png))$/.test(file.type)) return setCertError('Upload a PDF, JPG or PNG file.')
+    if (!/^image\/(jpeg|png)$/.test(file.type)) return setCertError('Upload a JPG or PNG photo.')
     setCertUploading(true)
     try {
       await uploadCredential(file)
@@ -551,8 +564,9 @@ function OnboardingContent() {
                 {step === 2 && 'Provider Agreement'}
                 {step === 3 && 'Professional Details'}
                 {step === 4 && 'Practice Details'}
+                {step === 5 && 'Add your photo'}
               </h1>
-              <p className="text-gray-600">Step {step + 1} of 5</p>
+              <p className="text-gray-600">Step {step + 1} of 6</p>
             </div>
           </div>
 
@@ -586,59 +600,86 @@ function OnboardingContent() {
               <div className="space-y-6">
                 {country === 'IND' && (
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    RCI Registration Number{RCI_REQUIRED ? ' *' : ' (optional)'}
-                  </label>
                   {rciVerified ? (
                     <div className="flex items-center gap-2 px-4 py-3 bg-green-50 border border-green-200 text-green-700 rounded-lg text-sm font-medium">
                       <BadgeCheck className="w-5 h-5" />
-                      RCI registration verified
+                      License verified
                     </div>
                   ) : (
-                    <>
-                      <div className="flex gap-3">
-                        <input
-                          type="text"
-                          value={rciNumber}
-                          onChange={(e) => {
-                            setRciNumber(e.target.value)
-                            if (rciError) setRciError('')
-                            if (errors.rci) setErrors((prev) => ({ ...prev, rci: null }))
-                          }}
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter') {
-                              e.preventDefault()
-                              handleVerifyRci()
-                            }
-                          }}
-                          disabled={rciLoading || rciVerified === null}
-                          className="min-w-0 flex-1 px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-blue focus:border-transparent uppercase"
-                          placeholder="e.g. A12345"
-                        />
-                        <button
-                          type="button"
-                          onClick={handleVerifyRci}
-                          disabled={rciLoading || rciVerified === null}
-                          className="shrink-0 px-6 py-3 bg-primary-blue text-white rounded-lg font-semibold hover:bg-[#155a7a] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                        >
-                          {rciLoading ? <BusyLabel>Verifying...</BusyLabel> : 'Verify'}
-                        </button>
-                      </div>
-                      <p className="mt-1 text-[13px] text-gray-500">
-                        Your registration must be active with the Rehabilitation Council of India. Each RCI number can be linked to one account only.
-                      </p>
-                    </>
+                    <RciCardUpload expanded photoOnly onApproved={() => setRciVerified(true)} />
                   )}
                   {(rciError || errors.rci) && (
                     <p className="mt-1 text-sm text-accent-red">{rciError || errors.rci}</p>
                   )}
-                  {rciVerified === false && (
-                    <div className="mt-4">
-                      <RciCardUpload registrationNo={rciNumber} expanded={rciNotFound} onApproved={() => setRciVerified(true)} />
-                    </div>
-                  )}
                 </div>
 
+                )}
+
+                {country === 'USA' && (
+                <div className="space-y-4">
+                  <div>
+                    <label htmlFor="ob-certtype" className="block text-sm font-medium text-gray-700 mb-2">
+                      ASHA certification *
+                    </label>
+                    <SelectMenu
+                      id="ob-certtype"
+                      value={professionalData?.certificationType || ''}
+                      onChange={(v) => {
+                        setProfessionalData((prev) => ({ ...prev, certificationType: v }))
+                        if (errors.certificationType) setErrors((prev) => ({ ...prev, certificationType: null }))
+                      }}
+                      placeholder="Select"
+                      options={[{ value: 'CCC_SLP', label: 'CCC-SLP (speech-language pathology)' }, { value: 'CCC_A', label: 'CCC-A (audiology)' }]}
+                    />
+                    {errors.certificationType && <p className="mt-1 text-sm text-accent-red">{errors.certificationType}</p>}
+                  </div>
+
+                  <div>
+                    <label htmlFor="ob-certno" className="block text-sm font-medium text-gray-700 mb-2">
+                      Certification number
+                    </label>
+                    <input
+                      id="ob-certno"
+                      type="text"
+                      value={professionalData?.certificationNumber || ''}
+                      onChange={(e) => {
+                        setProfessionalData((prev) => ({ ...prev, certificationNumber: e.target.value }))
+                        if (errors.certificationNumber || errors.credential) setErrors((prev) => ({ ...prev, certificationNumber: null, credential: null }))
+                      }}
+                      className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-blue focus:border-transparent uppercase"
+                      placeholder="e.g. 12345678"
+                    />
+                    {errors.certificationNumber && <p className="mt-1 text-sm text-accent-red">{errors.certificationNumber}</p>}
+                    <p className="mt-1 text-[13px] text-gray-500">Enter your number, or add a photo of your certificate below. One of the two is required.</p>
+                  </div>
+
+                  <div>
+                    <p className="block text-sm font-medium text-gray-700 mb-2">Photo of your certificate</p>
+                    <input id="ob-certfile" type="file" accept=".jpg,.jpeg,.png,image/jpeg,image/png" onChange={handleCertFile} className="sr-only" />
+                    <label htmlFor="ob-certfile" className={`inline-flex min-h-[44px] cursor-pointer items-center rounded-lg border border-gray-300 px-4 text-sm font-medium text-gray-700 hover:bg-gray-50 ${certUploading ? 'opacity-60' : ''}`}>
+                      {certUploading ? <BusyLabel>Uploading...</BusyLabel> : certUpload && certUpload !== 'REJECTED' ? 'Choose a different photo' : 'Choose photo'}
+                    </label>
+                    <p className="mt-1 text-[13px] text-gray-500">JPG or PNG, up to 5 MB. Only our review team can see it.</p>
+                    {certUpload === 'PENDING' && <p className="mt-2 text-sm text-green-700" role="status">Certificate uploaded. It will be reviewed.</p>}
+                    {certUpload === 'APPROVED' && <p className="mt-2 text-sm text-green-700" role="status">Certificate verified.</p>}
+                    {certUpload === 'REJECTED' && <p className="mt-2 text-sm text-accent-red">The last upload could not be verified. Upload a clearer photo.</p>}
+                    {certError && <p role="alert" className="mt-2 text-sm text-accent-red">{certError}</p>}
+                  </div>
+                  {errors.credential && <p role="alert" className="text-sm text-accent-red">{errors.credential}</p>}
+
+                  <div>
+                    <label htmlFor="ob-licence" className="block text-sm font-medium text-gray-700 mb-2">
+                      State licence number (optional)
+                    </label>
+                    <input
+                      id="ob-licence"
+                      type="text"
+                      value={professionalData?.stateLicenseNumber || ''}
+                      onChange={(e) => setProfessionalData((prev) => ({ ...prev, stateLicenseNumber: e.target.value }))}
+                      className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-blue focus:border-transparent"
+                    />
+                  </div>
+                </div>
                 )}
 
                 <fieldset
@@ -872,82 +913,6 @@ function OnboardingContent() {
                   </div>
                 </div>
 
-                {country === 'USA' && (
-                  <fieldset className="space-y-4 rounded-lg border border-gray-200 p-4">
-                    <legend className="px-1 text-sm font-semibold text-gray-900">ASHA certification *</legend>
-                    <p className="text-sm text-gray-600">
-                      Enter your CCC-SLP or CCC-A certification number, or upload a copy of your certificate. One of the two is required; you can give both.
-                    </p>
-
-                    {professionalData?.specialty === 'Both' ? (
-                      <div>
-                        <label htmlFor="ob-certtype" className="block text-sm font-medium text-gray-700 mb-2">
-                          Which certification is the number for?
-                        </label>
-                        <SelectMenu
-                          id="ob-certtype"
-                          value={professionalData?.certificationType || ''}
-                          onChange={(v) => {
-                            setProfessionalData((prev) => ({ ...prev, certificationType: v }))
-                            if (errors.certificationType) setErrors((prev) => ({ ...prev, certificationType: null }))
-                          }}
-                          placeholder="Select"
-                          options={[{ value: 'CCC_SLP', label: 'CCC-SLP (speech-language pathology)' }, { value: 'CCC_A', label: 'CCC-A (audiology)' }]}
-                        />
-                        {errors.certificationType && <p className="mt-1 text-sm text-accent-red">{errors.certificationType}</p>}
-                      </div>
-                    ) : professionalData?.specialty ? (
-                      <p className="text-sm text-gray-700">
-                        This is your <strong>{professionalData.specialty === 'Audiologist' ? 'CCC-A' : 'CCC-SLP'}</strong> certification.
-                      </p>
-                    ) : null}
-
-                    <div>
-                      <label htmlFor="ob-certno" className="block text-sm font-medium text-gray-700 mb-2">
-                        Certification number
-                      </label>
-                      <input
-                        id="ob-certno"
-                        type="text"
-                        value={professionalData?.certificationNumber || ''}
-                        onChange={(e) => {
-                          setProfessionalData((prev) => ({ ...prev, certificationNumber: e.target.value }))
-                          if (errors.certificationNumber || errors.credential) setErrors((prev) => ({ ...prev, certificationNumber: null, credential: null }))
-                        }}
-                        className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-blue focus:border-transparent"
-                        placeholder="For example 12345678"
-                      />
-                      {errors.certificationNumber && <p className="mt-1 text-sm text-accent-red">{errors.certificationNumber}</p>}
-                    </div>
-
-                    <div>
-                      <p className="block text-sm font-medium text-gray-700 mb-2">Or upload your certificate</p>
-                      <input id="ob-certfile" type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" onChange={handleCertFile} className="sr-only" />
-                      <label htmlFor="ob-certfile" className={`inline-flex min-h-[44px] cursor-pointer items-center rounded-lg border border-gray-300 px-4 text-sm font-medium text-gray-700 hover:bg-gray-50 ${certUploading ? 'opacity-60' : ''}`}>
-                        {certUploading ? <BusyLabel>Uploading...</BusyLabel> : certUpload && certUpload !== 'REJECTED' ? 'Replace the file' : 'Choose a PDF, JPG or PNG'}
-                      </label>
-                      <p className="mt-1 text-[13px] text-gray-500">Up to 5 MB. Only our review team can see it.</p>
-                      {certUpload === 'PENDING' && <p className="mt-2 text-sm text-green-700" role="status">Certificate uploaded. It will be reviewed.</p>}
-                      {certUpload === 'APPROVED' && <p className="mt-2 text-sm text-green-700" role="status">Certificate verified.</p>}
-                      {certUpload === 'REJECTED' && <p className="mt-2 text-sm text-accent-red">The last upload could not be verified. Upload a clearer copy.</p>}
-                      {certError && <p role="alert" className="mt-2 text-sm text-accent-red">{certError}</p>}
-                    </div>
-                    {errors.credential && <p role="alert" className="text-sm text-accent-red">{errors.credential}</p>}
-
-                    <div>
-                      <label htmlFor="ob-licence" className="block text-sm font-medium text-gray-700 mb-2">
-                        State licence number (optional)
-                      </label>
-                      <input
-                        id="ob-licence"
-                        type="text"
-                        value={professionalData?.stateLicenseNumber || ''}
-                        onChange={(e) => setProfessionalData((prev) => ({ ...prev, stateLicenseNumber: e.target.value }))}
-                        className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-blue focus:border-transparent"
-                      />
-                    </div>
-                  </fieldset>
-                )}
               </div>
             )}
 
@@ -984,7 +949,7 @@ function OnboardingContent() {
                       onlyCountry={country}
                       onSelect={({ name, state }) => {
                         // Picking a city also suggests the time zone for it, until the doctor chooses one themselves
-                        setPracticeData((prev) => ({ ...prev, city: name, state, country, ...(timezoneTouched ? {} : { timezone: suggestTimezone(country, state) }) }))
+                        setPracticeData((prev) => ({ ...prev, city: name, state, country, ...(timezoneTouched ? {} : { timezone: suggestTimezone(country, state, name) }) }))
                         setErrors((prev) => ({ ...prev, city: null, state: null }))
                       }}
                       placeholder="Search city"
@@ -1106,38 +1071,34 @@ function OnboardingContent() {
 
                 <div>
                   <label htmlFor="ob-timezone" className="block text-sm font-medium text-gray-700 mb-2">
-                    Time zone of your hours{cfg.timezones.length > 1 ? ' *' : ''}
+                    Time zone of your hours *
                   </label>
-                  {cfg.timezones.length > 1 ? (
-                    <>
-                      <SelectMenu
-                        id="ob-timezone"
-                        value={practiceData?.timezone || ''}
-                        onChange={(v) => {
-                          setTimezoneTouched(true)
-                          setPracticeData((prev) => ({ ...prev, timezone: v }))
-                          if (errors.timezone) setErrors((prev) => ({ ...prev, timezone: null }))
-                        }}
-                        placeholder="Select a time zone"
-                        options={cfg.timezones.map((z) => ({ value: z.value, label: z.label }))}
-                      />
-                      <p className="mt-1 text-[13px] text-gray-500">Patients see your hours in this time zone, and in their own time too.</p>
-                      {errors.timezone && <p className="mt-1 text-sm text-accent-red">{errors.timezone}</p>}
-                    </>
-                  ) : (
-                    <p className="rounded-lg bg-gray-50 px-4 py-3 text-sm text-gray-700">{cfg.timezones[0].label}</p>
-                  )}
+                  <TimezonePicker
+                    id="ob-timezone"
+                    value={practiceData?.timezone || cfg.defaultTimezone}
+                    onChange={(v) => {
+                      setTimezoneTouched(true)
+                      setPracticeData((prev) => ({ ...prev, timezone: v }))
+                      if (errors.timezone) setErrors((prev) => ({ ...prev, timezone: null }))
+                    }}
+                    suggested={[suggestTimezone(country, practiceData?.state, practiceData?.city), ...cfg.timezones.map((z) => z.value)]}
+                  />
+                  <p className="mt-1 text-[13px] text-gray-500">
+                    We chose this from your city. Change it if your hours are on a different clock. Patients see your hours in their own time too.
+                  </p>
+                  {errors.timezone && <p className="mt-1 text-sm text-accent-red">{errors.timezone}</p>}
                 </div>
 
                 <div>
                   <label htmlFor="ob-fee" className="block text-sm font-medium text-gray-700 mb-2">
-                    Consultation fee ({cfg.currency.symbol}) *
+                    Consultation fee ({cfg.currency.symbol} {cfg.currency.code}) *
                   </label>
                   <input
                     id="ob-fee"
-                    type="number"
-                    min="0"
+                    type="text"
                     inputMode="decimal"
+                    autoComplete="off"
+                    maxLength={9}
                     value={paymentData.consultationFee}
                     onChange={(e) => {
                       setPaymentData((prev) => ({ ...prev, consultationFee: e.target.value }))
@@ -1147,20 +1108,40 @@ function OnboardingContent() {
                     placeholder={country === 'USA' ? '90' : '500'}
                   />
                   {errors.consultationFee && <p className="mt-1 text-sm text-accent-red">{errors.consultationFee}</p>}
+                  <p className="mt-1 text-[13px] text-gray-500">{country === 'USA' ? 'In US dollars.' : 'In Indian rupees.'} Patients elsewhere can see it converted to their currency.</p>
                   <p className="mt-1 text-[13px] text-gray-500">You can add your bank details later from your profile. They are only needed before you receive a payout.</p>
                 </div>
               </div>
             )}
 
-            <div className="mt-8 flex flex-col-reverse gap-3 sm:flex-row sm:justify-between">
-              <button
+            {/* Step 5: Profile photo (optional). Registration is already complete; this only helps patients recognise you. */}
+            {step === 5 && (
+              <div className="space-y-4">
+                <Art name="care-heart" size={96} className="mx-auto" />
+                <p className="rounded-lg bg-green-50 px-4 py-3 text-sm text-green-800" role="status">
+                  Your registration is complete. Adding a photo is optional.
+                </p>
+                <AvatarUpload
+                  name={basicData?.name || 'Specialist'}
+                  fallback="DR"
+                  src={photoUrl}
+                  hint="A clear, friendly photo helps patients recognize you. JPG, PNG or WebP, up to 30 MB. You can change it any time from your profile."
+                  onUpload={uploadDoctorAvatar}
+                  onRemove={removeDoctorAvatar}
+                  onChanged={(url) => setPhotoUrl(url)}
+                />
+              </div>
+            )}
+
+            <div className={`mt-8 flex flex-col-reverse gap-3 sm:flex-row ${step === 5 ? 'sm:justify-end' : 'sm:justify-between'}`}>
+              {step !== 5 && <button
                 onClick={handleBack}
                 disabled={step === 0 || submitLoading}
                 className="flex items-center justify-center px-6 py-3 border border-gray-300 rounded-lg font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
               >
                 <ArrowLeft className="w-5 h-5 mr-2" />
                 Back
-              </button>
+              </button>}
               {step !== 2 && <button
                 onClick={handleNext}
                 disabled={submitLoading || (step === 1 && RCI_REQUIRED && !rciVerified)}
@@ -1168,7 +1149,9 @@ function OnboardingContent() {
               >
                 {submitLoading
                   ? <BusyLabel>Saving...</BusyLabel>
-                  : step === 4
+                  : step === 5
+                    ? (photoUrl ? 'Go to my dashboard' : 'Skip for now')
+                    : step === 4
                     ? 'Complete registration'
                     : step === 0
                       ? 'Continue'

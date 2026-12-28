@@ -21,7 +21,7 @@ const parse = <T>(schema: { safeParse: (v: unknown) => any }, value: unknown): T
 };
 
 // A doctor or patient token must never open admin routes, and a deleted admin loses access immediately
-const requireAdmin = (req: AuthenticatedRequest, res: Response, next: NextFunction) =>
+export const requireAdmin = (req: AuthenticatedRequest, res: Response, next: NextFunction) =>
     authenticateJWT(req, res, () => {
         if (req.user?.type !== 'admin') return next(new AppError('Forbidden', FORBIDDEN));
         adminService.adminExists(req.user.id).then((ok) => (ok ? next() : next(new AppError('Forbidden', FORBIDDEN)))).catch(next);

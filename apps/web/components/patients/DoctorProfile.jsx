@@ -2,13 +2,15 @@
 
 import { useEffect, useRef } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { BadgeCheck, Clock, Globe, GraduationCap, MapPin, MessageCircle, Phone, Stethoscope, Users, Video, X } from 'lucide-react'
+import { BadgeCheck, Clock, Globe, GraduationCap, MapPin, MessageCircle, Phone, Stethoscope, Users, Video, Wallet, X } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import { usePatientStore } from '@/store/usePatientStore'
 import { fetchDoctorProfile } from '@/lib/doctorApi'
 import { transformApiDoctorToCard } from '@/lib/dataTransformers'
 import { whatsappUrl } from '@/lib/phone'
-import { describeAvailability } from '@/lib/availability'
+import ClinicHours from '@/components/patients/ClinicHours'
+import FeeLine from '@/components/patients/FeeLine'
+import { feeMinor } from '@/lib/money.mjs'
 import { experienceText, tidyCase, locationLine, qualificationText, specialtyLabel } from '@/lib/doctorDisplay'
 import { expertiseFor } from '@/lib/concerns'
 import { agesText, VISIT_SENTENCE } from '@/lib/practiceOptions.mjs'
@@ -99,7 +101,7 @@ export default function DoctorProfile() {
   const experience = experienceText(doctor.experienceYears)
   const location = locationLine(doctor)
   const shownName = tidyCase(doctor.name)
-  const availability = describeAvailability({ days: doctor.availableDays, timing: doctor.availableTiming, country: doctor.country, timeZone: doctor.timezone })
+  const hasAvailability = Array.isArray(doctor.availableDays) && doctor.availableDays.length > 0
   const isRequested = requestedDoctorIds.includes(doctor.id)
   const expertise = expertiseFor(doctor.expertise)
 
@@ -150,23 +152,8 @@ export default function DoctorProfile() {
         )}
         {row(Users, 'Patient ages', agesText(doctor.ageGroups))}
         {row(MapPin, 'Practice', location)}
-        {row(
-          Clock,
-          'Availability',
-          availability && (
-            <>
-              {availability.today === true && <span className="font-semibold text-success-text">Available today · </span>}
-              {availability.days}
-              {availability.hours && (
-                <span className="tabular">
-                  , {availability.hours}
-                  {availability.zone ? ` ${availability.zone}` : ''}
-                </span>
-              )}
-              {availability.local && <span className="block text-muted tabular">{availability.local} in your time</span>}
-            </>
-          ),
-        )}
+        {row(Clock, 'Availability', hasAvailability && <ClinicHours doctor={doctor} />)}
+        {row(Wallet, 'Consultation fee', feeMinor(doctor.consultationFee) && <FeeLine doctor={doctor} />)}
         {row(Globe, 'Languages', doctor.languages.join(', '))}
         {row(Video, 'How the appointment happens', VISIT_SENTENCE)}
       </dl>

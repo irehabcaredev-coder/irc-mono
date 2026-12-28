@@ -74,7 +74,7 @@ export default function WebRTCVideoCall({
   const withTitle = (n = '') => (isDoctor || /^(dr|prof)\.?\s/i.test(n.trim()) ? n.trim() : `Dr. ${n.trim()}`);
   const otherName = other?.name ? withTitle(other.name) : remotePeerFallbackName();
   function remotePeerFallbackName() {
-    return isDoctor ? 'the patient' : 'your doctor';
+    return isDoctor ? 'the patient' : 'your specialist';
   }
   const [localStream, setLocalStream] = useState(null);
   const [remotePeer, setRemotePeer] = useState(null);
@@ -932,7 +932,7 @@ export default function WebRTCVideoCall({
                   <FileText className="h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-[14px] font-semibold">{t.file.name}</p>
-                    <p className="text-[13px] text-muted">{isDoctor ? 'Shared by the patient' : 'Shared by your doctor'}</p>
+                    <p className="text-[13px] text-muted">{isDoctor ? 'Shared by the patient' : 'Shared by your specialist'}</p>
                   </div>
                   <button type="button" onClick={() => viewFile(t.file)} className="min-h-[44px] rounded-control px-3 text-[14px] font-semibold text-primary hover:bg-primary-light">
                     View

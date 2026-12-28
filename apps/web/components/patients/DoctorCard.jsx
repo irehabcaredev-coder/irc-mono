@@ -1,10 +1,12 @@
 'use client'
 
 import { useRouter } from 'next/navigation'
-import { BadgeCheck, Bookmark, BookmarkCheck, Clock, Globe, MapPin, MessageCircle, Phone, Video, Stethoscope, Users } from 'lucide-react'
+import { BadgeCheck, Bookmark, BookmarkCheck, Clock, Globe, MapPin, MessageCircle, Phone, Video, Stethoscope, Users, Wallet } from 'lucide-react'
 import { usePatientStore } from '@/store/usePatientStore'
 import { whatsappUrl } from '@/lib/phone'
-import { describeAvailability } from '@/lib/availability'
+import ClinicHours from '@/components/patients/ClinicHours'
+import FeeLine from '@/components/patients/FeeLine'
+import { feeMinor } from '@/lib/money.mjs'
 import { experienceText, tidyCase, languagesPreview, locationLine, qualificationText, specialtyLabel } from '@/lib/doctorDisplay'
 import { expertiseFor } from '@/lib/concerns'
 import { agesText, VISIT_LINE } from '@/lib/practiceOptions.mjs'
@@ -75,7 +77,8 @@ export default function DoctorCard({ doctor, showExpertise = false }) {
   const experience = experienceText(doctor.experienceYears)
   const location = locationLine(doctor)
   const shownName = tidyCase(doctor.name)
-  const availability = describeAvailability({ days: doctor.availableDays, timing: doctor.availableTiming, country: doctor.country, timeZone: doctor.timezone })
+  const hasAvailability = Array.isArray(doctor.availableDays) && doctor.availableDays.length > 0
+  const hasFee = !!feeMinor(doctor.consultationFee)
   const { shown: languages, extra } = languagesPreview(doctor.languages)
   const expertise = expertiseFor(doctor.expertise)
 
@@ -143,20 +146,16 @@ export default function DoctorCard({ doctor, showExpertise = false }) {
             <span>{location}</span>
           </li>
         )}
-        {availability && (
+        {hasAvailability && (
           <li className="flex items-start gap-2.5">
             <Clock className="mt-0.5 h-4 w-4 shrink-0 text-muted" aria-hidden="true" />
-            <span>
-              {availability.today === true && <span className="font-semibold text-success-text">Available today · </span>}
-              {availability.days}
-              {availability.hours && (
-                <span className="tabular">
-                  , {availability.hours}
-                  {availability.zone ? ` ${availability.zone}` : ''}
-                </span>
-              )}
-              {availability.local && <span className="block text-muted tabular">{availability.local} in your time</span>}
-            </span>
+            <ClinicHours doctor={doctor} compact />
+          </li>
+        )}
+        {hasFee && (
+          <li className="flex items-start gap-2.5">
+            <Wallet className="mt-0.5 h-4 w-4 shrink-0 text-muted" aria-hidden="true" />
+            <FeeLine doctor={doctor} />
           </li>
         )}
         {languages.length > 0 && (

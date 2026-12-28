@@ -5,7 +5,7 @@ import DoctorFAQ from '@/components/landing/DoctorFAQ'
 import { BOOKING_URL, CONTACT_EMAIL } from '@/lib/contact'
 
 export const metadata = {
-  title: 'For doctors',
+  title: 'For specialists',
   description: 'Grow your audiology or speech therapy practice with patients who are ready to book.',
 }
 
@@ -45,7 +45,7 @@ export default function ForDoctorsPage() {
                 href="/auth?mode=register"
                 className="inline-flex min-h-[48px] items-center justify-center rounded-control bg-primary px-6 text-[14px] font-semibold text-white transition-colors hover:bg-primary-hover active:bg-primary-pressed"
               >
-                Join as a doctor
+                Join as a specialist
               </Link>
               {/* A person to talk to. With a booking page set, it opens the time slots; without one it opens an email. */}
               {BOOKING_URL ? (

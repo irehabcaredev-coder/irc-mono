@@ -1,5 +1,6 @@
 'use client'
 
+import Art, { BrandMark } from '@/components/brand/BrandArt'
 import SelectMenu from '@/components/ui/SelectMenu'
 import { useState, useEffect } from 'react'
 import { useQuery } from '@tanstack/react-query'
@@ -539,6 +540,7 @@ export default function AuthModal({ variant = 'modal' }) {
 
   const body = (
     <>
+      {authMode === 'forgot-password' || authStep === 2 ? <BrandMark size={48} className="mb-3" /> : <Art name={isRegister || authStep === 3 ? 'person-plus' : 'care-heart'} size={isPage ? 88 : 64} className="mb-2" />}
       <Heading className="text-[26px] font-bold leading-[1.2] text-ink">{heading}</Heading>
 
       <div className="mt-6">
@@ -603,7 +605,7 @@ export default function AuthModal({ variant = 'modal' }) {
                         <p>{otherRoleMessage}</p>
                         <div className="mt-3 flex flex-wrap gap-2">
                           <a href="/auth" className="inline-flex min-h-[44px] items-center rounded-control border border-line-strong bg-surface px-4 text-[14px] font-semibold text-ink hover:bg-subtle">
-                            Log in as a doctor
+                            Log in as a specialist
                           </a>
                           <button type="button" onClick={() => handleSendOTP(true)} className="inline-flex min-h-[44px] items-center rounded-control border border-line-strong bg-surface px-4 text-[14px] font-semibold text-ink hover:bg-subtle">
                             Create a patient account
@@ -740,9 +742,9 @@ export default function AuthModal({ variant = 'modal' }) {
                   )}
                 </p>
                 <p className="mt-3 text-center text-[14px] text-body">
-                  Are you a doctor?{' '}
+                  Are you a specialist?{' '}
                   <a href="/auth" className={linkBtn}>
-                    Log in as a doctor
+                    Log in as a specialist
                   </a>
                 </p>
               </div>

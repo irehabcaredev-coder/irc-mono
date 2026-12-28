@@ -57,6 +57,12 @@ export default function PhoneInput({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [value])
 
+  // The country code follows the country choice while nothing has been typed
+  useEffect(() => {
+    if (!value && defaultIso) setIso(defaultIso)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [defaultIso])
+
   useEffect(() => {
     const onDown = (e) => {
       if (wrapRef.current && !wrapRef.current.contains(e.target)) setOpen(false)

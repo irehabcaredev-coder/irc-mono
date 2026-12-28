@@ -65,7 +65,7 @@ The visual identity should feel:
 
 ### Logo colours and burgundy (reserved)
 
-The iRehabCare logo (`/logo.png`, the brain mark with the "iRehabCare" wordmark) is navy and burgundy. Colours below are read from the logo file, so confirm the exact hex with the brand source before using them in new work.
+The iRehabCare logo (`/logo.webp` on the site, `/logo.png` kept for search engines and old links, the brain mark with the "iRehabCare" wordmark) is navy and burgundy. Colours below are read from the logo file, so confirm the exact hex with the brand source before using them in new work.
 
 | Token | Hex (approx.) | Use | Contrast on white |
 | --- | --- | --- | --- |

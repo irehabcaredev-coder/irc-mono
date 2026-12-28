@@ -53,7 +53,7 @@ export default function MeetingPage() {
     let detectedRole = null;
 
     if (isDoctorAuthed) {
-      name = doctorAuth.name || doctorProfile?.basic?.name || 'Doctor';
+      name = doctorAuth.name || doctorProfile?.basic?.name || 'Specialist';
       detectedRole = 'doctor';
     } else if (isPatientAuthed || patientProfile?.email) {
       name = patientProfile?.name || patientProfile?.username || 'Patient';
@@ -64,7 +64,7 @@ export default function MeetingPage() {
         const docStore = JSON.parse(localStorage.getItem('doctor-storage'));
         if (docStore?.state?.doctorAuth?.isAuthed) {
           name =
-            docStore.state.doctorAuth.name || docStore.state.doctorProfile?.basic?.name || 'Doctor';
+            docStore.state.doctorAuth.name || docStore.state.doctorProfile?.basic?.name || 'Specialist';
           detectedRole = 'doctor';
         }
 
@@ -229,14 +229,14 @@ export default function MeetingPage() {
       <>
         <h1 className="text-[24px] font-bold leading-[1.2] text-ink">Log in to join</h1>
         <p className="mt-2 text-[15px] leading-[1.55] text-body">
-          For your privacy, video consultations are open only to the doctor and the patient of the appointment. Log in with the account that booked it.
+          For your privacy, video consultations are open only to the specialist and the patient of the appointment. Log in with the account that booked it.
         </p>
         <div className="mt-6 space-y-3">
           <a href={`/login?next=${encodeURIComponent(back)}`} className={primaryBtn}>
             Log in as a patient
           </a>
           <a href={`/auth?next=${encodeURIComponent(back)}`} className={secondaryBtn}>
-            Log in as a doctor
+            Log in as a specialist
           </a>
         </div>
         <p className="mt-4 text-center text-[13px] text-muted">By joining, you allow this site to use your camera and microphone.</p>

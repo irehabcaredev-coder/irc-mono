@@ -1,4 +1,5 @@
 import { RCI_REQUIRED } from './rci.service';
+import { currencyOf } from './fees';
 import { avatarUrlFor } from '../file-service/avatar.service';
 
 // While RCI_REQUIRED is on, a doctor who has not verified with the RCI is not shown by name to anyone but themselves.
@@ -21,6 +22,8 @@ export const presentDoctor = <T extends Record<string, any>>(doctor: T, viewerDo
     // Areas of expertise are shown on the public profile (they are also what search matches on)
 
     out.profileImageUrl = imageUrl;
+    // The fee is in the smaller unit (paise, cents) of the clinician's own currency
+    if ('consultationFee' in doctor) out.feeCurrency = currencyOf(doctor.country);
 
     if ('rciRegistrationId' in doctor) {
         const verified = !!doctor.rciRegistrationId || !!doctor.rciCardVerifiedAt || !!doctor.certificationVerifiedAt;

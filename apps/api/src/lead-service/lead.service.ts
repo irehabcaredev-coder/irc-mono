@@ -55,7 +55,7 @@ export const registerProfileView = async (doctorId: string, patientId: string) =
                         <h2 style="color: #ffffff; margin: 0;">New profile view</h2>
                     </div>
                     <div style="padding: 20px; background-color: #f9fafb;">
-                        <p style="font-size: 16px; color: #4a5568;">Hello ${escapeHtml(doctor.name ?? 'Doctor')},</p>
+                        <p style="font-size: 16px; color: #4a5568;">Hello ${escapeHtml(doctor.name ?? 'Specialist')},</p>
                         <p style="font-size: 16px; color: #4a5568;">A patient has just viewed your profile on iRehabCare. Sign in to see the details.</p>
                         <div style="margin-top: 25px; text-align: center;">
                             <a href="${escapeHtml(process.env.FRONTEND_URL || '#')}/dashboard/leads" style="background-color: #4299e1; color: white; padding: 10px 20px; text-decoration: none; border-radius: 5px; font-weight: bold;">View in dashboard</a>
@@ -90,7 +90,7 @@ export const requestAppointment = async (doctorId: string, patientId: string, no
     if (!patient || patient.deletedAt) throw new AppError('Patient not found', NOT_FOUND);
     // The doctor needs a way to reach the patient
     if (!patient.name || !patient.phone) {
-        throw new AppError('Add your name and phone number to your account first, so the doctor can contact you.', BAD_REQUEST);
+        throw new AppError('Add your name and phone number to your account first, so the specialist can contact you.', BAD_REQUEST);
     }
 
     const cleanNote = note?.trim().slice(0, 300) || null;

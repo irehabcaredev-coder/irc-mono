@@ -106,21 +106,21 @@ export const assertCompliant = async (doctorId: string) => {
 // --- RCI card upload, for doctors whose registration is not in the imported register (older cards) ---
 
 export const MAX_CARD_BYTES = 5 * 1024 * 1024;
-export const CARD_MIME_TYPES = ['image/jpeg', 'image/png', 'application/pdf'];
+export const CARD_MIME_TYPES = ['image/jpeg', 'image/png'];
 
 export const submitCard = async (doctorId: string, file: { originalname: string; mimetype: string; buffer: Buffer } | undefined, rawRegistrationNo?: string, kind: 'RCI_CARD' | 'ASHA_CERT' = 'RCI_CARD') => {
-    if (!file) throw new AppError(kind === 'ASHA_CERT' ? 'Choose a photo or PDF of your certificate.' : 'Choose a photo or PDF of your RCI card.', BAD_REQUEST);
+    if (!file) throw new AppError(kind === 'ASHA_CERT' ? 'Choose a photo of your certificate.' : 'Choose a photo of your license.', BAD_REQUEST);
     if (file.buffer.length > MAX_CARD_BYTES) throw new AppError('The file is too large. The limit is 5 MB.', BAD_REQUEST);
     // The declared type is client-controlled: the bytes must match
     if (!CARD_MIME_TYPES.includes(file.mimetype) || !fileMatchesType(file.mimetype, file.buffer)) {
-        throw new AppError('Upload a JPG, PNG or PDF file.', BAD_REQUEST);
+        throw new AppError('Upload a JPG or PNG photo.', BAD_REQUEST);
     }
     const registrationNo = rawRegistrationNo ? normalizeRegistrationNo(rawRegistrationNo).slice(0, 30) : null;
 
     const doctor = await prisma.doctor.findUnique({ where: { id: doctorId }, select: { rciRegistrationId: true, rciCardVerifiedAt: true, certificationVerifiedAt: true } });
     if (!doctor) throw new AppError('Doctor not found', NOT_FOUND);
     if (kind === 'ASHA_CERT' ? !!doctor.certificationVerifiedAt : isRciVerified(doctor)) {
-        throw new AppError(kind === 'ASHA_CERT' ? 'Your certification is already verified.' : 'Your RCI registration is already verified.', CONFLICT);
+        throw new AppError(kind === 'ASHA_CERT' ? 'Your certification is already verified.' : 'Your license is already verified.', CONFLICT);
     }
 
     // One open request per doctor: a new upload replaces a pending one. Reviewed ones stay as a record.

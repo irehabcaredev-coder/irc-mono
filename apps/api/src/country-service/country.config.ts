@@ -26,8 +26,6 @@ export const COUNTRY_CONFIG: Record<CountryCode, { name: string; currency: 'INR'
     },
 };
 
-export const timezoneAllowed = (country: CountryCode, timezone: string) => COUNTRY_CONFIG[country].timezones.includes(timezone);
-
 /** The clock most of a US state uses; the doctor can change it. Used to suggest a timezone when they pick a city. */
 export const US_STATE_TIMEZONE: Record<string, string> = {
     Alabama: 'America/Chicago', Alaska: 'America/Anchorage', Arizona: 'America/Phoenix', Arkansas: 'America/Chicago', California: 'America/Los_Angeles',

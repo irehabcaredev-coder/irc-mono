@@ -23,7 +23,7 @@ export const scheduleAppointment = async (doctorId: string, patientId: string, s
         // A doctor can only book patients who have looked at their profile, never an arbitrary account
         const lead = await prisma.lead.findUnique({ where: { doctorId_patientId: { doctorId, patientId } }, select: { id: true, requestedAt: true } });
         if (!lead) throw new AppError('This patient has not contacted you', FORBIDDEN);
-        if (!lead.requestedAt && patient.shareContactWithDoctors !== true) throw new AppError('This patient has not agreed to be contacted by doctors', FORBIDDEN);
+        if (!lead.requestedAt && patient.shareContactWithDoctors !== true) throw new AppError('This patient has not agreed to be contacted by specialists', FORBIDDEN);
 
         const appointmentStart = new Date(scheduledAt);
         const appointmentEnd = new Date(scheduledEnd);

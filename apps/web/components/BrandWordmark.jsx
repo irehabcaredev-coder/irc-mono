@@ -25,7 +25,9 @@ export default function BrandWordmark({
     return (
       <span className={`inline-flex items-center rounded-lg bg-white px-3.5 py-2 ${className}`}>
         <img
-          src="/logo.png"
+          src="/logo.webp"
+          width="400"
+          height="90"
           alt={BRAND_NAME}
           className={`${heightCls} w-auto object-contain select-none`}
         />
@@ -36,7 +38,9 @@ export default function BrandWordmark({
   return (
     <span className={`inline-flex items-center ${className}`}>
       <img
-        src="/logo.png"
+        src="/logo.webp"
+        width="400"
+        height="90"
         alt={BRAND_NAME}
         className={`${heightCls} w-auto object-contain select-none`}
       />

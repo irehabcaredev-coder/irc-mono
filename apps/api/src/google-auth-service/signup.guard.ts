@@ -19,9 +19,11 @@ export const warnIfOtherRoleExists = async (email: string, creating: Role, exist
     if (existingOwn || confirmed) return;
     const other = creating === 'patient' ? await prisma.doctor.findUnique({ where: { email }, select: { id: true } }) : await prisma.patient.findUnique({ where: { email }, select: { id: true } });
     if (!other) return;
-    const has = creating === 'patient' ? 'doctor' : 'patient';
+    // People see "specialist", the role is still called doctor in the code
+    const has = creating === 'patient' ? 'specialist' : 'patient';
+    const making = creating === 'doctor' ? 'specialist' : creating;
     throw new AppError(
-        `This email already has a ${has} account. Log in as a ${has}, or continue to create a separate ${creating} account.`,
+        `This email already has a ${has} account. Log in as a ${has}, or continue to create a separate ${making} account.`,
         CONFLICT,
         'OTHER_ROLE_EXISTS',
     );

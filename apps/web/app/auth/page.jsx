@@ -8,6 +8,7 @@ import { createDoctorAccount, verifyOTP, loginDoctor } from '@/lib/doctorApi'
 import { ApiError } from '@/lib/apiClient'
 import Link from 'next/link'
 import BrandWordmark from '@/components/BrandWordmark'
+import Art, { BrandMark } from '@/components/brand/BrandArt'
 import { BRAND_NAME } from '@/lib/brand'
 import PasswordInput from '@/components/ui/PasswordInput'
 import { savePendingSignup, readPendingSignup, clearPendingSignup } from '@/lib/pendingSignup.mjs'
@@ -263,7 +264,7 @@ export default function AuthPage() {
   const primaryBtn =
     'w-full min-h-[48px] rounded-control bg-primary px-4 text-[14px] font-semibold text-white transition-colors hover:bg-primary-hover active:bg-primary-pressed disabled:cursor-not-allowed disabled:bg-disabled-bg disabled:text-disabled-text'
   const linkBtn = 'font-semibold text-primary hover:text-primary-hover'
-  const heading = forgot ? 'Reset your password' : otpSent ? 'Check your email' : isLogin ? 'Doctor log in' : `Join ${BRAND_NAME}`
+  const heading = forgot ? 'Reset your password' : otpSent ? 'Check your email' : isLogin ? 'Specialist log in' : `Join ${BRAND_NAME}`
 
   return (
     <div className="min-h-screen bg-page px-4 pb-16 pt-6 sm:px-6">
@@ -280,8 +281,9 @@ export default function AuthPage() {
           </p>
         )}
         <div className="w-full max-w-[440px] rounded-card border border-line bg-surface p-6 sm:p-8">
+          {forgot || otpSent ? <BrandMark size={52} className="mb-3" /> : <Art name={isLogin ? 'speech-ear' : 'person-plus'} size={88} className="mb-2" />}
           <h1 className="text-[26px] font-bold leading-[1.2] text-ink">{heading}</h1>
-          {!forgot && !otpSent && !isLogin && <p className="mt-2 text-[15px] text-body">Create your doctor account to get started.</p>}
+          {!forgot && !otpSent && !isLogin && <p className="mt-2 text-[15px] text-body">Create your specialist account to get started.</p>}
 
           {error && (
             <p role="alert" className="mt-5 rounded-control bg-error-light p-3 text-[14px] text-error">
@@ -296,7 +298,7 @@ export default function AuthPage() {
                   Log in as a patient
                 </a>
                 <button type="button" onClick={() => handleCreateAccount(null, true)} className="inline-flex min-h-[44px] items-center rounded-control border border-line-strong bg-surface px-4 text-[14px] font-semibold text-ink hover:bg-subtle">
-                  Create a doctor account
+                  Create a specialist account
                 </button>
               </div>
             </div>
@@ -441,7 +443,7 @@ export default function AuthPage() {
                   <>
                     New to {BRAND_NAME}?{' '}
                     <button type="button" onClick={() => switchMode('register')} className={linkBtn}>
-                      Create a doctor account
+                      Create a specialist account
                     </button>
                   </>
                 ) : (

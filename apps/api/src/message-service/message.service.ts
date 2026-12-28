@@ -31,7 +31,7 @@ export const findThread = async (party: Party, otherId: string) => {
     if (!lead || lead.patient.deletedAt || lead.doctor.deletedAt) throw new AppError('Conversation not found', NOT_FOUND);
 
     const hasReason = !!lead.requestedAt || !!(await prisma.appointment.findFirst({ where: { doctorId, patientId }, select: { id: true } }));
-    if (!hasReason) throw new AppError('You can write to a doctor after you ask them for an appointment', FORBIDDEN);
+    if (!hasReason) throw new AppError('You can write to a specialist after you ask them for an appointment', FORBIDDEN);
     return lead;
 };
 
@@ -74,7 +74,7 @@ export const sendMessage = async (party: Party, otherId: string, body: string) =
     const recent = await prisma.message.findMany({ where: { leadId: lead.id }, orderBy: { createdAt: 'desc' }, take: MAX_UNANSWERED + 1, select: { sender: true } });
     const senders = recent.map((m) => m.sender).reverse();
     if (mine === 'PATIENT' && unansweredCount(senders, 'PATIENT') >= MAX_UNANSWERED) {
-        throw new AppError('You have sent a few notes already. The doctor will reply when they can.', TOO_MANY_REQUESTS);
+        throw new AppError('You have sent a few notes already. The specialist will reply when they can.', TOO_MANY_REQUESTS);
     }
 
     const message = await prisma.message.create({ data: { leadId: lead.id, sender: mine, body } });
@@ -93,7 +93,7 @@ export const sendMessage = async (party: Party, otherId: string, body: string) =
         } else {
             await emailService.sendEmail(
                 lead.patient.email,
-                'Your doctor replied',
+                'Your specialist replied',
                 `<p>${escapeHtml(withDoctorTitle(lead.doctor.name))} replied to your note.</p>
                  <p><a href="${app}/patients">Read it in your dashboard</a></p>`,
             );

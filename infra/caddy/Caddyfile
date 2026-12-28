@@ -21,6 +21,13 @@ https://34.14.138.47 {
 	reverse_proxy api:8000
 }
 
+# PRE-PROD API (its own database). Only the test website talks to it.
+api-test.34.14.138.47.nip.io {
+	encode gzip
+	header X-Robots-Tag "noindex, nofollow"
+	reverse_proxy api-preprod:8000
+}
+
 # PRE-PROD website. nip.io turns any name ending in the server's IP into that IP, so it works without DNS changes.
 web-test.34.14.138.47.nip.io {
 	encode gzip

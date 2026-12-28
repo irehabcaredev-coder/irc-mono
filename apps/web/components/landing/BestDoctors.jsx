@@ -2,50 +2,16 @@
 
 import { useRouter } from 'next/navigation'
 import { useQuery } from '@tanstack/react-query'
-import { ArrowRight, MapPin } from 'lucide-react'
-import Avatar from '@/components/Avatar'
-import { tidyCase } from '@/lib/doctorDisplay'
+import { ArrowRight } from 'lucide-react'
+import DoctorTile, { isPresentable, useOpenDoctor } from '@/components/landing/DoctorTile'
 import { fetchAllDoctors } from '@/lib/doctorApi'
 import { transformApiDoctorToCard } from '@/lib/dataTransformers'
-import { usePatientStore } from '@/store/usePatientStore'
-
-const SPECIALTY_LABEL = {
-  both: 'Audiologist and Speech-Language Pathologist',
-  audiologist: 'Audiologist',
-  'speech therapist': 'Speech-Language Pathologist',
-  speech_therapist: 'Speech-Language Pathologist',
-}
-
-const specialtyLabel = (specialty = '') => SPECIALTY_LABEL[specialty.trim().toLowerCase()] || specialty
 
 const VISIBLE = 15 // five full rows of three
 
-// "Dr. Meera Nair" -> "MN". Titles are skipped so every avatar is made of the person's own initials.
-const initials = (name = '') =>
-  name
-    .replace(/^(dr|prof)\.?\s+/i, '')
-    .trim()
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase() || '')
-    .join('')
-
-// Join only the parts that exist and never repeat one ("Hyderabad, Hyderabad")
-const location = (doctor) => {
-  const parts = [doctor.locality, doctor.city].map((p) => tidyCase(p)).filter(Boolean)
-  return [...new Set(parts)].join(', ') || 'Available online'
-}
-
-const experience = (years) => (years ? `${years === 1 ? '1 year’s' : `${years} years’`} experience` : null)
-
-// A listing needs at least a real-looking name and a city to be worth showing on the front page
-const isPresentable = (doctor) => (doctor.name || '').trim().length >= 3 && (doctor.city || '').trim().length > 0
-
 export default function BestDoctors() {
   const router = useRouter()
-  const isAuthed = usePatientStore((state) => state.isAuthed)
-  const openAuthModal = usePatientStore((state) => state.openAuthModal)
-  const openProfileDrawer = usePatientStore((state) => state.openProfileDrawer)
+  const openDoctor = useOpenDoctor()
 
   const { data, isLoading } = useQuery({
     queryKey: ['landingTopDoctors'],
@@ -57,16 +23,6 @@ export default function BestDoctors() {
   })
 
   const doctors = data || []
-
-  const goToDoctor = (doctor) => {
-    if (!isAuthed) {
-      openAuthModal('login', { type: 'PROFILE', doctorId: doctor.id }) // remembered, and replayed after they sign in
-      router.push('/login')
-      return
-    }
-    openProfileDrawer(doctor.id)
-    router.push('/patients')
-  }
 
   return (
     <section className="bg-surface px-4 py-14 sm:px-6 lg:px-8 lg:py-20" aria-labelledby="our-doctors">
@@ -95,27 +51,7 @@ export default function BestDoctors() {
           <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {doctors.map((doctor) => (
               <li key={doctor.id}>
-                <button
-                  onClick={() => goToDoctor(doctor)}
-                  className="flex h-full w-full flex-col rounded-card border border-line bg-surface p-5 text-left transition-colors hover:border-line-strong hover:bg-subtle"
-                >
-                  <div className="flex items-center gap-3">
-                    <Avatar src={doctor.profileImageUrl} name={doctor.name} fallback="DR" size="lg" />
-                    <span className="min-w-0">
-                      <span className="block truncate text-[18px] font-semibold leading-[1.35] text-ink">{tidyCase(doctor.name)}</span>
-                      <span className="block text-[14px] leading-[1.4] text-body">
-                        {specialtyLabel(doctor.specialty)}
-                      </span>
-                    </span>
-                  </div>
-                  <span className="mt-4 flex items-center gap-1.5 text-[14px] text-body">
-                    <MapPin className="h-4 w-4 shrink-0 text-muted" aria-hidden="true" />
-                    <span className="truncate">{location(doctor)}</span>
-                  </span>
-                  {experience(doctor.experienceYears) && (
-                    <span className="mt-1 text-[14px] text-body tabular">{experience(doctor.experienceYears)}</span>
-                  )}
-                </button>
+                <DoctorTile doctor={doctor} onOpen={openDoctor} />
               </li>
             ))}
           </ul>

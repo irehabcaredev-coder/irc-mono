@@ -8,13 +8,13 @@ import { fetchRciCardStatus, uploadRciCard } from '@/lib/doctorApi'
 import { ApiError } from '@/lib/apiClient'
 import BusyLabel from '@/components/ui/BusyLabel'
 
-const ACCEPTED = ['image/jpeg', 'image/png', 'application/pdf']
+const ACCEPTED = ['image/jpeg', 'image/png']
 const MAX_BYTES = 5 * 1024 * 1024
 
-// For doctors whose (older) RCI card is not in our register: upload a photo or PDF and an admin approves it.
+// For doctors whose (older) RCI card is not in our register: upload a photo and an admin approves it.
 // `expanded` opens the form straight away (e.g. after the number lookup failed); `onApproved` lets the parent
 // refresh the profile once an admin has approved the card.
-export default function RciCardUpload({ registrationNo = '', expanded = false, onApproved }) {
+export default function RciCardUpload({ registrationNo = '', expanded = false, photoOnly = false, onApproved }) {
   const queryClient = useQueryClient()
   const doctorId = useDoctorStore((state) => state.doctorAuth.doctorId)
   const inputRef = useRef(null)
@@ -57,7 +57,7 @@ export default function RciCardUpload({ registrationNo = '', expanded = false, o
     setError('')
     if (!candidate) return
     if (!ACCEPTED.includes(candidate.type)) {
-      setError('Upload a JPG, PNG or PDF file.')
+      setError('Upload a JPG or PNG photo.')
       return
     }
     if (candidate.size > MAX_BYTES) {
@@ -77,7 +77,7 @@ export default function RciCardUpload({ registrationNo = '', expanded = false, o
       setReplacing(false)
       await queryClient.invalidateQueries({ queryKey: ['rciCardStatus', doctorId] })
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : 'Could not upload your card. Please try again.')
+      setError(e instanceof ApiError ? e.message : 'Could not upload your license. Please try again.')
     } finally {
       setUploading(false)
     }
@@ -88,10 +88,10 @@ export default function RciCardUpload({ registrationNo = '', expanded = false, o
       <div className="flex items-start gap-3 p-4 bg-amber-50 border border-amber-200 rounded-lg text-sm text-amber-900">
         <Clock className="w-5 h-5 mt-0.5 flex-shrink-0" />
         <div>
-          <p className="font-medium">Your RCI card is under review</p>
+          <p className="font-medium">Your license is under review</p>
           <p className="mt-1">We will verify it shortly and let you know by email. You can continue as soon as it is approved.</p>
           <button type="button" onClick={() => { setReplacing(true); setOpen(true) }} className="mt-2 underline">
-            Upload a different card
+            Upload a different license
           </button>
         </div>
       </div>
@@ -101,9 +101,9 @@ export default function RciCardUpload({ registrationNo = '', expanded = false, o
   if (!open && submission?.status !== 'REJECTED') {
     return (
       <p className="text-sm text-gray-600">
-        Older RCI card that is not in our records?{' '}
+        License not in our records?{' '}
         <button type="button" onClick={() => setOpen(true)} className="text-primary-blue font-medium hover:underline">
-          Upload your card instead
+          Upload your license instead
         </button>
       </p>
     )
@@ -122,7 +122,7 @@ export default function RciCardUpload({ registrationNo = '', expanded = false, o
       )}
 
       <p className="text-sm text-gray-700">
-        We could not match your number automatically. Upload a clear photo or scan of your RCI registration card and our team will verify it.
+        {photoOnly ? 'Upload a clear photo of your license and our team will verify it.' : 'We could not match your number automatically. Upload a clear photo of your license and our team will verify it.'}
       </p>
 
       <div
@@ -134,7 +134,7 @@ export default function RciCardUpload({ registrationNo = '', expanded = false, o
         {file ? (
           <div className="flex flex-col items-center gap-2">
             {previewUrl ? (
-              <img src={previewUrl} alt="RCI card preview" className="max-h-48 rounded border border-gray-200" />
+              <img src={previewUrl} alt="License preview" className="max-h-48 rounded border border-gray-200" />
             ) : (
               <FileText className="w-10 h-10 text-gray-400" />
             )}
@@ -144,14 +144,14 @@ export default function RciCardUpload({ registrationNo = '', expanded = false, o
         ) : (
           <div className="flex flex-col items-center gap-2 text-gray-600">
             <Upload className="w-8 h-8 text-gray-400" />
-            <p className="text-sm">Drag and drop your card here</p>
-            <p className="text-[13px] text-gray-500">JPG, PNG or PDF, up to 5 MB</p>
+            <p className="text-sm">Add a photo of your license</p>
+            <p className="text-[13px] text-gray-500">JPG or PNG, up to 5 MB</p>
           </div>
         )}
         <input
           ref={inputRef}
           type="file"
-          accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf"
+          accept=".jpg,.jpeg,.png,image/jpeg,image/png"
           className="hidden"
           onChange={(e) => { pick(e.target.files?.[0]); e.target.value = '' }}
         />
@@ -161,7 +161,7 @@ export default function RciCardUpload({ registrationNo = '', expanded = false, o
           disabled={uploading}
           className="mt-3 px-4 py-2 border border-gray-300 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50"
         >
-          {file ? 'Choose a different file' : 'Open file'}
+          {file ? 'Choose a different photo' : 'Choose photo'}
         </button>
       </div>
 

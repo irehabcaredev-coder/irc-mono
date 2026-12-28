@@ -106,7 +106,7 @@ export default function LandingPage() {
           </div>
         </section>
 
-        {/* For doctors: a plain invitation, no invented praise */}
+        {/* For specialists: a plain invitation, no invented praise */}
         <section className="border-t border-line bg-page px-4 py-14 sm:px-6 lg:px-8 lg:py-16">
           <div className="mx-auto flex max-w-[1160px] flex-col gap-6 md:flex-row md:items-center md:justify-between">
             <div className="max-w-[40rem]">
@@ -119,7 +119,7 @@ export default function LandingPage() {
               href="/for-doctors"
               className="inline-flex min-h-[48px] shrink-0 items-center justify-center rounded-control border border-line-strong bg-surface px-6 text-[14px] font-semibold text-ink transition-colors hover:bg-subtle"
             >
-              See how it works for doctors
+              See how it works for specialists
             </Link>
           </div>
         </section>

@@ -273,6 +273,9 @@ export function transformApiDoctorToCard(apiDoctor) {
     state: apiDoctor.state || '',
     country: apiDoctor.country || '',
     timezone: apiDoctor.timezone || '',
+    // In the smaller unit (paise, cents) of the doctor's own currency; null when they have not set one
+    consultationFee: Number.isFinite(apiDoctor.consultationFee) ? apiDoctor.consultationFee : null,
+    feeCurrency: apiDoctor.feeCurrency || '',
     experienceYears: apiDoctor.yearsOfExperience || 0,
     languages: apiDoctor.languages || [],
     // The ages they see (empty = not said yet)
