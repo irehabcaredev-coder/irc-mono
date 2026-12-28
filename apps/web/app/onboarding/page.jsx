@@ -336,19 +336,19 @@ function OnboardingContent() {
         newErrors.phone = PHONE_ERROR
       }
       if (!contactConsent) newErrors.contactConsent = 'Please agree to show your contact number on your profile to continue'
-    }
-
-    if (stepNum === 3) {
-      // United States: the ASHA certification, as a number or an uploaded certificate (at least one)
       if (country === 'USA') {
+        // United States: the ASHA certification, as a number or an uploaded certificate (at least one)
         const hasNumber = !!professionalData?.certificationNumber?.trim()
         if (hasNumber && !/^[A-Za-z0-9-]{4,20}$/.test(professionalData.certificationNumber.trim())) {
           newErrors.certificationNumber = 'Enter the number as shown on your ASHA certificate'
         }
         const hasUpload = certUpload && certUpload !== 'REJECTED'
         if (!hasNumber && !hasUpload) newErrors.credential = 'Enter your certification number or upload your certificate'
-        if (hasNumber && professionalData?.specialty === 'Both' && !professionalData?.certificationType) newErrors.certificationType = 'Choose CCC-SLP or CCC-A'
+        if (hasNumber && !professionalData?.certificationType) newErrors.certificationType = 'Choose CCC-SLP or CCC-A'
       }
+    }
+
+    if (stepNum === 3) {
       // Step 3: Professional Info
       if (!professionalData?.specialty?.trim()) {
         newErrors.specialty = 'Please select a specialty'
@@ -505,7 +505,7 @@ function OnboardingContent() {
     const problem = checkFile(file)
     if (problem) return setCertError(problem.replace('30 MB', '5 MB'))
     if (file.size > 5 * 1024 * 1024) return setCertError('This file is larger than 5 MB. Choose a smaller one.')
-    if (!/^(application\/pdf|image\/(jpeg|png))$/.test(file.type)) return setCertError('Upload a PDF, JPG or PNG file.')
+    if (!/^image\/(jpeg|png)$/.test(file.type)) return setCertError('Upload a JPG or PNG photo.')
     setCertUploading(true)
     try {
       await uploadCredential(file)
@@ -653,6 +653,73 @@ function OnboardingContent() {
                   )}
                 </div>
 
+                )}
+
+                {country === 'USA' && (
+                <div className="space-y-4">
+                  <div>
+                    <label htmlFor="ob-certtype" className="block text-sm font-medium text-gray-700 mb-2">
+                      ASHA certification *
+                    </label>
+                    <SelectMenu
+                      id="ob-certtype"
+                      value={professionalData?.certificationType || ''}
+                      onChange={(v) => {
+                        setProfessionalData((prev) => ({ ...prev, certificationType: v }))
+                        if (errors.certificationType) setErrors((prev) => ({ ...prev, certificationType: null }))
+                      }}
+                      placeholder="Select"
+                      options={[{ value: 'CCC_SLP', label: 'CCC-SLP (speech-language pathology)' }, { value: 'CCC_A', label: 'CCC-A (audiology)' }]}
+                    />
+                    {errors.certificationType && <p className="mt-1 text-sm text-accent-red">{errors.certificationType}</p>}
+                  </div>
+
+                  <div>
+                    <label htmlFor="ob-certno" className="block text-sm font-medium text-gray-700 mb-2">
+                      Certification number
+                    </label>
+                    <input
+                      id="ob-certno"
+                      type="text"
+                      value={professionalData?.certificationNumber || ''}
+                      onChange={(e) => {
+                        setProfessionalData((prev) => ({ ...prev, certificationNumber: e.target.value }))
+                        if (errors.certificationNumber || errors.credential) setErrors((prev) => ({ ...prev, certificationNumber: null, credential: null }))
+                      }}
+                      className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-blue focus:border-transparent uppercase"
+                      placeholder="e.g. 12345678"
+                    />
+                    {errors.certificationNumber && <p className="mt-1 text-sm text-accent-red">{errors.certificationNumber}</p>}
+                    <p className="mt-1 text-[13px] text-gray-500">Enter your number, or add a photo of your certificate below. One of the two is required.</p>
+                  </div>
+
+                  <div>
+                    <p className="block text-sm font-medium text-gray-700 mb-2">Photo of your certificate</p>
+                    <input id="ob-certfile" type="file" accept=".jpg,.jpeg,.png,image/jpeg,image/png" onChange={handleCertFile} className="sr-only" />
+                    <label htmlFor="ob-certfile" className={`inline-flex min-h-[44px] cursor-pointer items-center rounded-lg border border-gray-300 px-4 text-sm font-medium text-gray-700 hover:bg-gray-50 ${certUploading ? 'opacity-60' : ''}`}>
+                      {certUploading ? <BusyLabel>Uploading...</BusyLabel> : certUpload && certUpload !== 'REJECTED' ? 'Choose a different photo' : 'Choose photo'}
+                    </label>
+                    <p className="mt-1 text-[13px] text-gray-500">JPG or PNG, up to 5 MB. Only our review team can see it.</p>
+                    {certUpload === 'PENDING' && <p className="mt-2 text-sm text-green-700" role="status">Certificate uploaded. It will be reviewed.</p>}
+                    {certUpload === 'APPROVED' && <p className="mt-2 text-sm text-green-700" role="status">Certificate verified.</p>}
+                    {certUpload === 'REJECTED' && <p className="mt-2 text-sm text-accent-red">The last upload could not be verified. Upload a clearer photo.</p>}
+                    {certError && <p role="alert" className="mt-2 text-sm text-accent-red">{certError}</p>}
+                  </div>
+                  {errors.credential && <p role="alert" className="text-sm text-accent-red">{errors.credential}</p>}
+
+                  <div>
+                    <label htmlFor="ob-licence" className="block text-sm font-medium text-gray-700 mb-2">
+                      State licence number (optional)
+                    </label>
+                    <input
+                      id="ob-licence"
+                      type="text"
+                      value={professionalData?.stateLicenseNumber || ''}
+                      onChange={(e) => setProfessionalData((prev) => ({ ...prev, stateLicenseNumber: e.target.value }))}
+                      className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-blue focus:border-transparent"
+                    />
+                  </div>
+                </div>
                 )}
 
                 <fieldset
@@ -886,82 +953,6 @@ function OnboardingContent() {
                   </div>
                 </div>
 
-                {country === 'USA' && (
-                  <fieldset className="space-y-4 rounded-lg border border-gray-200 p-4">
-                    <legend className="px-1 text-sm font-semibold text-gray-900">ASHA certification *</legend>
-                    <p className="text-sm text-gray-600">
-                      Enter your CCC-SLP or CCC-A certification number, or upload a copy of your certificate. One of the two is required; you can give both.
-                    </p>
-
-                    {professionalData?.specialty === 'Both' ? (
-                      <div>
-                        <label htmlFor="ob-certtype" className="block text-sm font-medium text-gray-700 mb-2">
-                          Which certification is the number for?
-                        </label>
-                        <SelectMenu
-                          id="ob-certtype"
-                          value={professionalData?.certificationType || ''}
-                          onChange={(v) => {
-                            setProfessionalData((prev) => ({ ...prev, certificationType: v }))
-                            if (errors.certificationType) setErrors((prev) => ({ ...prev, certificationType: null }))
-                          }}
-                          placeholder="Select"
-                          options={[{ value: 'CCC_SLP', label: 'CCC-SLP (speech-language pathology)' }, { value: 'CCC_A', label: 'CCC-A (audiology)' }]}
-                        />
-                        {errors.certificationType && <p className="mt-1 text-sm text-accent-red">{errors.certificationType}</p>}
-                      </div>
-                    ) : professionalData?.specialty ? (
-                      <p className="text-sm text-gray-700">
-                        This is your <strong>{professionalData.specialty === 'Audiologist' ? 'CCC-A' : 'CCC-SLP'}</strong> certification.
-                      </p>
-                    ) : null}
-
-                    <div>
-                      <label htmlFor="ob-certno" className="block text-sm font-medium text-gray-700 mb-2">
-                        Certification number
-                      </label>
-                      <input
-                        id="ob-certno"
-                        type="text"
-                        value={professionalData?.certificationNumber || ''}
-                        onChange={(e) => {
-                          setProfessionalData((prev) => ({ ...prev, certificationNumber: e.target.value }))
-                          if (errors.certificationNumber || errors.credential) setErrors((prev) => ({ ...prev, certificationNumber: null, credential: null }))
-                        }}
-                        className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-blue focus:border-transparent"
-                        placeholder="For example 12345678"
-                      />
-                      {errors.certificationNumber && <p className="mt-1 text-sm text-accent-red">{errors.certificationNumber}</p>}
-                    </div>
-
-                    <div>
-                      <p className="block text-sm font-medium text-gray-700 mb-2">Or upload your certificate</p>
-                      <input id="ob-certfile" type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" onChange={handleCertFile} className="sr-only" />
-                      <label htmlFor="ob-certfile" className={`inline-flex min-h-[44px] cursor-pointer items-center rounded-lg border border-gray-300 px-4 text-sm font-medium text-gray-700 hover:bg-gray-50 ${certUploading ? 'opacity-60' : ''}`}>
-                        {certUploading ? <BusyLabel>Uploading...</BusyLabel> : certUpload && certUpload !== 'REJECTED' ? 'Replace the file' : 'Choose a PDF, JPG or PNG'}
-                      </label>
-                      <p className="mt-1 text-[13px] text-gray-500">Up to 5 MB. Only our review team can see it.</p>
-                      {certUpload === 'PENDING' && <p className="mt-2 text-sm text-green-700" role="status">Certificate uploaded. It will be reviewed.</p>}
-                      {certUpload === 'APPROVED' && <p className="mt-2 text-sm text-green-700" role="status">Certificate verified.</p>}
-                      {certUpload === 'REJECTED' && <p className="mt-2 text-sm text-accent-red">The last upload could not be verified. Upload a clearer copy.</p>}
-                      {certError && <p role="alert" className="mt-2 text-sm text-accent-red">{certError}</p>}
-                    </div>
-                    {errors.credential && <p role="alert" className="text-sm text-accent-red">{errors.credential}</p>}
-
-                    <div>
-                      <label htmlFor="ob-licence" className="block text-sm font-medium text-gray-700 mb-2">
-                        State licence number (optional)
-                      </label>
-                      <input
-                        id="ob-licence"
-                        type="text"
-                        value={professionalData?.stateLicenseNumber || ''}
-                        onChange={(e) => setProfessionalData((prev) => ({ ...prev, stateLicenseNumber: e.target.value }))}
-                        className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-blue focus:border-transparent"
-                      />
-                    </div>
-                  </fieldset>
-                )}
               </div>
             )}
 

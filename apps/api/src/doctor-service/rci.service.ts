@@ -106,16 +106,14 @@ export const assertCompliant = async (doctorId: string) => {
 // --- RCI card upload, for doctors whose registration is not in the imported register (older cards) ---
 
 export const MAX_CARD_BYTES = 5 * 1024 * 1024;
-export const CARD_MIME_TYPES = ['image/jpeg', 'image/png', 'application/pdf'];
+export const CARD_MIME_TYPES = ['image/jpeg', 'image/png'];
 
 export const submitCard = async (doctorId: string, file: { originalname: string; mimetype: string; buffer: Buffer } | undefined, rawRegistrationNo?: string, kind: 'RCI_CARD' | 'ASHA_CERT' = 'RCI_CARD') => {
-    if (!file) throw new AppError(kind === 'ASHA_CERT' ? 'Choose a photo or PDF of your certificate.' : 'Choose a photo of your license.', BAD_REQUEST);
+    if (!file) throw new AppError(kind === 'ASHA_CERT' ? 'Choose a photo of your certificate.' : 'Choose a photo of your license.', BAD_REQUEST);
     if (file.buffer.length > MAX_CARD_BYTES) throw new AppError('The file is too large. The limit is 5 MB.', BAD_REQUEST);
     // The declared type is client-controlled: the bytes must match
-    // The license is photo-only; the USA certificate may still be a PDF
-    const allowed = kind === 'ASHA_CERT' ? CARD_MIME_TYPES : CARD_MIME_TYPES.filter((t) => t !== 'application/pdf');
-    if (!allowed.includes(file.mimetype) || !fileMatchesType(file.mimetype, file.buffer)) {
-        throw new AppError(kind === 'ASHA_CERT' ? 'Upload a JPG, PNG or PDF file.' : 'Upload a JPG or PNG photo.', BAD_REQUEST);
+    if (!CARD_MIME_TYPES.includes(file.mimetype) || !fileMatchesType(file.mimetype, file.buffer)) {
+        throw new AppError('Upload a JPG or PNG photo.', BAD_REQUEST);
     }
     const registrationNo = rawRegistrationNo ? normalizeRegistrationNo(rawRegistrationNo).slice(0, 30) : null;
 

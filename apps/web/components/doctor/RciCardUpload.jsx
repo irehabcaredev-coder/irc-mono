@@ -14,7 +14,7 @@ const MAX_BYTES = 5 * 1024 * 1024
 // For doctors whose (older) RCI card is not in our register: upload a photo and an admin approves it.
 // `expanded` opens the form straight away (e.g. after the number lookup failed); `onApproved` lets the parent
 // refresh the profile once an admin has approved the card.
-export default function RciCardUpload({ registrationNo = '', expanded = false, onApproved }) {
+export default function RciCardUpload({ registrationNo = '', expanded = false, photoOnly = false, onApproved }) {
   const queryClient = useQueryClient()
   const doctorId = useDoctorStore((state) => state.doctorAuth.doctorId)
   const inputRef = useRef(null)
@@ -122,7 +122,7 @@ export default function RciCardUpload({ registrationNo = '', expanded = false, o
       )}
 
       <p className="text-sm text-gray-700">
-        We could not match your number automatically. Upload a clear photo of your license and our team will verify it.
+        {photoOnly ? 'Upload a clear photo of your license and our team will verify it.' : 'We could not match your number automatically. Upload a clear photo of your license and our team will verify it.'}
       </p>
 
       <div
@@ -144,7 +144,7 @@ export default function RciCardUpload({ registrationNo = '', expanded = false, o
         ) : (
           <div className="flex flex-col items-center gap-2 text-gray-600">
             <Upload className="w-8 h-8 text-gray-400" />
-            <p className="text-sm">Drag and drop your license here</p>
+            <p className="text-sm">Add a photo of your license</p>
             <p className="text-[13px] text-gray-500">JPG or PNG, up to 5 MB</p>
           </div>
         )}
@@ -161,7 +161,7 @@ export default function RciCardUpload({ registrationNo = '', expanded = false, o
           disabled={uploading}
           className="mt-3 px-4 py-2 border border-gray-300 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50"
         >
-          {file ? 'Choose a different file' : 'Open file'}
+          {file ? 'Choose a different photo' : 'Choose photo'}
         </button>
       </div>
 
