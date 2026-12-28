@@ -14,7 +14,7 @@ const MAX_BYTES = 5 * 1024 * 1024
 // For doctors whose (older) RCI card is not in our register: upload a photo and an admin approves it.
 // `expanded` opens the form straight away (e.g. after the number lookup failed); `onApproved` lets the parent
 // refresh the profile once an admin has approved the card.
-export default function RciCardUpload({ registrationNo = '', expanded = false, onApproved }) {
+export default function RciCardUpload({ registrationNo = '', expanded = false, photoOnly = false, onApproved }) {
   const queryClient = useQueryClient()
   const doctorId = useDoctorStore((state) => state.doctorAuth.doctorId)
   const inputRef = useRef(null)
@@ -122,7 +122,7 @@ export default function RciCardUpload({ registrationNo = '', expanded = false, o
       )}
 
       <p className="text-sm text-gray-700">
-        We could not match your number automatically. Upload a clear photo of your license and our team will verify it.
+        {photoOnly ? 'Upload a clear photo of your license and our team will verify it.' : 'We could not match your number automatically. Upload a clear photo of your license and our team will verify it.'}
       </p>
 
       <div

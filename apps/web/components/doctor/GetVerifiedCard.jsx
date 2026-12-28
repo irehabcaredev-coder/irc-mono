@@ -14,10 +14,7 @@ export default function GetVerifiedCard({ onVerified }) {
       <p className="mt-1 text-[15px] leading-[1.5] text-body">
         Patients trust specialists marked Verified. It shows once we have checked your license.
       </p>
-      <ol className="mt-3 list-decimal space-y-1 pl-5 text-[15px] leading-[1.5] text-body">
-        <li>Type your license number below and press Verify. We check it against the official register straight away.</li>
-        <li>If it is not found, upload a photo of your license. Our team checks it and the badge appears once it is approved.</li>
-      </ol>
+      <p className="mt-2 text-[15px] leading-[1.5] text-body">Upload a clear photo of your license. Our team checks it and the badge appears once it is approved.</p>
       <div className="mt-4">
         <RciForm onVerified={onVerified} />
       </div>
