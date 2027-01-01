@@ -46,12 +46,14 @@ export const scheduleAppointment = async (doctorId: string, patientId: string, s
         // The patient's first appointment moves them from NEW to ACTIVE, which changes what the app shows them
         await prisma.patient.update({ where: { id: patientId }, data: { stage: 'ACTIVE' } });
 
-        // Send confirmation emails, each with the link to the call
+        // Send confirmation emails, each with the link to the call. Emails say when, and no more: who the patient is and
+        // what the visit is about (the title often says) are only shown after logging in.
+        const app = escapeHtml(process.env.FRONTEND_URL || '#');
         const joinHtml = `<p>This is a video call. <a href="${escapeHtml(process.env.FRONTEND_URL || '#')}/meeting/${appointment.id}">Join the call</a> from 10 minutes before it starts. There is nothing to install.</p>`;
         const doctorHtml = `
-            <p>You have a new appointment scheduled with ${escapeHtml(patient.name ?? 'a patient')}.</p>
+            <p>You have a new appointment.</p>
             <p>When: ${escapeHtml(whenFor(doctor, appointmentStart, appointmentEnd))}</p>
-            <p>Meeting Name: ${escapeHtml(meetingName)}</p>
+            <p><a href="${app}/dashboard">Log in to see who it is with</a></p>
             ${joinHtml}
         `;
         await emailService.sendEmail(doctor.email, 'New Appointment Scheduled', doctorHtml);
@@ -59,7 +61,6 @@ export const scheduleAppointment = async (doctorId: string, patientId: string, s
         const patientHtml = `
             <p>Your appointment with ${escapeHtml(withDoctorTitle(doctor.name))} has been scheduled.</p>
             <p>When: ${escapeHtml(whenFor(patient, appointmentStart, appointmentEnd))}</p>
-            <p>Meeting Name: ${escapeHtml(meetingName)}</p>
             ${joinHtml}
         `;
         await emailService.sendEmail(patient.email, 'Appointment Confirmation', patientHtml);
@@ -168,13 +169,12 @@ export const requestChange = async (patientId: string, appointmentId: string, ty
 
     const verb = type === 'CANCEL' ? 'cancel' : 'reschedule';
     const app = escapeHtml(process.env.FRONTEND_URL || '#');
-    const noteHtml = note ? `<p>Their note: ${escapeHtml(note)}</p>` : '';
 
     await emailService.sendEmail(
         appointment.doctor.email,
         `A patient asked to ${verb} an appointment`,
-        `<p>${escapeHtml(appointment.patient.name ?? 'A patient')} asked to ${verb} the appointment on ${whenText(appointment.doctor, appointment.scheduledAt)}.</p>${noteHtml}
-         <p>Nothing has changed yet. You can reply to them in your <a href="${app}/dashboard/leads">dashboard</a>.</p>`,
+        `<p>A patient asked to ${verb} the appointment on ${whenText(appointment.doctor, appointment.scheduledAt)}.</p>
+         <p>Nothing has changed yet. <a href="${app}/dashboard">Log in to see who asked and answer them</a>.</p>`,
     );
     await emailService.sendEmail(
         appointment.patient.email,
@@ -233,10 +233,15 @@ export const doctorCancel = async (doctorId: string, appointmentId: string, reas
         throw new AppError('This appointment can no longer be cancelled', BAD_REQUEST);
     }
     const updated = await prisma.appointment.update({ where: { id: appointmentId }, data: { status: 'CANCELLED', ...clearChange } });
+    // The reason can be about the patient's health, so it goes to their notes in the app, not into the email
+    const note = reason?.trim();
+    const thread = note ? await prisma.lead.findUnique({ where: { doctorId_patientId: { doctorId, patientId: appointment.patientId } }, select: { id: true } }) : null;
+    if (note && thread) await prisma.message.create({ data: { leadId: thread.id, sender: 'DOCTOR', body: note } });
+    const app = escapeHtml(process.env.FRONTEND_URL || '#');
     await emailService.sendEmail(
         appointment.patient.email,
         'Your appointment was cancelled',
-        `<p>${escapeHtml(withDoctorTitle(appointment.doctor.name))} cancelled your appointment on ${whenText(appointment.patient, appointment.scheduledAt)}.</p>${reason ? `<p>Their note: ${escapeHtml(reason)}</p>` : ''}
+        `<p>${escapeHtml(withDoctorTitle(appointment.doctor.name))} cancelled your appointment on ${whenText(appointment.patient, appointment.scheduledAt)}.</p>${thread ? `<p>They left you a note. <a href="${app}/patients">Log in to read it</a>.</p>` : ''}
          <p>You can ask for a new appointment from your account.</p>`,
     );
     return updated;
