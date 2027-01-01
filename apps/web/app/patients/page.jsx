@@ -21,6 +21,8 @@ import CityPicker from '@/components/CityPicker'
 import DoctorCard from '@/components/patients/DoctorCard'
 import DashboardOverview from '@/components/patients/DashboardOverview'
 import ChatInterface from '@/components/patients/ChatInterface'
+import AiOffNotice from '@/components/AiOffNotice'
+import { useAiStatus } from '@/hooks/useAiStatus'
 import { usePatientStore } from '@/store/usePatientStore'
 import { fetchAllDoctors } from '@/lib/doctorApi'
 import { transformApiDoctorToCard } from '@/lib/dataTransformers'
@@ -76,6 +78,7 @@ function PatientsContent() {
   const setSortBy = usePatientStore((state) => state.setSortBy)
   const verifiedOnly = usePatientStore((state) => state.verifiedOnly)
   const setVerifiedOnly = usePatientStore((state) => state.setVerifiedOnly)
+  const ai = useAiStatus()
   const [filtersOpen, setFiltersOpen] = useState(false)
   const setAuthSuccess = usePatientStore((state) => state.setAuthSuccess)
   const isAuthed = usePatientStore((state) => state.isAuthed)
@@ -328,6 +331,8 @@ function PatientsContent() {
     }
 
     if (activeTab === 'CHAT_AI' && isAuthed) {
+      if (ai.loading) return null
+      if (!ai.chat) return <AiOffNotice>To get help, choose a specialist and ask them for an appointment.</AiOffNotice>
       return <ChatInterface />
     }
 
@@ -576,6 +581,7 @@ function PatientAppointments({ isAuthed, openAuthModal }) {
   const router = useRouter()
   const setActiveTab = usePatientStore((state) => state.setActiveTab)
   const { stage } = usePatientActivity()
+  const ai = useAiStatus()
   // All hooks come before the early returns below (loading, error), or React crashes when they change
   const [thread, setThread] = useState(null)
   const [changeFor, setChangeFor] = useState(null)
@@ -639,10 +645,12 @@ function PatientAppointments({ isAuthed, openAuthModal }) {
           <button type="button" onClick={findDoctors} className="min-h-[48px] rounded-control bg-primary px-6 text-[14px] font-semibold text-white transition-colors hover:bg-primary-hover active:bg-primary-pressed">
             Find a specialist
           </button>
-          <button type="button" onClick={() => setActiveTab('CHAT_AI')} className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-control border border-line-strong bg-surface px-6 text-[14px] font-semibold text-ink transition-colors hover:bg-subtle">
-            <Sparkles className="h-4 w-4" aria-hidden="true" />
-            Ask AI
-          </button>
+          {ai.chat && (
+            <button type="button" onClick={() => setActiveTab('CHAT_AI')} className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-control border border-line-strong bg-surface px-6 text-[14px] font-semibold text-ink transition-colors hover:bg-subtle">
+              <Sparkles className="h-4 w-4" aria-hidden="true" />
+              Ask AI
+            </button>
+          )}
         </div>
       </section>
     )
