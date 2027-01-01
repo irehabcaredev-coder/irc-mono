@@ -29,3 +29,7 @@ test('the public field list never includes claims, notes or run details', () => 
     const fields = Object.keys(publicSelect);
     for (const secret of ['claims', 'revisions', 'status', 'runId', 'topicId', 'scheduledFor', 'id']) assert.ok(!fields.includes(secret), secret);
 });
+
+test('the reviewer\'s email never leaves the public API', () => {
+    assert.equal('reviewedBy' in publicSelect, false);
+});
