@@ -4,6 +4,7 @@ import jwt from 'jsonwebtoken';
 import { OnboardingStep, PatientOnboardingStep } from '@prisma/client';
 import { releaseDeletedAccounts } from './account-release';
 import prisma from '../config/prisma';
+import { errorForLog } from '../utils/logSafe';
 import { AppError } from '../utils/AppError';
 import { BAD_REQUEST, INTERNAL_SERVER_ERROR } from '../utils/httpStatusCodes';
 import { PRIVACY_POLICY_VERSION } from '../config/retention';
@@ -207,7 +208,7 @@ const googleAuthForRole = async (googleId: string, email: string, name: string, 
             };
         }
     } catch (error: any) {
-        console.error('Google auth handler error:', error);
+        console.error('Google auth handler error:', errorForLog(error));
         if (error instanceof AppError) throw error;
         throw new AppError('Google authentication failed: ' + error.message, INTERNAL_SERVER_ERROR);
     }

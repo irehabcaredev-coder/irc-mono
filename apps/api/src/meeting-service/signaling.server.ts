@@ -130,7 +130,7 @@ export const setupSignalingServer = (server: HttpServer) => {
             room.participants.set(identity, participant);
 
             console.log(
-                `[signaling] User ${name} (${identity}) joined room ${meetingId}. Total: ${room.participants.size}`
+                `[signaling] ${userType} joined room ${meetingId}. Total: ${room.participants.size}`
             );
 
             // Confirmation and the list of peers already in the room
@@ -237,7 +237,7 @@ export const setupSignalingServer = (server: HttpServer) => {
 
             socket.on('close', (code) => {
                 console.log(
-                    `[signaling] User ${name} (${identity}) disconnected from ${meetingId}. Code: ${code}`
+                    `[signaling] ${userType} disconnected from ${meetingId}. Code: ${code}`
                 );
                 // A newer connection for the same identity replaced this one: leave it alone
                 if (room.participants.get(identity)?.socket !== socket) return;

@@ -1,6 +1,7 @@
 import { Request, Response, NextFunction } from 'express';
 import { AppError } from '../utils/AppError';
 import { INTERNAL_SERVER_ERROR } from '../utils/httpStatusCodes';
+import { errorForLog } from '../utils/logSafe';
 
 const globalErrorHandler = (
   err: any,
@@ -29,7 +30,7 @@ const globalErrorHandler = (
       });
     } else {
       // Programming or other unknown error: don't leak details
-      console.error('ERROR 💥', err);
+      console.error('ERROR 💥', errorForLog(err));
       res.status(500).json({
         status: 'error',
         message: 'Something went very wrong!',
