@@ -69,7 +69,7 @@ export default function Sidebar() {
 
   const handleDeleteAccount = async () => {
     setIsCircleUserOpen(false)
-    if (!confirm('Delete your account? Your personal details, chats and saved specialists are erased now and this cannot be undone. Payment records are kept without your personal details for 7 years, as the law requires.')) return
+    if (!confirm('Delete your account? Your personal details, chats and saved specialists are erased now and this cannot be undone. Your specialists keep their notes of past visits, without your name, phone or email. Payment records are kept without your personal details for 7 years, as the law requires.')) return
     try {
       await deletePatientAccount()
       logout()
