@@ -7,6 +7,7 @@ import { streamCompletion, ChatMessage, ContentPart } from './llm.client';
 import { ALLOWED_FILE_TYPES, attachmentsEnabled, limits, modelFor } from './ai.config';
 import { getMasterPrompt } from './prompt.service';
 import { fileMatchesType } from './file-validation';
+import { assertChatIsOn } from './approved';
 
 const TOO_MANY_REQUESTS = 429;
 const SERVICE_UNAVAILABLE = 503;
@@ -122,6 +123,7 @@ const enforceLimits = async (session: AiSession, hasAttachment: boolean) => {
  * so provider/config errors surface as normal HTTP errors before any streaming headers are sent.
  */
 export const startTurn = async (session: AiSession, input: TurnInput, signal?: AbortSignal) => {
+    assertChatIsOn(); // before anything the person wrote is stored
     const l = limits();
     if ((input.file || input.imageData) && !attachmentsEnabled()) {
         throw new AppError('Image and PDF analysis is not available right now. Please describe it in text.', SERVICE_UNAVAILABLE);
