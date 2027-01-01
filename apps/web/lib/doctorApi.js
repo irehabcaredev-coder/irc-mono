@@ -9,15 +9,14 @@ import { apiPost, apiPut, apiPatch, apiGet, apiDelete, apiPostForm, apiPutForm, 
  * Step 1: Create doctor account with email and password
  * @param {string} email - Doctor email
  * @param {string} password - Doctor password (must meet requirements)
- * @returns {Promise<{success: boolean, data: {doctorId: string, mockOtp?: string}}>}
+ * @returns {Promise<{success: boolean}>} the same answer whether or not the email already has an account
  */
-export async function createDoctorAccount(email, password, consent, confirmOtherRole = false) {
+export async function createDoctorAccount(email, password, consent) {
   try {
     const response = await apiPost('/doctors/onboarding/auth', {
       email: email.trim(),
       password,
       consent: consent === true,
-      ...(confirmOtherRole ? { confirmOtherRole: true } : {}),
     })
     return response
   } catch (error) {

@@ -16,12 +16,9 @@ import { patientLinkValid, readAvatar, removeAvatar, replaceAvatar, uploadAvatar
 const router = Router();
 
 router.post('/onboarding/auth', authLimiter, validate(patientSignupSchema), asyncHandler(async (req: Request, res: Response) => {
-    const { patient } = await patientService.createPatient(req.body);
-    res.status(201).json({ 
-        success: true, 
-        message: 'Account created successfully.', 
-        data: { patientId: patient.id } 
-    });
+    await patientService.createPatient(req.body);
+    // The same answer whether or not the email already has an account, so nothing in it may come from the account
+    res.status(201).json({ success: true, message: 'Check your email.', data: {} });
 }));
 
 router.post('/login', authLimiter, validate(loginSchema), asyncHandler(async (req: Request, res: Response) => {

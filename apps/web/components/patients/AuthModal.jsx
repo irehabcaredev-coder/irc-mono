@@ -55,14 +55,11 @@ export default function AuthModal({ variant = 'modal' }) {
   const [phoneError, setPhoneError] = useState('')
   const [otpError, setOtpError] = useState('')
   const [emailError, setEmailError] = useState('')
-  // Set when this email already has a doctor account: the person is asked whether to log in as a doctor or go on
-  const [otherRoleMessage, setOtherRoleMessage] = useState('')
   const [passwordError, setPasswordError] = useState('')
   const [isLoading, setIsLoading] = useState(false)
   const [otpSent, setOtpSent] = useState(false)
   const [resendTimer, setResendTimer] = useState(0)
   const [patientId, setPatientId] = useState(null)
-  const [mockOtp, setMockOtp] = useState(null) // For dev mode
   const [consent, setConsent] = useState(false) // Privacy Policy accepted
   const [consentError, setConsentError] = useState('')
   const [shareWithDoctors, setShareWithDoctors] = useState(false) // optional: show my details to doctors I view
@@ -120,7 +117,7 @@ export default function AuthModal({ variant = 'modal' }) {
   const isPage = variant === 'page'
   if (!isPage && !authModalOpen) return null
 
-  const handleSendOTP = async (confirmOtherRole = false) => {
+  const handleSendOTP = async () => {
     if (!email || !email.includes('@')) {
       setEmailError('Please enter a valid email address')
       return
@@ -143,23 +140,13 @@ export default function AuthModal({ variant = 'modal' }) {
 
     setEmailError('')
     setPasswordError('')
-    setOtherRoleMessage('')
     setIsLoading(true)
 
     try {
       if (authMode === 'register') {
         // Registration: Create account and send OTP
-        const result = await createPatientAccount(email, password, consent, confirmOtherRole === true)
+        const result = await createPatientAccount(email, password, consent)
         if (result.success && result.data) {
-          const pid = result.data.patientId
-          setPatientId(pid)
-          setTempPatientId(pid) // Persist in store
-          if (typeof window !== 'undefined' && pid) {
-            localStorage.setItem('patient_id', pid)
-          }
-          if (result.data.mockOtp) {
-            setMockOtp(result.data.mockOtp)
-          }
           savePendingSignup('patient', email, 'code')
           setOtpSent(true)
           setAuthStep(2)
@@ -174,14 +161,7 @@ export default function AuthModal({ variant = 'modal' }) {
       }
     } catch (error) {
       if (error instanceof ApiError) {
-        if (error.errorCode === 'OTHER_ROLE_EXISTS') {
-          setOtherRoleMessage(error.message)
-        } else if (error.status === 409) {
-          // The server says whether to log in, reset the password or use Google
-          setEmailError(error.message || 'This email already has an account. Please log in.')
-        } else {
-          setEmailError(error.message || 'Failed to send OTP')
-        }
+        setEmailError(error.message || 'Failed to send OTP')
       } else {
         setEmailError('An error occurred. Please try again.')
       }
@@ -270,10 +250,9 @@ export default function AuthModal({ variant = 'modal' }) {
       }
     } catch (error) {
       if (error instanceof ApiError) {
-        if (error.errorCode === 'GOOGLE_ACCOUNT') {
-          setEmailError(error.message)
-        } else if (error.status === 401) {
-          setEmailError('Invalid email or password')
+        if (error.status === 401) {
+          // The same words whether or not the email has an account
+          setEmailError('Wrong email or password. If you signed up with Google, choose "Continue with Google" below.')
         } else {
           setEmailError(error.message || 'Login failed')
         }
@@ -341,7 +320,6 @@ export default function AuthModal({ variant = 'modal' }) {
     setNameError('')
     setOtpSent(false)
     setPatientId(null)
-    setMockOtp(null)
     replayPendingAction()
   }
 
@@ -438,6 +416,12 @@ export default function AuthModal({ variant = 'modal' }) {
     if (resendTimer > 0) return
     setOtp('')
     setOtpError('')
+    // After the phone reloaded the page the password is gone, and a new code needs it
+    if (!password || !consent) {
+      handleChangeEmail()
+      setPasswordError('Type your password again to get a new code.')
+      return
+    }
     handleSendOTP()
   }
 
@@ -499,7 +483,6 @@ export default function AuthModal({ variant = 'modal' }) {
     setConsentError('')
     setOtpSent(false)
     setPatientId(null)
-    setMockOtp(null)
     setName('')
     setAge('')
     setGender('')
@@ -572,7 +555,7 @@ export default function AuthModal({ variant = 'modal' }) {
                   noValidate
                   onSubmit={(e) => {
                     e.preventDefault()
-                    if (isRegister) handleSendOTP(false)
+                    if (isRegister) handleSendOTP()
                     else handleLogin()
                   }}
                   className="space-y-5"
@@ -599,19 +582,6 @@ export default function AuthModal({ variant = 'modal' }) {
                       <p id="auth-email-error" className="mt-1.5 text-[13px] text-error">
                         {emailError}
                       </p>
-                    )}
-                    {otherRoleMessage && (
-                      <div role="alert" className="mt-3 rounded-control border border-line bg-subtle p-3 text-[14px] text-body">
-                        <p>{otherRoleMessage}</p>
-                        <div className="mt-3 flex flex-wrap gap-2">
-                          <a href="/auth" className="inline-flex min-h-[44px] items-center rounded-control border border-line-strong bg-surface px-4 text-[14px] font-semibold text-ink hover:bg-subtle">
-                            Log in as a specialist
-                          </a>
-                          <button type="button" onClick={() => handleSendOTP(true)} className="inline-flex min-h-[44px] items-center rounded-control border border-line-strong bg-surface px-4 text-[14px] font-semibold text-ink hover:bg-subtle">
-                            Create a patient account
-                          </button>
-                        </div>
-                      </div>
                     )}
                   </div>
 
@@ -776,7 +746,7 @@ export default function AuthModal({ variant = 'modal' }) {
                       className={`${inputCls(!!otpError)} text-center text-[24px] tracking-[0.4em] tabular`}
                     />
                     <p id="signup-otp-hint" className="mt-1.5 text-[13px] text-muted">
-                      We sent a code to {email}.
+                      We sent an email to {email} with your code. It works for 10 minutes.
                     </p>
                     {otpError && (
                       <p role="alert" className="mt-1.5 text-[13px] text-error">
@@ -784,11 +754,6 @@ export default function AuthModal({ variant = 'modal' }) {
                       </p>
                     )}
                   </div>
-                  {mockOtp && (
-                    <p className="rounded-control bg-warning-light px-3 py-2 text-[13px] text-warning-text">
-                      <strong>Test mode:</strong> use code {mockOtp}
-                    </p>
-                  )}
                   <button type="button" onClick={handleVerifyOTP} disabled={otp.length !== 6 || isLoading} className={primaryBtn}>
                     {isLoading ? <BusyLabel>Verifying...</BusyLabel> : 'Verify and continue'}
                   </button>
@@ -803,6 +768,12 @@ export default function AuthModal({ variant = 'modal' }) {
                       className={`min-h-[44px] ${linkBtn} disabled:cursor-not-allowed disabled:text-muted`}
                     >
                       {resendTimer > 0 ? `Send again in ${resendTimer}s` : 'Send the code again'}
+                    </button>
+                  </div>
+                  <div className="rounded-control bg-subtle p-3 text-[14px] text-body">
+                    <p>No code in the email? Then you already have an account, and the email tells you how to log in.</p>
+                    <button type="button" onClick={() => switchMode('login')} className={`mt-1 min-h-[44px] ${linkBtn}`}>
+                      Go to log in
                     </button>
                   </div>
                 </div>

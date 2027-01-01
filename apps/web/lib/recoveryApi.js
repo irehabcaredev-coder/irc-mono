@@ -8,7 +8,7 @@ import { apiPost } from './apiClient'
 /** Sends a code to the email if it has an account. The answer is the same either way, so it never says which. */
 export const requestPasswordReset = (email) => apiPost('/auth/forgot-password', { email: email.trim() }, { skipAuth: true })
 
-/** Checks the 6-digit code. Five wrong tries cancel it (the error's errorCode is TOO_MANY_ATTEMPTS). */
+/** Checks the 6-digit code. Five wrong tries cancel it; the answer stays the same, so it does not show who has an account. */
 export const checkResetCode = (email, otp) => apiPost('/auth/verify-reset-otp', { email: email.trim(), otp: otp.trim() }, { skipAuth: true })
 
 /** Sets the new password with a code that was checked */

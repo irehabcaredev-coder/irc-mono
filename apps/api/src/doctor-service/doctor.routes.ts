@@ -50,12 +50,9 @@ const onboardingDoctorId = (req: AuthenticatedRequest): string => {
 
 // Auth Routes for Doctor
 router.post('/onboarding/auth', authLimiter, validate(doctorSignupSchema), asyncHandler(async (req: Request, res: Response) => {
-    const { doctor } = await doctorService.createDoctor(req.body);
-    res.status(201).json({ 
-        success: true, 
-        message: 'Account created successfully.', 
-        data: { doctorId: doctor.id } 
-    });
+    await doctorService.createDoctor(req.body);
+    // The same answer whether or not the email already has an account, so nothing in it may come from the account
+    res.status(201).json({ success: true, message: 'Check your email.', data: {} });
 }));
 
 router.post('/login', authLimiter, validate(loginSchema), asyncHandler(async (req: Request, res: Response) => {

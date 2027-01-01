@@ -9,9 +9,9 @@ import { apiPost, apiGet, apiDelete, apiPatch, apiPutForm, ApiError } from './ap
  * Step 1: Create patient account with email and password
  * @param {string} email - Patient email
  * @param {string} password - Patient password (must meet requirements)
- * @returns {Promise<{success: boolean, data: {patientId: string, mockOtp?: string}}>}
+ * @returns {Promise<{success: boolean}>} the same answer whether or not the email already has an account
  */
-export async function createPatientAccount(email, password, consent, confirmOtherRole = false) {
+export async function createPatientAccount(email, password, consent) {
   try {
     const response = await apiPost(
       '/patients/onboarding/auth',
@@ -19,7 +19,6 @@ export async function createPatientAccount(email, password, consent, confirmOthe
         email: email.trim(),
         password,
         consent: consent === true,
-        ...(confirmOtherRole ? { confirmOtherRole: true } : {}),
       },
       { skipAuth: true, usePatientToken: false } // Registration doesn't require auth
     )

@@ -56,13 +56,7 @@ export default function ForgotPasswordFlow({ initialEmail = '', onBack, onDone }
       setInfo('Code accepted. Choose your new password.')
       setStep(2)
     } catch (e) {
-      const reason = fail(e, 'That code did not work. Please try again.')
-      // Five wrong tries cancel the code: send them back to ask for a new one
-      if (reason === 'TOO_MANY_ATTEMPTS') {
-        setStep(0)
-        setCode('')
-        setInfo('')
-      }
+      fail(e, 'That code did not work. Please try again.')
     } finally {
       setBusy(false)
     }
@@ -78,7 +72,7 @@ export default function ForgotPasswordFlow({ initialEmail = '', onBack, onDone }
       onDone?.(email)
     } catch (e) {
       const reason = fail(e, 'We could not change the password. Please try again.')
-      if (reason === 'TOO_MANY_ATTEMPTS' || reason === 'INVALID_OTP') {
+      if (reason === 'INVALID_OTP') {
         setStep(0)
         setCode('')
         setPassword('')

@@ -53,13 +53,10 @@ export default function AuthPage() {
   const [password, setPassword] = useState('')
   const [otpSent, setOtpSent] = useState(false)
   const [otp, setOtp] = useState('')
-  const [doctorId, setDoctorId] = useState(null)
   const [consent, setConsent] = useState(false) // Privacy Policy and Terms accepted
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
-  // Set when this email already has a patient account: asks whether to log in as a patient or go on
-  const [otherRoleMessage, setOtherRoleMessage] = useState('')
 
   const handleLogin = async (e) => {
     e.preventDefault()
@@ -111,10 +108,9 @@ export default function AuthPage() {
       }
     } catch (err) {
       if (err instanceof ApiError) {
-        if (err.errorCode === 'GOOGLE_ACCOUNT') {
-          setError(err.message)
-        } else if (err.errorCode === 'INVALID_CREDENTIALS' || err.status === 401) {
-          setError('Invalid email or password. Please try again.')
+        if (err.status === 401) {
+          // The same words whether or not the email has an account
+          setError('Wrong email or password. If you signed up with Google, choose "Continue with Google" below.')
         } else {
           setError(err.message || 'Login failed. Please try again.')
         }
@@ -126,11 +122,10 @@ export default function AuthPage() {
     }
   }
 
-  const handleCreateAccount = async (e, confirmOtherRole = false) => {
+  const handleCreateAccount = async (e) => {
     e?.preventDefault?.()
     setError('')
     setSuccess('')
-    setOtherRoleMessage('')
 
     if (!email || !email.includes('@')) {
       setError('Please enter a valid email address')
@@ -159,29 +154,40 @@ export default function AuthPage() {
 
     setLoading(true)
     try {
-      const result = await createDoctorAccount(email, password, consent, confirmOtherRole === true)
+      const result = await createDoctorAccount(email, password, consent)
       if (result.success && result.data) {
-        setDoctorId(result.data.doctorId)
         savePendingSignup('doctor', email, 'code')
-        setSuccess('Account created! Check your email for the verification code.')
         setOtpSent(true)
+        return true
       }
     } catch (err) {
       if (err instanceof ApiError) {
-        if (err.errorCode === 'OTHER_ROLE_EXISTS') {
-          setOtherRoleMessage(err.message)
-        } else if (err.status === 409) {
-          // The server says whether to log in, reset the password or use Google
-          setError(err.message || 'This email already has an account. Please log in.')
-        } else {
-          setError(err.message || 'Failed to create account. Please try again.')
-        }
+        setError(err.message || 'Failed to create account. Please try again.')
       } else {
         setError('Failed to create account. Please try again.')
       }
     } finally {
       setLoading(false)
     }
+  }
+
+  const backToForm = () => {
+    clearPendingSignup()
+    setOtpSent(false)
+    setOtp('')
+    setError('')
+    setSuccess('')
+  }
+
+  const handleResendCode = async () => {
+    // After the phone reloaded the page the password is gone, and a new code needs it
+    if (!password || !consent) {
+      backToForm()
+      setError('Type your password again to get a new code.')
+      return
+    }
+    setOtp('')
+    if (await handleCreateAccount()) setSuccess('We sent the email again.')
   }
 
   const handleVerifyOTP = async (e) => {
@@ -219,13 +225,7 @@ export default function AuthPage() {
       }
     } catch (err) {
       if (err instanceof ApiError) {
-        if (err.errorCode === 'INVALID_OTP') {
-          setError('Invalid verification code. Please check and try again.')
-        } else if (err.errorCode === 'OTP_EXPIRED') {
-          setError('Verification code has expired. Please create a new account to get a new code.')
-        } else {
-          setError(err.message || 'Verification failed. Please try again.')
-        }
+        setError(err.message || 'Verification failed. Please try again.')
       } else {
         setError('Verification failed. Please try again.')
       }
@@ -253,7 +253,6 @@ export default function AuthPage() {
     setOtp('')
     setEmail('')
     setPassword('')
-    setDoctorId(null)
     setError('')
     setSuccess('')
     setConsentError('')
@@ -289,19 +288,6 @@ export default function AuthPage() {
             <p role="alert" className="mt-5 rounded-control bg-error-light p-3 text-[14px] text-error">
               {error}
             </p>
-          )}
-          {otherRoleMessage && (
-            <div role="alert" className="mt-5 rounded-control border border-line bg-subtle p-3 text-[14px] text-body">
-              <p>{otherRoleMessage}</p>
-              <div className="mt-3 flex flex-wrap gap-2">
-                <a href="/login" className="inline-flex min-h-[44px] items-center rounded-control border border-line-strong bg-surface px-4 text-[14px] font-semibold text-ink hover:bg-subtle">
-                  Log in as a patient
-                </a>
-                <button type="button" onClick={() => handleCreateAccount(null, true)} className="inline-flex min-h-[44px] items-center rounded-control border border-line-strong bg-surface px-4 text-[14px] font-semibold text-ink hover:bg-subtle">
-                  Create a specialist account
-                </button>
-              </div>
-            </div>
           )}
           {success && (
             <p role="status" className="mt-5 rounded-control bg-success-light p-3 text-[14px] text-success-text">
@@ -480,7 +466,7 @@ export default function AuthPage() {
                   className={`${inputCls} text-center text-[24px] tracking-[0.4em] tabular`}
                 />
                 <p id="otp-hint" className="mt-1.5 text-[13px] text-muted">
-                  We sent a code to {email}.
+                  We sent an email to {email} with your code. It works for 10 minutes.
                 </p>
               </div>
 
@@ -488,20 +474,21 @@ export default function AuthPage() {
                 {loading ? <BusyLabel>Verifying...</BusyLabel> : 'Verify and continue'}
               </button>
 
-              <button
-                type="button"
-                onClick={() => {
-                  clearPendingSignup()
-                  setOtpSent(false)
-                  setOtp('')
-                  setDoctorId(null)
-                  setError('')
-                  setSuccess('')
-                }}
-                className="min-h-[44px] w-full text-[14px] font-semibold text-primary hover:text-primary-hover"
-              >
-                Use a different email
-              </button>
+              <div className="rounded-control bg-subtle p-3 text-[14px] text-body">
+                <p>No code in the email? Then you already have an account, and the email tells you how to log in.</p>
+                <button type="button" onClick={() => switchMode('login')} className={`mt-1 min-h-[44px] ${linkBtn}`}>
+                  Go to log in
+                </button>
+              </div>
+
+              <div className="flex items-center justify-between text-[14px]">
+                <button type="button" onClick={backToForm} className={`min-h-[44px] ${linkBtn}`}>
+                  Use a different email
+                </button>
+                <button type="button" onClick={handleResendCode} disabled={loading} className={`min-h-[44px] ${linkBtn} disabled:cursor-not-allowed disabled:text-muted`}>
+                  Send the code again
+                </button>
+              </div>
             </form>
           )}
         </div>

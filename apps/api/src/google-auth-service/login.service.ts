@@ -1,3 +1,4 @@
+import { randomUUID } from 'crypto';
 import bcrypt from 'bcrypt';
 import { Doctor, Patient } from '@prisma/client';
 import prisma from '../config/prisma';
@@ -7,6 +8,9 @@ import { generateToken } from './auth.service';
 import { startComplianceGraceIfNeeded } from '../doctor-service/rci.service';
 
 export type Role = 'patient' | 'doctor';
+
+// Compared with when there is no password to compare with
+const NO_PASSWORD = bcrypt.hash(randomUUID(), 10);
 
 export type LoginResult =
     | { role: 'patient'; patient: Patient; token: string }
@@ -24,22 +28,14 @@ export const loginAnyRole = async (email: string, password: string, page: Role):
         prisma.doctor.findFirst({ where: { email, deletedAt: null } }),
     ]);
 
+    // Always two comparisons, so an email without an account (or without a password) takes as long to refuse as a real one
+    const [patientOk, doctorOk] = await Promise.all([patient, doctor].map(async (a) => bcrypt.compare(password, a?.password ?? (await NO_PASSWORD))));
     const matches: Role[] = [];
-    if (patient?.password && (await bcrypt.compare(password, patient.password))) matches.push('patient');
-    if (doctor?.password && (await bcrypt.compare(password, doctor.password))) matches.push('doctor');
+    if (patient?.password && patientOk) matches.push('patient');
+    if (doctor?.password && doctorOk) matches.push('doctor');
 
-    if (matches.length === 0) {
-        // Every account on this email was made with Google and has no password: say so instead of "invalid"
-        const accounts = [patient, doctor].filter(Boolean) as Array<Patient | Doctor>;
-        if (accounts.length > 0 && accounts.every((a) => !a.password)) {
-            throw new AppError(
-                'This email signs in with Google. Please choose "Continue with Google" instead of a password.',
-                UNAUTHORIZED,
-                'GOOGLE_ACCOUNT',
-            );
-        }
-        throw new AppError('Invalid credentials', UNAUTHORIZED);
-    }
+    // The same words for everyone. Saying "this email signs in with Google" would confirm that the email has an account.
+    if (matches.length === 0) throw new AppError('Wrong email or password. If you signed up with Google, choose "Continue with Google".', UNAUTHORIZED);
 
     const role = matches.includes(page) ? page : matches[0];
     if (role === 'doctor') {

@@ -6,55 +6,43 @@ import { avatarUrlFor, removeAvatar } from '../file-service/avatar.service';
 import { presentDoctor } from '../doctor-service/doctorPrivacy';
 import bcrypt from 'bcrypt';
 import { AppError } from '../utils/AppError';
-import { accountExistsError, warnIfOtherRoleExists } from '../google-auth-service/signup.guard';
+import { checkSignupCode, sendAlreadyRegistered, sendSignupCode } from '../google-auth-service/signup.guard';
 import { releaseDeletedAccounts } from '../google-auth-service/account-release';
-import { BAD_REQUEST, NOT_FOUND, UNAUTHORIZED, CONFLICT, INTERNAL_SERVER_ERROR } from '../utils/httpStatusCodes';
-import * as emailService from '../email-service/email.service';
+import { NOT_FOUND, UNAUTHORIZED, CONFLICT, INTERNAL_SERVER_ERROR } from '../utils/httpStatusCodes';
 import { PRIVACY_POLICY_VERSION } from '../config/retention';
 import { generateToken } from '../google-auth-service/auth.service';
-import { generateOTP, hashOtp, otpMatches } from '../utils/otp';
+import { generateOTP, hashOtp } from '../utils/otp';
 
-export const createPatient = async (data: any) => {
+/**
+ * Starts a sign-up. The caller learns nothing about whether the email already has an account (see signup.guard.ts), and
+ * the same work is done either way, so the time it takes does not show it either.
+ */
+export const createPatient = async (data: { email: string; password: string }) => {
     try {
-        const { email, password } = data;
-        const consent = { privacyConsentAt: new Date(), privacyConsentVersion: PRIVACY_POLICY_VERSION };
+        const { email } = data;
         await releaseDeletedAccounts(email);
-        const existingPatient = await prisma.patient.findUnique({ where: { email } });
-        await warnIfOtherRoleExists(email, 'patient', existingPatient, data.confirmOtherRole);
+        const password = await bcrypt.hash(data.password, 10);
+        const existing = await prisma.patient.findUnique({ where: { email }, select: { password: true, onboardingStep: true } });
 
-        if (existingPatient) {
-            if (existingPatient.onboardingStep !== PatientOnboardingStep.PERSONAL_INFO_COMPLETE) {
-                 const otp = generateOTP();
-                 const otpExpiry = new Date(Date.now() + 10 * 60 * 1000);
-                 const hashedPassword = await bcrypt.hash(password, 10);
-                const updated = await prisma.patient.update({
-                    where: { email },
-                    data: { password: hashedPassword, otp: hashOtp(otp), otpExpiry, onboardingStep: PatientOnboardingStep.EMAIL_VERIFIED, ...consent }
-                });
-                await emailService.sendEmail(email, 'Your Verification Code', `<p>Your OTP is ${otp}</p>`);
-                return { patient: updated, otp };
-            }
-            throw accountExistsError(existingPatient);
+        // Only an account still waiting for its email code can be signed up again (new password, new code). Once the email
+        // is verified the account is theirs: changing its password or progress here would let anyone who knows the email wipe it.
+        if (existing && existing.onboardingStep !== PatientOnboardingStep.EMAIL_VERIFIED) {
+            await sendAlreadyRegistered(email, 'patient', !!existing.password);
+            return;
         }
 
-        const otp = generateOTP();
-        const otpExpiry = new Date(Date.now() + 10 * 60 * 1000);
-        const hashedPassword = await bcrypt.hash(password, 10);
-
-        const patient = await prisma.patient.create({
-            data: {
-                email,
-                password: hashedPassword,
-                otp: hashOtp(otp),
-                otpExpiry,
-                onboardingStep: PatientOnboardingStep.EMAIL_VERIFIED,
-                ...consent
-            }
-        });
-
-        await emailService.sendEmail(email, 'Your Verification Code', `<p>Your OTP is ${otp}</p>`);
-
-        return { patient, otp };
+        const code = generateOTP();
+        const fields = {
+            password,
+            otp: hashOtp(code),
+            otpExpiry: new Date(Date.now() + 10 * 60 * 1000),
+            otpAttempts: 0,
+            onboardingStep: PatientOnboardingStep.EMAIL_VERIFIED,
+            privacyConsentAt: new Date(),
+            privacyConsentVersion: PRIVACY_POLICY_VERSION,
+        };
+        await prisma.patient.upsert({ where: { email }, update: fields, create: { email, ...fields } });
+        await sendSignupCode(email, 'patient', code);
     } catch (error: any) {
         if (error instanceof AppError) throw error;
         throw new AppError('Error creating patient: ' + error.message, INTERNAL_SERVER_ERROR);
@@ -63,18 +51,12 @@ export const createPatient = async (data: any) => {
 
 export const verifyOtp = async (email: string, otp: string) => {
     try {
-        const patient = await prisma.patient.findUnique({ where: { email } });
-        if (!patient) throw new AppError('Invalid OTP', BAD_REQUEST);
-        if (!otpMatches(patient.otp, otp)) throw new AppError('Invalid OTP', BAD_REQUEST);
-        if (patient.otpExpiry && new Date() > patient.otpExpiry) throw new AppError('OTP Expired', BAD_REQUEST);
-
-        const updated = await prisma.patient.update({
+        await checkSignupCode(email, 'patient', otp);
+        const patient = await prisma.patient.update({
             where: { email },
-            data: { otp: null, otpExpiry: null, onboardingStep: PatientOnboardingStep.PERSONAL_INFO_COMPLETE }
+            data: { otp: null, otpExpiry: null, otpAttempts: 0, onboardingStep: PatientOnboardingStep.PERSONAL_INFO_COMPLETE }
         });
-
-        const token = generateToken(patient.id, patient.email, 'patient');
-        return { patient: updated, token };
+        return { patient, token: generateToken(patient.id, patient.email, 'patient') };
     } catch (error: any) {
         if (error instanceof AppError) throw error;
         throw new AppError('Error verifying OTP: ' + error.message, INTERNAL_SERVER_ERROR);
