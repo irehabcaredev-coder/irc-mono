@@ -3,6 +3,7 @@ import prisma from '../config/prisma';
 import { AppError } from '../utils/AppError';
 import { BAD_REQUEST, FORBIDDEN, NOT_FOUND, UNAUTHORIZED } from '../utils/httpStatusCodes';
 import { OptionalUser } from '../middlewares/optionalAuth';
+import { isAccountActive } from '../utils/accountStatus';
 import { streamCompletion, ChatMessage, ContentPart } from './llm.client';
 import { ALLOWED_FILE_TYPES, attachmentsEnabled, limits, modelFor } from './ai.config';
 import { getMasterPrompt } from './prompt.service';
@@ -35,6 +36,10 @@ export const requireSession = async (sessionId: string | undefined): Promise<AiS
     if (!sessionId || !UUID.test(sessionId)) throw new AppError('Session required', UNAUTHORIZED);
     const session = await prisma.aiSession.findUnique({ where: { id: sessionId } });
     if (!session) throw new AppError('Session expired', UNAUTHORIZED);
+    // A signed-in person's chat key stops working when their password is reset or the account is deleted, like their login
+    if (session.userId && !(await isAccountActive(session.userType, session.userId, Math.floor(session.createdAt.getTime() / 1000)))) {
+        throw new AppError('Session expired', UNAUTHORIZED);
+    }
     return session;
 };
 
