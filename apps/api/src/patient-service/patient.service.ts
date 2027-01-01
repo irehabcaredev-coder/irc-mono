@@ -181,7 +181,7 @@ export const getSavedDoctors = async (patientId: string) => {
         });
         
         if (!patient) throw new AppError('Patient not found', NOT_FOUND);
-        return patient.savedDoctors.map((d) => presentDoctor(d));
+        return patient.savedDoctors.map((d) => presentDoctor(d, null, { contact: true }));
     } catch (error: any) {
         if (error instanceof AppError) throw error;
         throw new AppError('Error fetching saved doctors: ' + error.message, INTERNAL_SERVER_ERROR);
@@ -254,5 +254,5 @@ export const getMyRequests = async (patientId: string) => {
             },
         },
     });
-    return leads.map((l) => ({ id: l.id, requestedAt: l.requestedAt, note: l.requestNote, doctor: presentDoctor(l.doctor) }));
+    return leads.map((l) => ({ id: l.id, requestedAt: l.requestedAt, note: l.requestNote, doctor: presentDoctor(l.doctor, null, { contact: true }) }));
 };

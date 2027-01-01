@@ -7,18 +7,22 @@ export const HIDDEN_NAME = 'Verification pending';
 
 // Bank details live in their own record now; the old columns are never sent to anyone, not even the doctor
 const SECRET_FIELDS = ['password', 'otp', 'otpExpiry', 'otpAttempts', 'passwordChangedAt', 'googleId', 'bankAccountNumber', 'bankIfsc', 'bankBeneficiaryName', 'profileImageKey'];
-const PRIVATE_FIELDS = ['razorpayAccountId', 'certificationNumber', 'certificationType', 'stateLicenseNumber', 'postalCode', 'countrySelectedAt'];
+const PRIVATE_FIELDS = ['razorpayAccountId', 'certificationNumber', 'certificationType', 'stateLicenseNumber', 'postalCode', 'countrySelectedAt', 'email', 'contactConsentAt', 'privacyConsentAt', 'privacyConsentVersion', 'deletedAt'];
 
 /**
  * Shapes a doctor record for a reader. Secrets never leave the server; payout details and
  * unverified names are only visible to the doctor themselves.
  */
-export const presentDoctor = <T extends Record<string, any>>(doctor: T, viewerDoctorId?: string | null) => {
+/** Phone and WhatsApp numbers: never for guests or other clinicians. Only the owner and a signed-in patient get them. */
+const CONTACT_FIELDS = ['contactNumber', 'whatsappNumber'];
+
+export const presentDoctor = <T extends Record<string, any>>(doctor: T, viewerDoctorId?: string | null, opts: { contact?: boolean } = {}) => {
     const isOwner = !!viewerDoctorId && viewerDoctorId === doctor.id;
     const out: Record<string, any> = { ...doctor };
     const imageUrl = doctor.id ? avatarUrlFor('doctor', doctor.id, doctor.profileImageKey) : null;
     for (const f of SECRET_FIELDS) delete out[f];
     if (!isOwner) for (const f of PRIVATE_FIELDS) delete out[f];
+    if (!isOwner && !opts.contact) for (const f of CONTACT_FIELDS) delete out[f];
     // Areas of expertise are shown on the public profile (they are also what search matches on)
 
     out.profileImageUrl = imageUrl;
