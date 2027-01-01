@@ -98,12 +98,12 @@ router.delete('/me', authenticateJWT, asyncHandler(async (req: AuthenticatedRequ
 // Saved Doctors
 router.post('/saved-doctors', authenticateJWT, asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
     const result = await patientService.saveDoctor(requirePatient(req), req.body.doctorId);
-    res.json({ success: true, data: result });
+    res.json({ success: true, data: patientService.presentPatient(result) });
 }));
 
 router.delete('/saved-doctors', authenticateJWT, asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
     const result = await patientService.unsaveDoctor(requirePatient(req), req.body.doctorId);
-    res.json({ success: true, data: result });
+    res.json({ success: true, data: patientService.presentPatient(result) });
 }));
 
 router.get('/:patientId/saved-doctors', authenticateJWT, asyncHandler(async (req: AuthenticatedRequest, res: Response) => {

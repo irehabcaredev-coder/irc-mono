@@ -127,7 +127,7 @@ router.post('/onboarding/personal-info', authenticateJWT, validate(onboardingPer
     if (!current?.countrySelectedAt) throw new AppError('Choose your country first', BAD_REQUEST);
     await rciService.assertRciVerified(doctorId);
     const updated = await doctorService.updateDoctorProfile(doctorId, { ...data, contactConsentAt: new Date(), onboardingStep: 'PROFESSIONAL_INFO_COMPLETE' }); 
-    res.json({ success: true, data: updated });
+    res.json({ success: true, data: presentDoctor(updated, doctorId) });
 }));
 
 router.post('/onboarding/professional-info', authenticateJWT, validate(onboardingProfessionalInfoSchema), asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
@@ -155,7 +155,7 @@ router.post('/onboarding/professional-info', authenticateJWT, validate(onboardin
         credential = { certificationType, certificationNumber: certNumber || null, stateLicenseNumber: stateLicenseNumber?.trim() || null };
     }
     const updated = await doctorService.updateDoctorProfile(doctorId, { ...professional, ...credential, concerns, ...(professional.ageGroups ? { ageGroups: [...new Set(professional.ageGroups)] } : {}), onboardingStep: 'AVAILABILITY_COMPLETE' }); 
-    res.json({ success: true, data: updated });
+    res.json({ success: true, data: presentDoctor(updated, doctorId) });
 }));
 
 router.post('/onboarding/availability', authenticateJWT, validate(onboardingAvailabilitySchema), asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
