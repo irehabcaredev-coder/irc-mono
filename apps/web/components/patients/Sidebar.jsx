@@ -5,6 +5,7 @@ import { useRouter, usePathname } from 'next/navigation'
 import { Bookmark, Calendar, ChevronUp, CircleUser, LayoutDashboard, Search, Sparkles } from 'lucide-react'
 import { usePatientStore } from '@/store/usePatientStore'
 import { usePatientActivity } from '@/hooks/usePatientActivity'
+import { useAiStatus } from '@/hooks/useAiStatus'
 import { deletePatientAccount } from '@/lib/patientApi'
 import { patientViewUrl } from '@/lib/patientViews'
 
@@ -24,6 +25,7 @@ export default function Sidebar() {
   const setActiveTab = usePatientStore((state) => state.setActiveTab)
   const logout = usePatientStore((state) => state.logout)
   const activity = usePatientActivity()
+  const ai = useAiStatus()
   const [isCircleUserOpen, setIsCircleUserOpen] = useState(false)
   const settingsRef = useRef(null)
   const phoneAccountRef = useRef(null)
@@ -67,7 +69,7 @@ export default function Sidebar() {
 
   const handleDeleteAccount = async () => {
     setIsCircleUserOpen(false)
-    if (!confirm('Delete your account? Your personal details, chats and saved specialists are erased now and this cannot be undone. Payment records are kept without your personal details for 7 years, as the law requires.')) return
+    if (!confirm('Delete your account? Your personal details, chats and saved specialists are erased now and this cannot be undone. Your specialists keep their notes of past visits, without your name, phone or email. Payment records are kept without your personal details for 7 years, as the law requires.')) return
     try {
       await deletePatientAccount()
       logout()
@@ -77,7 +79,7 @@ export default function Sidebar() {
   }
 
   // The current place always shows, even before it has content, so the menu never loses track of where you are
-  const visibleTabs = TABS.filter((tab) => !tab.when || isActive(tab.id) || (!activity.loading && tab.when(activity)))
+  const visibleTabs = TABS.filter((tab) => tab.id !== 'CHAT_AI' || ai.chat).filter((tab) => !tab.when || isActive(tab.id) || (!activity.loading && tab.when(activity)))
   const phoneTabs = visibleTabs.filter((tab) => !tab.phoneInAccount)
 
   const navItem = (tab, onAfter) => {

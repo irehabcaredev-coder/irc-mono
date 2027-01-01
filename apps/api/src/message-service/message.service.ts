@@ -87,7 +87,7 @@ export const sendMessage = async (party: Party, otherId: string, body: string) =
             await emailService.sendEmail(
                 lead.doctor.email,
                 'A patient sent you a note',
-                `<p>${escapeHtml(lead.patient.name ?? 'A patient')} sent you a note. You can reply when it suits you.</p>
+                `<p>A patient sent you a note. You can reply when it suits you.</p>
                  <p><a href="${app}/dashboard/leads">Read it in your dashboard</a></p>`,
             );
         } else {

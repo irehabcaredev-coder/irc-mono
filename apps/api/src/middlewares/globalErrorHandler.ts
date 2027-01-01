@@ -1,6 +1,7 @@
 import { Request, Response, NextFunction } from 'express';
 import { AppError } from '../utils/AppError';
 import { INTERNAL_SERVER_ERROR } from '../utils/httpStatusCodes';
+import { errorForLog } from '../utils/logSafe';
 
 const globalErrorHandler = (
   err: any,
@@ -20,19 +21,19 @@ const globalErrorHandler = (
       stack: err.stack,
     });
   } else {
-    // Production: don't leak stack traces
-    if (err.isOperational) {
+    // Production: don't leak stack traces. A 500 is a fault of ours, and its message often carries the database's own
+    // words (table names, values), so it goes to the log and the person gets a plain sentence.
+    if (err.isOperational && err.statusCode !== INTERNAL_SERVER_ERROR) {
       res.status(err.statusCode).json({
         status: err.status,
         message: err.message,
         code: err.code,
       });
     } else {
-      // Programming or other unknown error: don't leak details
-      console.error('ERROR 💥', err);
+      console.error('ERROR 💥', errorForLog(err));
       res.status(500).json({
         status: 'error',
-        message: 'Something went very wrong!',
+        message: 'Something went wrong on our side. Please try again.',
       });
     }
   }

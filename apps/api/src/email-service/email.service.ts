@@ -1,4 +1,5 @@
 import nodemailer, { Transporter } from 'nodemailer';
+import { withoutEmails } from '../utils/logSafe';
 
 // Sends through Gmail SMTP with an App Password (Google Account -> Security -> 2-Step Verification -> App passwords).
 // EMAIL_USER is the Gmail address; Gmail sends as that account whatever the From header says.
@@ -75,10 +76,11 @@ export const sendEmail = async (to: string, subject: string, htmlContent: string
             subject,
             html: wrapEmail(htmlContent),
         });
-        console.log(`✅ Email sent successfully to ${to}`);
+        // Never who it went to: an address in the log says this person has an account on a health site
+        console.log(`✅ Email sent: ${subject}`);
         return true;
     } catch (error: any) {
-        console.error(`❌ Email send error: ${error.message}`);
+        console.error(`❌ Email send error (${subject}): ${withoutEmails(String(error.message))}`);
         return false;
     }
 };

@@ -56,7 +56,7 @@ const secondaryButton =
 const primaryButton =
   'inline-flex min-h-[44px] items-center justify-center gap-2 rounded-control bg-primary px-5 text-[14px] font-semibold text-white transition-colors hover:bg-primary-hover active:bg-primary-pressed'
 const iconButton =
-  'inline-flex min-h-[44px] shrink-0 items-center gap-2 rounded-control border border-line-strong bg-surface px-3 text-[14px] font-semibold transition-colors'
+  'inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 rounded-control border border-line-strong bg-surface px-3 text-[14px] font-semibold transition-colors'
 
 /**
  * The patient's home. It shows only what applies to them, in the order they are most likely to want it:
@@ -121,7 +121,8 @@ export default function DashboardOverview() {
                       <p className="truncate text-[16px] font-semibold text-ink">{withTitle(r.doctor.name || '')}</p>
                       <p className="text-[14px] text-body">Asked {timeAgo(r.requestedAt)}</p>
                     </div>
-                    <div className="flex w-full items-center gap-2 sm:w-auto">
+                    {/* Four buttons: two rows of two on a phone, one row on a wider screen */}
+                    <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:items-center">
                       <a href={`tel:${r.doctor.contactNumber}`} className={`${iconButton} text-primary hover:border-primary hover:bg-primary-light`} aria-label={`Call ${r.doctor.name}`}>
                         <Phone className="h-5 w-5" aria-hidden="true" />
             Call

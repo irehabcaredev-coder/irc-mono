@@ -3,8 +3,8 @@ import prisma from '../config/prisma';
 import { AppError } from '../utils/AppError';
 import { BAD_REQUEST, NOT_FOUND, INTERNAL_SERVER_ERROR } from '../utils/httpStatusCodes';
 import * as emailService from '../email-service/email.service';
-import * as aiService from '../ai-service/ai.service';
 import { withDoctorTitle } from '../utils/names';
+import { presentLead } from './leadPrivacy';
 
 const escapeHtml = (v: string) => v.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
@@ -29,11 +29,9 @@ export const registerProfileView = async (doctorId: string, patientId: string) =
         let shouldSendEmail = false;
 
         if (!existingLead) {
-            const newLead = await prisma.lead.create({
+            await prisma.lead.create({
                 data: { doctorId, patientId, viewedAt: now }
             });
-            // Score the lead in the background; failures are logged inside and never affect the request
-            void aiService.qualifyLead(newLead.id);
             shouldSendEmail = true;
         } else {
             // A returning viewer only triggers another email after a day
@@ -145,17 +143,7 @@ export const getLeadsForDoctor = async (doctorId: string, page: number = 1, limi
         ]);
 
         // Name, phone and health concerns are shown only when the patient explicitly agreed to share them
-        const data = leads.map((lead) => {
-            const { shareContactWithDoctors, ...patient } = lead.patient;
-            // Details are shared when the patient asked this doctor for an appointment, or opted in generally
-            const shared = !!lead.requestedAt || shareContactWithDoctors === true;
-            return {
-                ...lead,
-                patient: shared
-                    ? { ...patient, contactShared: true }
-                    : { id: patient.id, name: null, phone: null, city: null, state: null, age: null, gender: null, issues: [], contactShared: false },
-            };
-        });
+        const data = leads.map(presentLead);
 
         return {
             data,

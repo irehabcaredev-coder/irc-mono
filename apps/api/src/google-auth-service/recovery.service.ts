@@ -58,14 +58,12 @@ export const requestReset = async (email: string) => {
  * step per account, so many guesses sent at the same moment still add up to five. A right code gives its try back.
  * Five wrong tries cancel the code: a new one has to be requested.
  */
-const checkCode = async (email: string, code: string): Promise<Account[]> => {
+export const checkCodeFor = async (accounts: Account[], code: string): Promise<Account[]> => {
     const now = new Date();
-    const live = (await accountsFor(email)).filter((a) => a.otp && a.otpExpiry && a.otpExpiry > now);
-    const invalid = () => new AppError('That code did not work. Check it and try again, or ask for a new code.', BAD_REQUEST, 'INVALID_OTP');
-    const tooMany = () => new AppError('Too many wrong codes. Please ask for a new code.', 429, 'TOO_MANY_ATTEMPTS');
-
-    if (live.length === 0) throw invalid();
-    if (live.every((a) => a.otpAttempts >= MAX_OTP_ATTEMPTS)) throw tooMany();
+    const live = accounts.filter((a) => a.otp && a.otpExpiry && a.otpExpiry > now);
+    // One answer for a wrong code, a cancelled code and an email without an account. A separate "too many tries" answer
+    // could only come from a real account, so it would show who has one.
+    const invalid = () => new AppError('That code did not work. Check it and try again. After five wrong tries a code is cancelled and you need to ask for a new one.', BAD_REQUEST, 'INVALID_OTP');
 
     const matched: Account[] = [];
     const used: Array<{ account: Account; attempts: number }> = [];
@@ -82,15 +80,15 @@ const checkCode = async (email: string, code: string): Promise<Account[]> => {
         return matched;
     }
 
-    let cancelled = false;
     for (const { account, attempts } of used) {
         if (attempts >= MAX_OTP_ATTEMPTS) {
             await table(account.kind).update({ where: { id: account.id }, data: { otp: null, otpExpiry: null, otpAttempts: 0 } });
-            cancelled = true;
         }
     }
-    throw cancelled ? tooMany() : invalid();
+    throw invalid();
 };
+
+const checkCode = async (email: string, code: string) => checkCodeFor(await accountsFor(email), code);
 
 export const verifyResetCode = async (email: string, code: string) => {
     await checkCode(email, code);

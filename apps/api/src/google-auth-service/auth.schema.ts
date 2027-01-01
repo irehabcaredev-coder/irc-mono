@@ -25,8 +25,6 @@ export const signupSchema = z.object({
 export const patientSignupSchema = z.object({
     body: signupSchema.shape.body.extend({
         consent: z.literal(true, { message: 'Please accept the Privacy Policy to continue' }),
-        // Sent again after the person was told this email already has a doctor account and chose to go on
-        confirmOtherRole: z.boolean().optional(),
     }),
 });
 
@@ -34,7 +32,6 @@ export const patientSignupSchema = z.object({
 export const doctorSignupSchema = z.object({
     body: signupSchema.shape.body.extend({
         consent: z.literal(true, { message: 'Please accept the Privacy Policy to continue' }),
-        confirmOtherRole: z.boolean().optional(),
     }),
 });
 

@@ -1,10 +1,11 @@
 import { AppError } from '../utils/AppError';
-import { INTERNAL_SERVER_ERROR, SERVICE_UNAVAILABLE } from '../utils/httpStatusCodes';
+import { INTERNAL_SERVER_ERROR } from '../utils/httpStatusCodes';
 import { fallbackModel } from './ai.config';
+import { aiBaseUrl, assertChatIsOn } from './approved';
 
 // Z.ai (GLM) via its OpenAI-compatible API. AI_BASE_URL exists so tests can point at a local mock, or at
 // another OpenAI-compatible provider (then set GLM_KEY to that provider's key and AI_THINKING to "").
-const endpoint = () => `${process.env.AI_BASE_URL || 'https://api.z.ai/api/paas/v4'}/chat/completions`;
+const endpoint = () => `${aiBaseUrl()}/chat/completions`;
 
 // GLM thinks by default, which adds many seconds per reply. Chat answers are better off without it.
 // "disabled" | "enabled" | "" (don't send the field; some models, e.g. glm-5.3*, always think and reject "disabled").
@@ -37,8 +38,9 @@ export type CompletionOptions = {
 };
 
 const request = async (opts: CompletionOptions, stream: boolean): Promise<Response> => {
+    // The one place every request passes through, so nothing can go around it
+    assertChatIsOn();
     const key = process.env.GLM_KEY;
-    if (!key) throw new AppError('AI service is not configured', SERVICE_UNAVAILABLE);
 
     let res: Response;
     try {
