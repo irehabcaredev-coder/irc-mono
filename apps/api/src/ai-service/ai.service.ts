@@ -3,11 +3,9 @@ import prisma from '../config/prisma';
 import { AppError } from '../utils/AppError';
 import { BAD_REQUEST, FORBIDDEN, NOT_FOUND, UNAUTHORIZED } from '../utils/httpStatusCodes';
 import { OptionalUser } from '../middlewares/optionalAuth';
-import { complete, streamCompletion, ChatMessage, ContentPart } from './llm.client';
+import { streamCompletion, ChatMessage, ContentPart } from './llm.client';
 import { ALLOWED_FILE_TYPES, attachmentsEnabled, limits, modelFor } from './ai.config';
-import { LEAD_QUALIFICATION_PROMPT } from './prompts/lead';
 import { getMasterPrompt } from './prompt.service';
-import { leadQualificationSchema } from './ai.schema';
 import { fileMatchesType } from './file-validation';
 
 const TOO_MANY_REQUESTS = 429;
@@ -197,41 +195,4 @@ export const startTurn = async (session: AiSession, input: TurnInput, signal?: A
 export const saveAssistantMessage = async (chatId: string, content: string) => {
     await prisma.aiMessage.create({ data: { chatId, role: 'ASSISTANT', content } });
     await prisma.aiChat.update({ where: { id: chatId }, data: { updatedAt: new Date() } });
-};
-
-// ---------- lead qualification ----------
-
-/**
- * Scores how well a new lead fits the doctor with the cheap model. Best-effort and background:
- * never throws, and sends no name, phone or email to the provider.
- */
-export const qualifyLead = async (leadId: string): Promise<void> => {
-    if (!process.env.GLM_KEY) return;
-    try {
-        const lead = await prisma.lead.findUnique({ where: { id: leadId }, include: { patient: true, doctor: true } });
-        if (!lead) return;
-        const { patient, doctor } = lead;
-        const facts = {
-            patient: { age: patient.age, gender: patient.gender, city: patient.city, state: patient.state, issues: patient.issues },
-            doctor: { specialty: doctor.specialty, city: doctor.city, state: doctor.state },
-        };
-        const text = await complete({
-            model: modelFor('leadQualification'),
-            messages: [
-                { role: 'system', content: [{ type: 'text', text: LEAD_QUALIFICATION_PROMPT, cache_control: { type: 'ephemeral' } }] },
-                { role: 'user', content: JSON.stringify(facts) },
-            ],
-            maxTokens: 200,
-            json: true,
-        });
-        const match = text.match(/\{[\s\S]*\}/);
-        const parsed = leadQualificationSchema.safeParse(match ? JSON.parse(match[0]) : null);
-        if (!parsed.success) throw new Error('unparseable model output');
-        await prisma.lead.update({
-            where: { id: leadId },
-            data: { aiScore: parsed.data.score, aiSummary: parsed.data.summary, aiQualifiedAt: new Date() },
-        });
-    } catch (err: any) {
-        console.error(`[ai] Lead qualification failed for ${leadId}: ${err?.message}`);
-    }
 };
