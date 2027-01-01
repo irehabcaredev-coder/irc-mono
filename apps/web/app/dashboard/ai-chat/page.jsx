@@ -5,11 +5,14 @@ import { useRouter } from 'next/navigation'
 import { useDoctorStore } from '@/store/useDoctorStore'
 import DashboardSidebar from '@/components/doctor/DashboardSidebar'
 import DoctorChatInterface from '@/components/doctor/DoctorChatInterface'
+import AiOffNotice from '@/components/AiOffNotice'
+import { useAiStatus } from '@/hooks/useAiStatus'
 
 function AIChatContent() {
   const router = useRouter()
   const doctorAuth = useDoctorStore((state) => state.doctorAuth)
   const [isHydrated, setIsHydrated] = useState(false)
+  const ai = useAiStatus()
 
   useEffect(() => setIsHydrated(true), [])
   useEffect(() => {
@@ -23,7 +26,15 @@ function AIChatContent() {
     <div className="min-h-screen bg-page">
       <DashboardSidebar />
       <div className="min-h-screen px-4 sm:px-6 lg:ml-64 lg:px-8">
-        <DoctorChatInterface />
+        {ai.chat ? (
+          <DoctorChatInterface />
+        ) : (
+          !ai.loading && (
+            <div className="pt-14 lg:pt-0">
+              <AiOffNotice>Your appointments, patients and notes work as usual.</AiOffNotice>
+            </div>
+          )
+        )}
       </div>
     </div>
   )

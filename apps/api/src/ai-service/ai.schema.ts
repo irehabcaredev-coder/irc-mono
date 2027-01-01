@@ -18,8 +18,3 @@ export const pagingSchema = z.object({
     page: z.coerce.number().int().min(1).default(1),
     page_size: z.coerce.number().int().min(1).max(100).default(50),
 });
-
-export const leadQualificationSchema = z.object({
-    score: z.coerce.number().int().min(1).max(10),
-    summary: z.string().trim().min(1).max(500),
-});

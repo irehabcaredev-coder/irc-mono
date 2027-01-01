@@ -4,16 +4,14 @@
 // glm-4.5-air (~$0.20/$1.10 per M tokens, ~1.3s on a short turn) runs everything: it handles parallel requests
 // reliably, unlike the free glm-4.7-flash (throttles with 429s). For better answers set AI_MODEL_* to glm-5.1
 // (~$1.40/$4.40 per M tokens).
-const CHEAP = 'glm-4.5-air';
 const STRONG = 'glm-4.5-air';
 
 /** A request that gets a 429/5xx is retried once on this model. Equal to the main model by default, i.e. no retry. */
 export const fallbackModel = (): string => process.env.AI_MODEL_FALLBACK || '';
 
-/** Task -> model. Cheap/fast for background extraction, stronger for anything a person reads and relies on. */
-export const modelFor = (task: 'leadQualification' | 'doctorChat' | 'patientChat' | 'fileAnalysis'): string => {
+/** Task -> model. */
+export const modelFor = (task: 'doctorChat' | 'patientChat' | 'fileAnalysis'): string => {
     switch (task) {
-        case 'leadQualification': return process.env.AI_MODEL_LEAD || CHEAP;
         case 'doctorChat': return process.env.AI_MODEL_DOCTOR_CHAT || STRONG;
         case 'patientChat': return process.env.AI_MODEL_PATIENT_CHAT || STRONG;
         case 'fileAnalysis': return process.env.AI_MODEL_FILE || STRONG;

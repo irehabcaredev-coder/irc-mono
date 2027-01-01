@@ -5,6 +5,7 @@ import { usePathname, useRouter } from 'next/navigation'
 import { Calendar, LayoutDashboard, LogOut, Sparkles, User, Users, LifeBuoy, CalendarClock } from 'lucide-react'
 import { BOOKING_URL, HELP_EMAIL, HELP_MAILTO } from '@/lib/contact'
 import { useDoctorStore } from '@/store/useDoctorStore'
+import { useAiStatus } from '@/hooks/useAiStatus'
 import BrandWordmark from '@/components/BrandWordmark'
 
 // The places a doctor goes. Settings and Feedback live inside Profile (Account section); Log out stays within reach here too.
@@ -20,6 +21,8 @@ export default function DashboardSidebar() {
   const pathname = usePathname()
   const router = useRouter()
   const logout = useDoctorStore((state) => state.logout)
+  const ai = useAiStatus()
+  const nav = NAV.filter((item) => item.href !== '/dashboard/ai-chat' || ai.chat)
 
   const isActive = (item) => (item.exact ? pathname === item.href : pathname === item.href || pathname.startsWith(`${item.href}/`))
 
@@ -41,7 +44,7 @@ export default function DashboardSidebar() {
           </Link>
         </div>
         <nav className="flex-1 space-y-1 overflow-y-auto p-4">
-          {NAV.map((item) => {
+          {nav.map((item) => {
             const Icon = item.icon
             const active = isActive(item)
             return (
@@ -91,7 +94,7 @@ export default function DashboardSidebar() {
 
       <nav aria-label="Doctor menu" className="fixed inset-x-3 z-30 lg:hidden" style={{ bottom: 'max(12px, env(safe-area-inset-bottom))' }}>
         <ul className="flex items-stretch justify-around gap-1 rounded-dialog border border-line bg-surface/80 p-1.5 shadow-elev-2 backdrop-blur-md">
-          {NAV.map((item) => {
+          {nav.map((item) => {
             const Icon = item.icon
             const active = isActive(item)
             return (

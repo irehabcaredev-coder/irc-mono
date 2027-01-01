@@ -7,6 +7,7 @@ import { AppError } from '../utils/AppError';
 import { BAD_REQUEST, SERVICE_UNAVAILABLE } from '../utils/httpStatusCodes';
 import { getOptionalUser } from '../middlewares/optionalAuth';
 import * as aiService from './ai.service';
+import { chatIsOn } from './approved';
 import { ALLOWED_FILE_TYPES, attachmentsEnabled, limits } from './ai.config';
 import { chatBodySchema, fileBodySchema, pagingSchema } from './ai.schema';
 
@@ -90,6 +91,11 @@ const abortOnDisconnect = (res: Response) => {
     res.on('close', () => { if (!res.writableEnded) abort.abort(); });
     return abort;
 };
+
+// The website hides Ask AI when it is off, so nobody types something that cannot be answered
+router.get('/status', limiter(60), (_req, res) => {
+    res.json({ success: true, data: { chat: chatIsOn() } });
+});
 
 router.post('/session', limiter(30), asyncHandler(async (req, res) => {
     const sessionId = await aiService.createSession(await getOptionalUser(req));
