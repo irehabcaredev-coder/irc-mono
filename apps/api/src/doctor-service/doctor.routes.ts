@@ -27,7 +27,7 @@ import * as leadService from '../lead-service/lead.service'; // For lead compati
 import { doctorSignupSchema, loginSchema, verifyOtpSchema, forgotPasswordSchema, resetPasswordSchema } from '../google-auth-service/auth.schema';
 import { NextFunction, Request, Response } from 'express';
 import { authenticateJWT, AuthenticatedRequest } from '../middlewares/auth.middleware'; // Import Auth Middleware
-import { authLimiter, otpLimiter, requestLimiter } from '../middlewares/rateLimit';
+import { authLimiter, otpLimiter, requestLimiter, browseLimiter } from '../middlewares/rateLimit';
 import { appointmentRequestSchema } from '../lead-service/lead.schema';
 
 const router = Router();
@@ -208,7 +208,7 @@ router.post('/reset-password', otpLimiter, validate(resetPasswordSchema), asyncH
 
 const VALID_DOCTOR_SORT_OPTIONS = ['experience_desc', 'experience_asc'];
 
-router.get('/', asyncHandler(async (req: Request, res: Response) => {
+router.get('/', browseLimiter, asyncHandler(async (req: Request, res: Response) => {
     const page = Math.max(1, parseInt(req.query.page as string) || 1);
     const limit = Math.min(50, Math.max(1, parseInt(req.query.limit as string) || 10));
     const specialty = req.query.specialty as string | undefined;
@@ -365,10 +365,11 @@ router.get('/:id/avatar', asyncHandler(async (req: Request, res: Response) => {
 }));
 
 // One doctor's public page, for the link a doctor shares. No sign-in: it shows what the public doctor list already shows.
-router.get('/public/:id', asyncHandler(async (req: Request, res: Response) => {
+router.get('/public/:id', browseLimiter, asyncHandler(async (req: Request, res: Response) => {
     const doctor = await doctorService.getPublicDoctor(req.params.id as string);
     if (!doctor) throw new AppError('Doctor not found', NOT_FOUND);
-    res.json({ success: true, data: presentDoctor(doctor) });
+    const viewer = await getOptionalUser(req);
+    res.json({ success: true, data: presentDoctor(doctor, null, { contact: viewer?.type === 'patient' }) });
 }));
 
 router.get('/:id',authenticateJWT, asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
@@ -379,7 +380,7 @@ router.get('/:id',authenticateJWT, asyncHandler(async (req: AuthenticatedRequest
     if (doctor.deletedAt && viewerDoctorId !== doctor.id) throw new AppError('Doctor not found', NOT_FOUND);
     if (viewerDoctorId === doctor.id) await rciService.startComplianceGraceIfNeeded(doctor);
     const current = viewerDoctorId === doctor.id ? (await doctorService.findDoctorById(doctor.id)) || doctor : doctor;
-    const data: Record<string, any> = presentDoctor(current, viewerDoctorId);
+    const data: Record<string, any> = presentDoctor(current, viewerDoctorId, { contact: req.user?.type === 'patient' });
     if (viewerDoctorId === doctor.id) data.agreementAccepted = await hasAcceptedCurrent(doctor.id);
     res.json({ success: true, data });
 }));

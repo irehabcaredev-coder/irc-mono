@@ -7,6 +7,9 @@ const base = { standardHeaders: 'draft-7' as const, legacyHeaders: false, messag
 /** Sign-up, login and "forgot password" requests, per IP. */
 export const authLimiter = rateLimit({ ...base, windowMs: 15 * 60_000, limit: 20 });
 
+/** Browsing the specialist list and profiles: fine for a person, too slow for a script copying every record. */
+export const browseLimiter = rateLimit({ ...base, windowMs: 60_000, limit: 90 });
+
 /** A patient asking doctors for appointments: generous for real use, tight enough to stop mass-mailing doctors. */
 export const requestLimiter = rateLimit({ ...base, windowMs: 60 * 60_000, limit: 20 });
 

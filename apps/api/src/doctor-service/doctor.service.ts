@@ -314,7 +314,8 @@ export const getAllDoctors = async (page: number = 1, limit: number = 10, specia
         }
 
         return {
-            data: doctors.map((d) => presentDoctor(d)),
+            // Phone numbers go to signed-in patients only (filters.patientId is set from a patient's token)
+            data: doctors.map((d) => presentDoctor(d, null, { contact: !!filters.patientId })),
             meta: {
                 total,
                 page,

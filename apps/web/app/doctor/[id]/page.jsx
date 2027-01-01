@@ -9,6 +9,7 @@ import DoctorCard from '@/components/patients/DoctorCard'
 import DoctorProfile from '@/components/patients/DoctorProfile'
 import RequestAppointmentDialog from '@/components/patients/RequestAppointmentDialog'
 import { fetchPublicDoctor } from '@/lib/doctorApi'
+import { usePatientStore } from '@/store/usePatientStore'
 import { transformApiDoctorToCard } from '@/lib/dataTransformers'
 
 /**
@@ -17,9 +18,10 @@ import { transformApiDoctorToCard } from '@/lib/dataTransformers'
  */
 function PublicDoctor() {
   const { id } = useParams()
+  const signedIn = usePatientStore((state) => state.isAuthed)
   const { data, isLoading, error } = useQuery({
-    queryKey: ['publicDoctor', id],
-    queryFn: () => fetchPublicDoctor(id),
+    queryKey: ['publicDoctor', id, signedIn],
+    queryFn: () => fetchPublicDoctor(id, { signedIn }),
     select: (r) => transformApiDoctorToCard(r?.data),
     retry: false,
   })
