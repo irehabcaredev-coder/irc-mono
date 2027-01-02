@@ -130,7 +130,7 @@ export const getPatientAppointments = async (patientId: string, page: number = 1
             // What the doctor typed during the call is a draft until they save it; the patient only ever sees the saved write-up
             data: appointments.map((a) => ({
                 ...a,
-                doctor: presentDoctor(a.doctor),
+                doctor: presentDoctor(a.doctor, null, { contact: true }),
                 ...(a.summaryUpdatedAt ? {} : { summary: null, prescription: null, medicines: null }),
             })),
             meta: {

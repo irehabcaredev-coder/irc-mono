@@ -35,7 +35,6 @@ export const publicSelect = {
     heroImageKey: true,
     heroImageAlt: true,
     authorName: true,
-    reviewedBy: true,
     reviewedAt: true,
     readingMinutes: true,
 } satisfies Prisma.BlogPostSelect;

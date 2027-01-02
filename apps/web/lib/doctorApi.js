@@ -580,9 +580,10 @@ export async function fetchDoctorDashboard(range = 'month') {
 }
 
 /** One doctor's public page, for the link a doctor shares. No sign-in needed. */
-export async function fetchPublicDoctor(doctorId) {
+export async function fetchPublicDoctor(doctorId, { signedIn = false } = {}) {
   try {
-    return await apiGet(`/doctors/public/${doctorId}`, { skipAuth: true })
+    // A signed-in patient also gets the specialist's phone numbers; a guest never does
+    return await apiGet(`/doctors/public/${doctorId}`, signedIn ? { usePatientToken: true } : { skipAuth: true })
   } catch (error) {
     if (error instanceof ApiError) {
       throw error

@@ -265,7 +265,7 @@ function PatientsContent() {
   } = useInfiniteQuery({
     // The key holds only what changes the request, so switching tabs or saving a doctor does not fetch the same list
     // again (the saved list is the one exception: it changes when a doctor is saved)
-    queryKey: ['allDoctorsInfinite', listSpecialty, listSaved, effectiveCity, selectedDoctorType, selectedAge, selectedCountry, sortBy, verifiedOnly, searchQuery, selectedLanguage, listSaved ? savedDoctorIds : null],
+    queryKey: ['allDoctorsInfinite', isAuthed, listSpecialty, listSaved, effectiveCity, selectedDoctorType, selectedAge, selectedCountry, sortBy, verifiedOnly, searchQuery, selectedLanguage, listSaved ? savedDoctorIds : null],
     queryFn: async ({ pageParam = 1 }) => {
       const specialty = listSpecialty
       const saved = listSaved
